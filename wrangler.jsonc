@@ -1,0 +1,7 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "anotop-jugar",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./web" },
+  "routes": [{ "pattern": "jugar.anotop.app", "custom_domain": true }]
+}

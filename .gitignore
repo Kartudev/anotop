@@ -1,0 +1,10 @@
+# Godot
+game/.godot/
+game/.import/
+*.translation
+export_credentials.cfg
+.mono/
+# Node / wrangler
+node_modules/
+.wrangler/
+.dev.vars
