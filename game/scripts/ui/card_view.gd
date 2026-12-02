@@ -84,8 +84,10 @@ func _build() -> void:
 	_frame.add_child(name_bg)
 	var nm := UI.label(card.display_name(), false, UI.C_GOLD if card.upgraded else UI.C_TEXT)
 	nm.clip_text = true
-	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nm.position = Vector2(16, 5)
+	# si el nombre no cabe, se alinea a la izquierda para que se lea el principio
+	var fits := UI.font.get_string_size(nm.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT_SIZE).x <= 78
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if fits else HORIZONTAL_ALIGNMENT_LEFT
+	nm.position = Vector2(17, 5)
 	nm.size = Vector2(78, 12)
 	_frame.add_child(nm)
 	# coste

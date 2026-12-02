@@ -21,7 +21,13 @@ var combats_won := 0
 var rng := RandomNumberGenerator.new()
 
 
+## Si se asigna (tests), se usa en lugar del autoload Database.
+var data_override: GameData
+
+
 func db() -> GameData:
+	if data_override:
+		return data_override
 	return get_node("/root/Database").data
 
 

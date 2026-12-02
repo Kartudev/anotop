@@ -17,6 +17,7 @@ func _init() -> void:
 	_test_power_hemeroteca(db)
 	_test_events_coverage(db)
 	_test_full_auto_combats(db)
+	_test_run_progression(db)
 	print("\n%d comprobaciones, %d fallos" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -209,6 +210,23 @@ func _test_full_auto_combats(db: GameData) -> void:
 				c.end_turn()
 				guard += 1
 			ok(c.over, "%s vs %s termina (turnos=%d)" % [ch_id, lv["id"], c.turn])
+
+
+func _test_run_progression(db: GameData) -> void:
+	var run: Node = load("res://scripts/core/run_state.gd").new()
+	run.data_override = db
+	run.start("sanvago_abrahamscal")
+	ok(run.current_act().get("id") == "act1" and run.level_index == 0, "el run empieza en el Acto 1, nivel 1")
+	ok(run.build_deck().size() == 10, "mazo inicial de Sanvago: 10 cartas")
+	var steps: Array[String] = []
+	for i in 20:
+		var r: String = run.advance()
+		steps.append(r)
+		if r == "victory":
+			break
+	ok(steps == ["level", "level", "act", "level", "level", "act", "level", "level", "victory"], "progresión 3 actos x 3 niveles: %s" % [steps])
+	ok(run.card_rewards(3).size() == 3, "3 cartas de recompensa")
+	run.free()
 
 
 func _find(arr: Array[CardInstance], id: String) -> CardInstance:
