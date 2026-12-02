@@ -4,20 +4,32 @@ config_version=5
 [application]
 
 config/name="Anotop"
-config/description="Roguelike de cartas satirico (placeholder, base del proyecto)"
-run/main_scene="res://scenes/main.tscn"
+config/description="Roguelike de cartas satírico sobre la política española (ficticio)"
+run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0.101961, 0.0784314, 0.12549, 1)
+boot_splash/show_image=false
+
+[autoload]
+
+Database="*res://scripts/core/database.gd"
+Run="*res://scripts/core/run_state.gd"
+UI="*res://scripts/ui/ui_kit.gd"
 
 [display]
 
-window/size/viewport_width=1280
-window/size/viewport_height=720
-window/stretch/mode="canvas_items"
-window/stretch/aspect="expand"
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="viewport"
+window/stretch/aspect="keep"
+window/stretch/scale_mode="integer"
 
 [gui]
 
 theme/default_font_multichannel_signed_distance_field=false
+theme/default_font_antialiasing=0
 
 [input_devices]
 
@@ -27,4 +39,8 @@ pointing/emulate_mouse_from_touch=true
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+2d/snap/snap_2d_transforms_to_pixel=true
+2d/snap/snap_2d_vertices_to_pixel=true
+environment/defaults/default_clear_color=Color(0.101961, 0.0784314, 0.12549, 1)
 textures/vram_compression/import_etc2_astc=true
