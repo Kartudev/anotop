@@ -19,7 +19,7 @@ Roguelike de cartas por turnos, sátira ficticia de la política española: **si
 | `scripts/core/` | `GameData` (carga y valida todo el JSON), autoloads `Database` y `Run` (estado de la partida). |
 | `scripts/combat/` | Combate sin UI: `combat.gd`, `unit.gd`, bus de eventos tipado (`combat_event*.gd`). |
 | `scripts/cards/` | `CardDef` (definición), `CardInstance` (copia en combate), `PowerInstance`. |
-| `scripts/ui/` | Autoload `UI` (tema y helpers), `card_view.gd` y las pantallas en `screens/`. |
+| `scripts/ui/` | Autoload `UI` (tema compartido, rejilla de espaciado y helpers), `card_view.gd`, `tip_box.gd` (tooltips ricos) y las pantallas en `screens/`. |
 | `scenes/` | Una escena mínima por pantalla: menú, selección de personaje, mapa, combate, recompensa, final. |
 | `assets/` | Arte generado (`portraits/`, `enemies/`, `backgrounds/`, `icons/`, `ui/`, `fonts/`). |
 | `tests/` | Tests headless (no se exportan). |
@@ -41,7 +41,11 @@ Atajos de desarrollo (argumentos tras `--`):
 godot --path game -- --start=perro_farsez --act=1 --level=0
 ```
 
-`--start=<personaje>` empieza partida y va directo al combate; `--act`/`--level` (desde 0) eligen el nivel; `--scene=res://scenes/<x>.tscn` abre otra escena; `--shot=<png>` guarda una captura tras `--frames=N` (60) y sale; con `--shot`, `--click_card=N` juega antes las N primeras cartas de la mano.
+`--give=<id,id>` añade cartas al mazo, `--draw=N` roba N más y `--stat=<estado:n,...>` pone estados a todos (pruebas de UI); `--start=<personaje>` empieza partida y va directo al combate; `--act`/`--level` (desde 0) eligen el nivel; `--scene=res://scenes/<x>.tscn` abre otra escena; `--shot=<png>` guarda una captura tras `--frames=N` (60) y sale; con `--shot`, `--click_card=N` juega antes las N primeras cartas de la mano.
+
+## Guía de UI
+
+Todo el estilo vive en `UI._make_theme()` (autoload `UI`): botones con variaciones `PrimaryButton` (acción recomendada, tinta sobre dorado) y `GhostButton` (secundaria), etiquetas `TitleLabel`/`HeadingLabel`/`DimLabel`, `PaperPanel` (papel claro con tinta para cartas y notas) y tooltips. Márgenes: múltiplos de 4 (`UI.S1..S4`). Texto sobre fondos de escena siempre en una banda oscura; el texto en papel usa `C_INK`. Los nombres largos pasan por `UI.fit_label` (2 líneas y «…»; el nombre completo sale en el tooltip). Las palabras clave de las cartas (Bloqueo, Agotar y los estados de `statuses.json`) se resaltan solas y se explican en el tooltip.
 
 ## Tests
 
