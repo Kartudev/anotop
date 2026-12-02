@@ -1,0 +1,17 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://dev2c65c5mwv5"
+path="res://.godot/imported/anotop_pixel.fnt-eeed7c264c9bbc150e61e6d7d1bee2a5.fontdata"
+
+[deps]
+
+source_file="res://assets/fonts/anotop_pixel.fnt"
+dest_files=["res://.godot/imported/anotop_pixel.fnt-eeed7c264c9bbc150e61e6d7d1bee2a5.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true
+scaling_mode=2
