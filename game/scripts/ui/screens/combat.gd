@@ -39,7 +39,19 @@ var level_label: Label
 var turn_label: Label
 var pile_btns: Dictionary = {}
 var hurt_flash: ColorRect
-var banner_t := 0.0
+var anim_btn: Button
+# línea de tiempo de animaciones: los eventos del combate (síncronos) se encolan
+# como "cues" y se reproducen en orden; el refresco de la UI va al final de la cola.
+var _now := 0.0
+var _cue_end := 0.0
+var _pending := 0
+var _refresh_gen := 0
+var _skipping := false
+var hand_views: Dictionary = {}  # CardInstance -> CardView
+var _hand_ready_at := 0.0
+var _prev_intent: Dictionary = {}  # Unit -> clave de intención (para animar el cambio)
+var _prev_status: Dictionary = {}  # Unit -> Array de estados mostrados
+var _popup: Control
 var end_btn: Button
 var overlay: Control
 
@@ -53,17 +65,82 @@ func _ready() -> void:
 	_build_static()
 	combat = Combat.new(Database.data)
 	combat.bus.event_emitted.connect(_on_event)
-	combat.changed.connect(_refresh)
+	combat.changed.connect(_queue_refresh)
 	combat.message.connect(_log)
 	combat.setup(Run.character, Run.build_deck(), level.get("enemies", []), Run.hp, Run.max_hp)
 	_build_unit_views()
-	combat.start()
 	_refresh()
+	combat.start()
+	_queue_refresh()
+	_intro_anim()
 
 
 func _exit_tree() -> void:
+	Engine.time_scale = 1.0
 	if combat:
 		combat.dispose()
+
+
+func _process(delta: float) -> void:
+	_now += delta
+	if _skipping and _pending == 0 and _now >= _cue_end:
+		_skipping = false
+		Engine.time_scale = 1.0
+
+
+## Encola una animación: empieza cuando acaben las anteriores y dura `dur`.
+func _cue(dur: float, fn: Callable) -> void:
+	var start := maxf(_now, _cue_end)
+	_cue_end = start + UI.dur(dur)
+	var delay := start - _now
+	if UI.anim_mode == 2 and _pending == 0:
+		fn.call()
+		return
+	_pending += 1
+	var tw := create_tween()
+	if delay > 0.0:
+		tw.tween_interval(delay)
+	tw.tween_callback(func():
+		_pending -= 1
+		fn.call())
+
+
+func _busy() -> bool:
+	return _pending > 0 or _now < _hand_ready_at
+
+
+## Salta lo que queda de animación (Espacio o clic en el fondo): acelera x12 hasta vaciar la cola.
+func _skip_anims() -> void:
+	if _pending > 0 or _now < _cue_end:
+		_skipping = true
+		Engine.time_scale = 12.0
+
+
+func _queue_refresh() -> void:
+	_refresh_gen += 1
+	var gen := _refresh_gen
+	_cue(0.0, func(): if gen == _refresh_gen: _refresh())
+
+
+func _intro_anim() -> void:
+	var i := 0
+	for u in views:
+		var v: Dictionary = views[u]
+		_enter(v, -1.0 if u.is_player else 1.0, 0.1 * i)
+		i += 1
+
+
+## Entrada de una unidad: desliza desde su lado y aparece.
+func _enter(v: Dictionary, side: float, delay := 0.0) -> void:
+	var spr: Control = v.sprite
+	var base: Vector2 = spr.position
+	var root: Control = v.root
+	root.modulate.a = 0.0
+	spr.position = base + Vector2(28 * side, 0)
+	var tw := create_tween()
+	tw.tween_interval(UI.dur(delay))
+	tw.tween_property(root, "modulate:a", 1.0, UI.dur(0.2))
+	tw.parallel().tween_property(spr, "position", base, UI.dur(0.25)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _unhandled_input(ev: InputEvent) -> void:
@@ -74,6 +151,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_close_overlay()
 		else:
 			_select(null)
+	elif ev is InputEventKey and ev.pressed and ev.keycode == KEY_SPACE:
+		_skip_anims()
 	elif ev is InputEventKey and ev.pressed and ev.keycode == KEY_E and not overlay:
 		_end_turn()
 
@@ -114,6 +193,14 @@ func _build_static() -> void:
 	layer_units.add_child(enemy_row)
 
 	# registro de lo que ha pasado: dos líneas alineadas a la izquierda, la vieja atenuada
+	anim_btn = UI.button(UI.ANIM_NAMES[UI.anim_mode], func(): anim_btn.text = UI.cycle_anim_mode(), 92, "GhostButton")
+	anim_btn.position = Vector2(444, -2)
+	anim_btn.size = Vector2(92, 16)
+	anim_btn.custom_minimum_size = Vector2(0, 16)
+	anim_btn.focus_mode = Control.FOCUS_NONE
+	anim_btn.flat = true
+	anim_btn.tooltip_text = "Velocidad de animaciones (Espacio: saltar la animación en curso)"
+	add_child(anim_btn)
 	var logp := Panel.new()
 	logp.position = Vector2(0, 202)
 	logp.size = Vector2(430, 26)
@@ -313,50 +400,99 @@ func _refresh_unit(u: Unit) -> void:
 		root.modulate = Color(1, 1, 1, 0.0)
 		root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		return
-	v.hp_bar.max_value = u.max_hp
-	v.hp_bar.value = u.hp
-	v.hp_label.text = "%d/%d" % [u.hp, u.max_hp]
-	(v.block_box as TipBox).value_label.text = str(u.block)
+	_set_hp(v, u.hp, u.max_hp)
+	var bb := v.block_box as TipBox
+	var had_block := (v.block_box as Control).visible
+	bb.value_label.text = str(u.block)
 	(v.block_box as Control).visible = u.block > 0
+	if u.block > 0 and not had_block:
+		_pop(bb)
+	# estados: los chips nuevos entran con un "pop"
+	var prev: Array = _prev_status.get(u, [])
+	var now_keys: Array = []
 	for c in v.statuses.get_children():
 		c.queue_free()
 	for s in u.statuses:
 		var sd: Dictionary = Database.data.statuses.get(s, {})
 		var buff := str(sd.get("kind", "buff")) == "buff"
 		var stack: int = u.statuses[s]
-		v.statuses.add_child(UI.icon_value(str(sd.get("icon", "")), str(stack), UI.C_INK,
+		var chip := UI.icon_value(str(sd.get("icon", "")), str(stack), UI.C_INK,
 			str(sd.get("description", "")).replace(" X ", " %d " % absi(stack)), "%s %d" % [sd.get("name", s), stack],
-			UI.C_BUFF if buff else UI.C_DEBUFF))
+			UI.C_BUFF if buff else UI.C_DEBUFF)
+		v.statuses.add_child(chip)
+		var key := "%s:%d" % [s, stack]
+		now_keys.append(key)
+		if not prev.has(key):
+			_pop.call_deferred(chip)
 	var pcount := {}
 	for p in u.powers:
 		pcount[p.card.id()] = pcount.get(p.card.id(), 0) + 1
 	for pid in pcount:
 		var d: CardDef = Database.data.card(pid)
 		var nm: String = str(d.data.get("name", pid)) if d else str(pid)
-		v.statuses.add_child(UI.icon_value("res://assets/icons/power.png", str(pcount[pid]), UI.C_INK,
-			str(d.data.get("description", "")) if d else "", "Poder: %s x%d" % [nm, pcount[pid]], UI.C_GOLD))
+		var chip := UI.icon_value("res://assets/icons/power.png", str(pcount[pid]), UI.C_INK,
+			str(d.data.get("description", "")) if d else "", "Poder: %s x%d" % [nm, pcount[pid]], UI.C_GOLD)
+		v.statuses.add_child(chip)
+		var key2 := "p:%s:%d" % [pid, pcount[pid]]
+		now_keys.append(key2)
+		if not prev.has(key2):
+			_pop.call_deferred(chip)
+	_prev_status[u] = now_keys
+	# intención del enemigo
 	var top: HBoxContainer = v.top
 	for c in top.get_children():
 		c.queue_free()
 	if not u.is_player and not combat.over:
-		var pv := combat.intent_preview(u)
-		var txt := ""
-		if int(pv.damage) > 0 or str(pv.kind) == "attack":
-			txt = str(pv.damage) + ("x%d" % pv.times if int(pv.times) > 1 else "")
-		var hostile := str(pv.kind) == "attack"
-		var tip := "Ataca por %s." % txt if txt != "" else "No ataca este turno."
-		top.add_child(UI.icon_value(INTENT_ICONS.get(str(pv.kind), INTENT_ICONS.unknown), txt, Color.WHITE,
-			tip, "Intención: %s" % pv.name, Color("8a2430") if hostile else Color("3e3450"), 2))
+		var info := IntentInfo.describe(combat, u)
+		var hostile := str(info.kind) == "attack"
+		var chip := UI.icon_value(INTENT_ICONS.get(str(info.kind), INTENT_ICONS.unknown), str(info.text), Color.WHITE,
+			"\n".join(info.lines), "%s: %s" % [info.subtitle, info.title],
+			Color("8a2430") if hostile else Color("3e3450"), 2)
+		(chip as TipBox).tip_extra = info.statuses
+		top.add_child(chip)
+		# iconos secundarios (p. ej. ataque + debilitar)
+		for k in info.extra_icons:
+			var mini := UI.image(INTENT_ICONS.get(k, INTENT_ICONS.unknown), 1)
+			mini.modulate = Color(1, 1, 1, 0.9)
+			top.add_child(mini)
+		var ikey := "%s:%s:%s" % [info.kind, info.title, info.text]
+		if _prev_intent.get(u, ikey) != ikey:
+			_pop.call_deferred(chip)
+		_prev_intent[u] = ikey
 	var targetable: bool = selected != null and not u.is_player
 	var sb := UI.box(Color(1, 1, 1, 0.10) if targetable else Color(0, 0, 0, 0), UI.C_GOLD if targetable else Color(0, 0, 0, 0), 2 if targetable else 1, 0)
 	(v.frame as Panel).add_theme_stylebox_override("panel", sb)
 	root.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if targetable else Control.CURSOR_ARROW
 
 
+func _set_hp(v: Dictionary, hp: int, max_hp: int) -> void:
+	var bar: ProgressBar = v.hp_bar
+	bar.max_value = max_hp
+	if absf(bar.value - hp) > 0.5:
+		var tw := create_tween()
+		tw.tween_property(bar, "value", float(hp), UI.dur(0.25))
+	v.hp_label.text = "%d/%d" % [hp, max_hp]
+
+
+## Rebote breve de un control (escala desde su centro).
+func _pop(c: Control) -> void:
+	if not is_instance_valid(c):
+		return
+	c.pivot_offset = c.size / 2.0
+	c.scale = Vector2(1.5, 1.5)
+	create_tween().tween_property(c, "scale", Vector2.ONE, UI.dur(0.18)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## La mano se reutiliza: las cartas que siguen se deslizan a su hueco, las nuevas
+## salen del mazo de robo (con escalonado) y las que se van ya tienen su animación
+## de salida (ver _card_leaves).
 func _rebuild_hand() -> void:
-	for c in hand_root.get_children():
-		c.queue_free()
 	var n := combat.hand.size()
+	for c in hand_views.keys():
+		if not combat.hand.has(c):
+			var gone: CardView = hand_views[c]
+			hand_views.erase(c)
+			gone.queue_free()
 	if n == 0:
 		return
 	var w := CardView.SIZE.x
@@ -365,14 +501,54 @@ func _rebuild_hand() -> void:
 		step = (HAND_W - w) / float(n - 1)
 	var total := (n - 1) * step + w
 	var x0 := HAND_X0 + (HAND_W - total) / 2.0
+	var fresh := 0
 	for i in n:
 		var c: CardInstance = combat.hand[i]
-		var cv := CardView.new().setup(c)
-		cv.position = Vector2(round(x0 + i * step), HAND_Y)
+		var target := Vector2(round(x0 + i * step), HAND_Y)
+		var cv: CardView = hand_views.get(c)
+		if cv == null:
+			cv = CardView.new().setup(c)
+			cv.clicked.connect(_on_card_clicked)
+			hand_root.add_child(cv)
+			hand_views[c] = cv
+			var from: Vector2 = pile_btns.draw.position + Vector2(0, -20)
+			cv.position = from
+			cv.modulate.a = 0.0
+			var tw := create_tween()
+			tw.tween_interval(UI.dur(0.07 * fresh))
+			tw.tween_property(cv, "position", target, UI.dur(0.22)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(cv, "modulate:a", 1.0, UI.dur(0.12))
+			fresh += 1
+		else:
+			if cv.position != target:
+				var tw2 := create_tween()
+				tw2.tween_property(cv, "position", target, UI.dur(0.15)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		cv.set_playable(combat.is_affordable(c))
 		cv.set_selected(c == selected)
-		cv.clicked.connect(_on_card_clicked)
-		hand_root.add_child(cv)
+	if fresh > 0:
+		_hand_ready_at = _now + UI.dur(0.07 * fresh + 0.22)
+
+
+## Copia fantasma de una carta que sale de la mano: vuela a `to` y se desvanece.
+func _card_leaves(c: CardInstance, to: Vector2, shrink: bool, fade_color := Color(1, 1, 1)) -> void:
+	var cv: CardView = hand_views.get(c)
+	if cv == null or not is_instance_valid(cv):
+		return
+	var ghost := CardView.new().setup(c)
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.tooltip_text = ""
+	ghost.hover_lift = false
+	ghost.position = cv.position
+	ghost.z_index = 40
+	fx_layer.add_child(ghost)
+	ghost.pivot_offset = CardView.SIZE / 2.0
+	cv.visible = false
+	var d := 0.28
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(ghost, "position", to - CardView.SIZE / 2.0, UI.dur(d)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_property(ghost, "scale", Vector2(0.3, 0.3) if shrink else Vector2(1.15, 1.15), UI.dur(d))
+	tw.tween_property(ghost, "modulate", Color(fade_color, 0.0), UI.dur(d)).set_delay(UI.dur(d * 0.4))
+	tw.chain().tween_callback(ghost.queue_free)
 
 
 # ---------------------------------------------------------------------------
@@ -381,7 +557,7 @@ func _rebuild_hand() -> void:
 
 func _on_card_clicked(cv: CardView) -> void:
 	var c := cv.card
-	if combat.over or not combat.player_turn:
+	if combat.over or not combat.player_turn or _busy():
 		return
 	if not combat.is_affordable(c):
 		_log("No te llega la energía para «%s»." % c.display_name())
@@ -398,15 +574,18 @@ func _on_card_clicked(cv: CardView) -> void:
 
 func _select(c: CardInstance) -> void:
 	selected = c
-	_refresh()
+	if _pending == 0:
+		_refresh()
 
 
 func _on_enemy_input(u: Unit, ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		if selected != null and u.alive:
+		if selected != null and u.alive and not _busy():
 			var c := selected
 			selected = null
 			combat.play_card(c, u)
+		elif selected == null and u.alive and not u.is_player:
+			_toggle_intent_popup(u)
 
 
 func _hover_enemy(u: Unit, on: bool) -> void:
@@ -417,9 +596,11 @@ func _hover_enemy(u: Unit, on: bool) -> void:
 
 
 func _end_turn() -> void:
-	if combat.over or not combat.player_turn:
+	if combat.over or not combat.player_turn or _pending > 0:
 		return
 	_select(null)
+	end_btn.disabled = true
+	_pop(end_btn)
 	combat.end_turn()
 
 
@@ -429,76 +610,156 @@ func _end_turn() -> void:
 
 func _on_event(e: CombatEvent) -> void:
 	match e.type:
+		T.CARD_PLAYED:
+			var ce := e as Ev.Card
+			var dest := Vector2(320, 150)
+			if ce.card.needs_target() and ce.target != null and views.has(ce.target):
+				dest = _unit_center(ce.target)
+			elif ce.card.needs_target() and not combat.alive_enemies().is_empty():
+				dest = _unit_center(combat.alive_enemies()[0])
+			elif views.has(combat.player):
+				dest = _unit_center(combat.player)
+			var c := ce.card
+			_cue(0.2, func(): _card_leaves(c, dest, false))
+		T.CARD_DISCARDED:
+			var ce := e as Ev.Card
+			var c := ce.card
+			_cue(0.03, func(): _card_leaves(c, pile_btns.discard.position + Vector2(24, 10), true))
+		T.CARD_EXHAUSTED:
+			var ce := e as Ev.Card
+			var c := ce.card
+			if ce.reason == "played":
+				# la carta jugada ya se animó: tras llegar, la pila de agotadas "late"
+				_cue(0.0, func(): _pop(pile_btns.exhaust))
+			else:
+				_cue(0.03, func(): _card_leaves(c, pile_btns.exhaust.position + Vector2(24, 10), true, UI.C_RED))
+		T.DECK_SHUFFLED:
+			_cue(0.25, func():
+				_log("Barajas el descarte.")
+				_pop(pile_btns.draw)
+				_pop(pile_btns.discard))
 		T.DAMAGE:
 			var d := e as Ev.Damage
-			if d.hp_lost > 0:
-				_float(d.target, "-%d" % d.hp_lost, UI.C_RED)
-				_flash(d.target)
-			elif d.blocked > 0:
-				_float(d.target, "Bloqueado", UI.C_BLOCK)
-			if d.source and d.source.is_player != d.target.is_player and not d.target.is_player:
-				pass
-			if d.source and d.source != d.target:
-				_lunge(d.source, d.target)
-			if d.target.is_player:
-				if d.hp_lost > 0:
-					_hurt()
-				_log("%s te hace %d de daño (%d bloqueado)." % [d.source.display_name if d.source else "Algo", d.hp_lost, d.blocked])
+			if d.source and d.source != d.target and views.has(d.source):
+				_cue(0.1, func(): _lunge(d.source, d.target))
+			_cue(0.3, func(): _hit(d))
 		T.HP_LOST:
 			var h := e as Ev.Hp
 			if h.source == null or h.source == h.unit:
-				_float(h.unit, "-%d" % h.amount, UI.C_RED)
+				_cue(0.2, func():
+					_float(h.unit, "-%d" % h.amount, UI.C_RED)
+					_flash(h.unit)
+					_bar_by(h.unit, -h.amount)
+					if h.unit.is_player:
+						_hurt())
 		T.HEALED:
 			var h := e as Ev.Hp
-			_float(h.unit, "+%d" % h.amount, UI.C_GREEN)
+			_cue(0.2, func():
+				_float(h.unit, "+%d" % h.amount, UI.C_GREEN)
+				_tint(h.unit, Color(0.6, 1.6, 0.7))
+				_bar_by(h.unit, h.amount))
 		T.BLOCK_GAINED:
 			var b := e as Ev.Block
-			_float(b.unit, "+%d bloqueo" % b.amount, UI.C_BLOCK)
-			_tint(b.unit, Color(0.7, 0.85, 1.6))
+			_cue(0.18, func():
+				_float(b.unit, "+%d bloqueo" % b.amount, UI.C_BLOCK)
+				_tint(b.unit, Color(0.7, 0.85, 1.6)))
 		T.STATUS_CHANGED:
-			var s := e as Ev.Status
-			var nm := Database.data.status_name(s.status)
-			_float(s.unit, "%s %s%d" % [nm, "+" if s.delta > 0 else "", s.delta], UI.C_GOLD if s.delta > 0 else UI.C_DIM)
+			var st := e as Ev.Status
+			_cue(0.18, func():
+				var nm := Database.data.status_name(st.status)
+				_float(st.unit, "%s %s%d" % [nm, "+" if st.delta > 0 else "", st.delta], UI.C_GOLD if st.delta > 0 else UI.C_DIM)
+				var sd: Dictionary = Database.data.statuses.get(st.status, {})
+				var buff := str(sd.get("kind", "buff")) == "buff"
+				if st.delta > 0:
+					_tint(st.unit, Color(0.7, 1.4, 0.8) if buff else Color(1.5, 0.7, 1.5)))
 		T.POWER_TRIGGERED:
 			var p := e as Ev.Power
-			_float(p.unit, "¡%s!" % p.power.card.display_name(), UI.C_GOLD)
-			_log("Se activa «%s»." % p.power.card.display_name())
+			_cue(0.2, func():
+				_float(p.unit, "¡%s!" % p.power.card.display_name(), UI.C_GOLD)
+				_tint(p.unit, Color(1.6, 1.4, 0.7))
+				_log("Se activa «%s»." % p.power.card.display_name()))
 		T.POWER_ADDED:
 			var p := e as Ev.Power
-			_log("Poder activo: «%s»." % p.power.card.display_name())
+			_cue(0.0, func(): _log("Poder activo: «%s»." % p.power.card.display_name()))
 		T.ENEMY_SPAWNED:
 			var ue := e as Ev.UnitEv
 			if not views.has(ue.unit) and combat.turn > 0:
-				_add_enemy_view(ue.unit)
-				_log("¡Aparece %s!" % ue.unit.display_name)
+				_cue(0.3, func():
+					_add_enemy_view(ue.unit)
+					_refresh_unit(ue.unit)
+					_enter(views[ue.unit], 1.0)
+					_log("¡Aparece %s!" % ue.unit.display_name))
 		T.UNIT_DIED:
 			var ue := e as Ev.UnitEv
-			_log("%s queda fuera de juego." % ue.unit.display_name)
-			if views.has(ue.unit):
-				var r: Control = views[ue.unit].root
-				var tw := create_tween()
-				tw.tween_property(r, "modulate:a", 0.0, 0.4)
-		T.DECK_SHUFFLED:
-			_log("Barajas el descarte.")
+			_cue(0.45, func():
+				_log("%s queda fuera de juego." % ue.unit.display_name)
+				_die(ue.unit))
 		T.ENEMY_TURN_START:
-			_banner("Turno rival", UI.C_RED)
+			_cue(0.5, func(): _banner("Turno rival", UI.C_RED))
 		T.PLAYER_TURN_START:
 			if combat.turn > 0:
-				_banner("Tu turno", UI.C_GOLD)
+				_cue(0.5, func(): _banner("Tu turno", UI.C_GOLD))
+		T.ENERGY_GAINED, T.ENERGY_SPENT:
+			_cue(0.0, func(): _pop(energy_label))
 		T.COMBAT_END:
 			var ce := e as Ev.CombatEnd
-			call_deferred("_show_end", ce.victory)
+			_cue(0.3, func(): _show_end(ce.victory))
 
 
 func _unit_center(u: Unit) -> Vector2:
 	if not views.has(u):
 		return Vector2(320, 120)
 	var spr: Control = views[u].sprite
-	return spr.global_position + Vector2(50, 30)
+	return spr.global_position + Vector2(48, 40)
 
 
-func _float(u: Unit, text: String, color: Color) -> void:
-	var l := UI.shadow_label(text, false, color)
+## Golpe recibido: números flotantes, destello, sacudida, barra de vida y, si
+## había Bloqueo, aviso de «Bloqueado» o de «Bloqueo roto».
+func _hit(d: Ev.Damage) -> void:
+	var tgt := d.target
+	if d.hp_lost > 0:
+		_float(tgt, "-%d" % d.hp_lost, UI.C_RED, d.hp_lost >= 10)
+		_flash(tgt)
+		_bar_by(tgt, -d.hp_lost)
+		if d.blocked > 0:
+			_float(tgt, "¡Bloqueo roto!", UI.C_BLOCK)
+	elif d.blocked > 0:
+		_float(tgt, "Bloqueado", UI.C_BLOCK)
+		_tint(tgt, Color(0.7, 0.85, 1.6))
+		if views.has(tgt):
+			_pop(views[tgt].block_box)
+	if tgt.is_player:
+		if d.hp_lost > 0:
+			_hurt()
+		_log("%s te hace %d de daño (%d bloqueado)." % [d.source.display_name if d.source else "Algo", d.hp_lost, d.blocked])
+
+
+## Mueve la barra de vida mostrada sin esperar al refresco final.
+func _bar_by(u: Unit, delta: int) -> void:
+	if not views.has(u):
+		return
+	var v: Dictionary = views[u]
+	var bar: ProgressBar = v.hp_bar
+	var target := clampf(bar.value + delta, 0.0, bar.max_value)
+	create_tween().tween_property(bar, "value", target, UI.dur(0.22))
+	v.hp_label.text = "%d/%d" % [int(target), int(bar.max_value)]
+
+
+func _die(u: Unit) -> void:
+	if not views.has(u):
+		return
+	var v: Dictionary = views[u]
+	var spr: Control = v.sprite
+	var tw := create_tween().set_parallel(true)
+	spr.modulate = Color(2, 2, 2)
+	tw.tween_property(spr, "modulate", Color(1, 1, 1, 0), UI.dur(0.4))
+	tw.tween_property(spr, "position:y", spr.position.y + 10, UI.dur(0.4))
+	tw.tween_property(v.root, "modulate:a", 0.0, UI.dur(0.4)).set_delay(UI.dur(0.1))
+	v.root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _float(u: Unit, text: String, color: Color, big := false) -> void:
+	var l := UI.shadow_label(text, big, color)
 	var p := _unit_center(u)
 	# apila los textos si salen varios a la vez
 	var busy := 0
@@ -506,14 +767,17 @@ func _float(u: Unit, text: String, color: Color) -> void:
 		if c.has_meta("u") and c.get_meta("u") == u.get_instance_id():
 			busy += 1
 	l.set_meta("u", u.get_instance_id())
-	l.size = Vector2(120, 12)
+	l.size = Vector2(120, 24 if big else 12)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.position = (p - Vector2(60, 0) + Vector2(0, busy * 12)).round()
+	l.position = (p - Vector2(60, 24) + Vector2(0, busy * 12)).round()
+	l.pivot_offset = Vector2(60, 6)
+	l.scale = Vector2(1.6, 1.6)
 	fx_layer.add_child(l)
 	var tw := create_tween()
-	tw.tween_interval(0.15 * busy)
-	tw.tween_property(l, "position:y", l.position.y - 24, 0.8)
-	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.8).set_delay(0.3)
+	tw.tween_property(l, "scale", Vector2.ONE, UI.dur(0.12))
+	tw.tween_interval(UI.dur(0.35))
+	tw.tween_property(l, "position:y", l.position.y - 20, UI.dur(0.5))
+	tw.parallel().tween_property(l, "modulate:a", 0.0, UI.dur(0.5))
 	tw.tween_callback(l.queue_free)
 
 
@@ -522,19 +786,18 @@ func _flash(u: Unit) -> void:
 		return
 	var spr: TextureRect = views[u].sprite
 	var base := spr.position
+	# parpadeo rojo + dos sacudidas
 	var tw := create_tween()
-	spr.modulate = Color(2, 0.6, 0.6)
-	tw.tween_property(spr, "modulate", Color(1, 1, 1), 0.25)
+	for i in 2:
+		tw.tween_property(spr, "modulate", Color(2, 0.5, 0.5), UI.dur(0.05))
+		tw.tween_property(spr, "modulate", Color(1, 1, 1), UI.dur(0.07))
 	var tw2 := create_tween()
-	tw2.tween_property(spr, "position", base + Vector2(3, 0), 0.04)
-	tw2.tween_property(spr, "position", base - Vector2(3, 0), 0.04)
-	tw2.tween_property(spr, "position", base, 0.04)
+	for dx in [4, -4, 3, -3, 0]:
+		tw2.tween_property(spr, "position", base + Vector2(dx, 0), UI.dur(0.04))
 
 
-## Cartel de turno: se encadena tras el anterior para que no se pisen.
+## Cartel de turno: franja que entra, se queda un momento y sale.
 func _banner(text: String, color: Color) -> void:
-	var delay := banner_t
-	banner_t += 0.7
 	var strip := UI.rect(Vector2(0, 142), Vector2(640, 30), Color(UI.C_BG, 0.85))
 	var l := UI.shadow_label(text, true, color)
 	l.size = Vector2(640, 24)
@@ -542,13 +805,14 @@ func _banner(text: String, color: Color) -> void:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	strip.add_child(l)
 	strip.modulate.a = 0.0
+	strip.scale = Vector2(1.0, 0.2)
+	strip.pivot_offset = Vector2(320, 15)
 	fx_layer.add_child(strip)
 	var tw := create_tween()
-	tw.tween_interval(delay)
-	tw.tween_property(strip, "modulate:a", 1.0, 0.08)
-	tw.tween_interval(0.45)
-	tw.tween_property(strip, "modulate:a", 0.0, 0.2)
-	tw.tween_callback(func(): banner_t = maxf(0.0, banner_t - 0.7))
+	tw.tween_property(strip, "modulate:a", 1.0, UI.dur(0.08))
+	tw.parallel().tween_property(strip, "scale:y", 1.0, UI.dur(0.1))
+	tw.tween_interval(UI.dur(0.25))
+	tw.tween_property(strip, "modulate:a", 0.0, UI.dur(0.15))
 	tw.tween_callback(strip.queue_free)
 
 
@@ -565,13 +829,12 @@ func _log(text: String) -> void:
 
 ## Daño al jugador: viñeta roja y sacudida breve de la escena.
 func _hurt() -> void:
-	var tw := create_tween()
 	hurt_flash.color = Color(UI.C_RED, 0.32)
-	tw.tween_property(hurt_flash, "color:a", 0.0, 0.3)
-	var base := layer_units.position
+	create_tween().tween_property(hurt_flash, "color:a", 0.0, UI.dur(0.3))
+	var base := Vector2.ZERO
 	var tw2 := create_tween()
 	for dx in [3, -3, 2, -2, 0]:
-		tw2.tween_property(layer_units, "position", base + Vector2(dx, 0), 0.04)
+		tw2.tween_property(layer_units, "position", base + Vector2(dx, 0), UI.dur(0.04))
 
 
 ## El atacante da un paso hacia su objetivo y vuelve.
@@ -582,8 +845,8 @@ func _lunge(src: Unit, dst: Unit) -> void:
 	var dir := 1.0 if _unit_center(dst).x > _unit_center(src).x else -1.0
 	var base := spr.position
 	var tw := create_tween()
-	tw.tween_property(spr, "position", base + Vector2(8 * dir, 0), 0.06)
-	tw.tween_property(spr, "position", base, 0.12)
+	tw.tween_property(spr, "position", base + Vector2(14 * dir, 0), UI.dur(0.07)).set_ease(Tween.EASE_OUT)
+	tw.tween_property(spr, "position", base, UI.dur(0.14))
 
 
 func _tint(u: Unit, c: Color) -> void:
@@ -591,7 +854,31 @@ func _tint(u: Unit, c: Color) -> void:
 		return
 	var spr: TextureRect = views[u].sprite
 	spr.modulate = c
-	create_tween().tween_property(spr, "modulate", Color(1, 1, 1), 0.3)
+	create_tween().tween_property(spr, "modulate", Color(1, 1, 1), UI.dur(0.3))
+
+
+## Detalle de la intención fijado en pantalla (para táctil, donde no hay hover).
+func _toggle_intent_popup(u: Unit) -> void:
+	var same: bool = _popup != null and _popup.has_meta("u") and _popup.get_meta("u") == u.get_instance_id()
+	if _popup:
+		_popup.queue_free()
+		_popup = null
+	if same or combat.over:
+		return
+	var info := IntentInfo.describe(combat, u)
+	var tip := UI.tooltip_panel("%s: %s" % [info.subtitle, info.title], "\n".join(info.lines), info.statuses)
+	tip.set_meta("u", u.get_instance_id())
+	tip.position = (_unit_center(u) + Vector2(-90, 56)).clamp(Vector2(4, 24), Vector2(640 - 190, 200))
+	tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx_layer.add_child(tip)
+	_popup = tip
+	var tw := create_tween()
+	tw.tween_interval(3.0)
+	tw.tween_callback(func():
+		if is_instance_valid(tip):
+			tip.queue_free()
+			if _popup == tip:
+				_popup = null)
 
 
 func _show_end(victory: bool) -> void:

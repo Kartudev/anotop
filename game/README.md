@@ -47,6 +47,12 @@ godot --path game -- --start=perro_farsez --act=1 --level=0
 
 Todo el estilo vive en `UI._make_theme()` (autoload `UI`): botones con variaciones `PrimaryButton` (acción recomendada, tinta sobre dorado) y `GhostButton` (secundaria), etiquetas `TitleLabel`/`HeadingLabel`/`DimLabel`, `PaperPanel` (papel claro con tinta para cartas y notas) y tooltips. Márgenes: múltiplos de 4 (`UI.S1..S4`). Texto sobre fondos de escena siempre en una banda oscura; el texto en papel usa `C_INK`. Los nombres largos pasan por `UI.fit_label` (2 líneas y «…»; el nombre completo sale en el tooltip). Las palabras clave de las cartas (Bloqueo, Agotar y los estados de `statuses.json`) se resaltan solas y se explican en el tooltip.
 
+## Animaciones e intenciones
+
+El combate sigue siendo síncrono; la pantalla de combate engancha el bus de eventos y encola animaciones («cues») que se reproducen en orden (embestida, golpe, números flotantes, bloqueo/curación/estados, muerte y entrada de enemigos, cartas mano↔pilas, carteles de turno). El refresco de la UI va al final de la cola, así que la vida y la mano cambian cuando acaba su animación. Botón «Anim» (normal / rápida / off) y Espacio para saltar la animación en curso. Las transiciones de pantalla son un fundido en `UI.transition_to` (lo usa `Run.goto`).
+
+`IntentInfo.describe()` (solo lectura) genera el detalle de la intención de cada enemigo (icono, daño con golpes, bloqueo, estados que aplica con stacks, invocación) para el chip y su tooltip; tocar al enemigo (táctil) fija el mismo detalle en pantalla.
+
 ## Tests
 
 ```powershell

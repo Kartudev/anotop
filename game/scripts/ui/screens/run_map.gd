@@ -54,6 +54,11 @@ func _route(levels: Array) -> void:
 		dot.size = Vector2(20, 20)
 		dot.add_theme_stylebox_override("panel", UI.box(col, UI.C_BORDER, 2, 0))
 		add_child(dot)
+		if cur:
+			# la parada actual late suavemente
+			var pt := create_tween().set_loops()
+			pt.tween_property(dot, "modulate", Color(1.35, 1.3, 1.0), UI.dur(0.6))
+			pt.tween_property(dot, "modulate", Color.WHITE, UI.dur(0.6))
 		var mark := UI.label("✓" if done else ("!" if boss else str(i + 1)), false, UI.C_INK if (done or cur) else UI.C_DIM)
 		if done:
 			mark.text = "ok"

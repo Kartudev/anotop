@@ -50,6 +50,43 @@ var font: Font
 var font_x2: Font
 var theme: Theme
 var _tex_cache: Dictionary = {}
+## Animaciones: 0 = normales, 1 = rápidas (x2), 2 = sin animar. Se conserva entre pantallas.
+var anim_mode := 0
+const ANIM_NAMES := ["Anim: normal", "Anim: rápida", "Anim: off"]
+var _fade: ColorRect
+var _in_transition := false
+
+
+## Duración efectiva según el modo de animación.
+func dur(seconds: float) -> float:
+	return [seconds, seconds * 0.5, 0.0][anim_mode]
+
+
+func cycle_anim_mode() -> String:
+	anim_mode = (anim_mode + 1) % 3
+	return ANIM_NAMES[anim_mode]
+
+
+## Cambio de pantalla con fundido corto (negro). Bloquea el ratón mientras dura.
+func transition_to(path: String) -> void:
+	if _in_transition:
+		return
+	if anim_mode == 2:
+		get_tree().change_scene_to_file(path)
+		return
+	_in_transition = true
+	_fade.mouse_filter = Control.MOUSE_FILTER_STOP
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, dur(0.14))
+	await tw.finished
+	get_tree().change_scene_to_file(path)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var tw2 := create_tween()
+	tw2.tween_property(_fade, "color:a", 0.0, dur(0.2))
+	await tw2.finished
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_in_transition = false
 
 
 func _ready() -> void:
@@ -57,6 +94,14 @@ func _ready() -> void:
 	font_x2 = load(FONT_X2_PATH)
 	theme = _make_theme()
 	get_tree().root.theme = theme
+	var cl := CanvasLayer.new()
+	cl.layer = 100
+	add_child(cl)
+	_fade = ColorRect.new()
+	_fade.color = Color(C_BG, 0.0)
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cl.add_child(_fade)
 	_dev_args.call_deferred()
 
 
@@ -105,7 +150,7 @@ func _dev_args() -> void:
 					if s.combat.hand.is_empty():
 						break
 					s.combat.play_card(s.combat.hand[0], s.combat.alive_enemies()[0] if not s.combat.alive_enemies().is_empty() else null)
-				for i in 30:
+				for i in int(args.get("after", 30)):
 					await get_tree().process_frame
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(args["shot"])

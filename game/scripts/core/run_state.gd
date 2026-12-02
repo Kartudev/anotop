@@ -96,4 +96,4 @@ func card_rewards(n := 3) -> Array[CardDef]:
 
 
 func goto(scene: String) -> void:
-	get_tree().change_scene_to_file(scene)
+	get_node("/root/UI").transition_to(scene)

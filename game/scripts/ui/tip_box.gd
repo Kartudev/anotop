@@ -10,6 +10,7 @@ var row := HBoxContainer.new()
 var value_label: Label
 ## Si se asigna, el tooltip es la carta entera (a doble tamaño) con sus palabras clave.
 var card: CardInstance
+var tip_extra: Array = []
 
 
 func _init() -> void:
@@ -42,4 +43,4 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(cv)
 		return holder
-	return UI.tooltip_panel(tip_title, tip_body)
+	return UI.tooltip_panel(tip_title, tip_body, tip_extra)

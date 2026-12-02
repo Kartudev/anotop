@@ -24,6 +24,7 @@ var _cost_bg: Panel
 var _cost_lbl: Label
 var _shadow: Panel
 var _hovered := false
+var _lift_tw: Tween
 var _base: Color
 
 
@@ -72,7 +73,11 @@ func _update_look() -> void:
 		return
 	var lift := (_hovered and hover_lift and playable) or selected
 	var hot := selected or (_hovered and playable)
-	_frame.position.y = -8 if lift else 0
+	var ty := -8.0 if lift else 0.0
+	if _lift_tw:
+		_lift_tw.kill()
+	_lift_tw = create_tween()
+	_lift_tw.tween_property(_frame, "position:y", ty, UI.dur(0.08))
 	z_index = 20 if (_hovered or selected) else 0
 	modulate = Color(1, 1, 1) if playable else Color(0.72, 0.7, 0.78)
 	var sb := _frame.get_theme_stylebox("panel") as StyleBoxFlat
