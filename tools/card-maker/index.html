@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anotop · Creador de cartas</title>
+<style>
+  :root {
+    --bg: #1a1420; --panel: #2a2236; --panel2: #3e3450; --border: #0e0a12;
+    --text: #f0e8d8; --dim: #a89cb0; --gold: #f2c230; --red: #c8283a; --green: #40a040; --blue: #4a8ae0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 Consolas, "Courier New", monospace; }
+  header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: var(--panel); border-bottom: 2px solid var(--border); flex-wrap: wrap; }
+  header h1 { margin: 0 12px 0 0; font-size: 18px; color: var(--gold); letter-spacing: 1px; }
+  main { display: grid; grid-template-columns: minmax(420px, 1fr) 360px; gap: 14px; padding: 14px; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--border); padding: 10px 12px; margin-bottom: 12px; }
+  section > h2 { margin: 0 0 8px; font-size: 14px; color: var(--gold); text-transform: uppercase; letter-spacing: 1px; }
+  label { display: block; color: var(--dim); font-size: 12px; margin: 6px 0 2px; }
+  input, select, textarea, button { font: inherit; color: var(--text); background: #140e18; border: 1px solid var(--border); padding: 4px 6px; }
+  input:focus, select:focus, textarea:focus { outline: 1px solid var(--gold); }
+  textarea { width: 100%; resize: vertical; min-height: 44px; }
+  input[type=text], select.wide { width: 100%; }
+  input[type=number] { width: 70px; }
+  button { background: var(--panel2); cursor: pointer; border-bottom-width: 2px; padding: 4px 10px; }
+  button:hover { border-color: var(--gold); color: var(--gold); }
+  button.primary { background: #6a4a10; border-color: var(--gold); }
+  button.danger:hover { border-color: var(--red); color: #ff8090; }
+  button.small { padding: 1px 6px; font-size: 12px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+  .row > div { flex: 1 1 120px; }
+  .fx { background: #221b2c; border: 1px solid var(--border); padding: 6px 8px; margin: 6px 0; }
+  .fx-head { display: flex; gap: 6px; align-items: center; }
+  .fx-head select { flex: 1; }
+  .fx-params { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 4px; }
+  .fx-params label { display: inline-block; margin: 0 4px 0 0; }
+  .fx-desc { color: var(--dim); font-size: 12px; margin-top: 2px; }
+  .trigger { border: 1px solid #6a3a10; background: #261c22; padding: 8px; margin: 8px 0; }
+  .cond { display: flex; gap: 6px; margin: 4px 0; align-items: center; }
+  .cond input { flex: 1; min-width: 0; }
+  .hint { color: var(--dim); font-size: 12px; }
+  .warn { color: #ffb060; font-size: 12px; margin: 2px 0; }
+  .err { color: #ff8090; font-size: 12px; margin: 2px 0; }
+  .ok { color: #80e080; font-size: 12px; }
+  pre { background: #120c16; border: 1px solid var(--border); padding: 8px; max-height: 360px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
+  #preview { image-rendering: pixelated; width: 300px; height: 360px; display: block; margin: 0 auto; }
+  .sticky { position: sticky; top: 10px; }
+  #cardlist { max-height: 160px; overflow: auto; }
+  #cardlist div { cursor: pointer; padding: 1px 4px; }
+  #cardlist div:hover { background: var(--panel2); color: var(--gold); }
+  .tag { display: inline-block; padding: 0 4px; border: 1px solid var(--border); font-size: 11px; margin-left: 4px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ANOTOP · Creador de cartas</h1>
+  <button id="btn-new">Nueva</button>
+  <button id="btn-open">Abrir .json…</button>
+  <button id="btn-folder" title="Chrome/Edge: elige game/cards para listar, abrir y guardar directamente">Carpeta de cartas…</button>
+  <button id="btn-save" class="primary" title="Guarda en la carpeta elegida (o descarga si no hay carpeta)">Guardar</button>
+  <button id="btn-download">Descargar .json</button>
+  <button id="btn-copy">Copiar JSON</button>
+  <span id="status" class="hint"></span>
+  <input type="file" id="file-input" accept=".json,application/json" class="hidden">
+</header>
+<main>
+  <div>
+    <section>
+      <h2>Carta</h2>
+      <div class="row">
+        <div style="flex:2"><label>Nombre</label><input type="text" id="f-name" placeholder="Rueda de prensa"></div>
+        <div><label>id (nombre de archivo)</label><input type="text" id="f-id" placeholder="rueda_de_prensa"></div>
+      </div>
+      <div class="row">
+        <div><label>Tipo</label><select id="f-type" class="wide"></select></div>
+        <div><label>Coste</label><input type="number" id="f-cost" value="1" min="-1" max="9"></div>
+        <div><label>Rareza</label><select id="f-rarity" class="wide"></select></div>
+        <div><label>Personaje</label><select id="f-character" class="wide"></select></div>
+      </div>
+      <div class="row">
+        <div><label><input type="checkbox" id="f-exhaust"> Agotar al jugarla</label></div>
+        <div><label><input type="checkbox" id="f-ethereal"> Etérea (se agota si sigue en mano al final del turno)</label></div>
+        <div><label><input type="checkbox" id="f-unplayable"> Injugable</label></div>
+      </div>
+      <label>Descripción (lo que se ve en la carta) <button class="small" id="btn-autodesc">Autogenerar</button>
+        <label style="display:inline"><input type="checkbox" id="f-autodesc" checked> automática</label></label>
+      <textarea id="f-description"></textarea>
+      <label>Frase de ambiente (tooltip)</label>
+      <textarea id="f-flavor" placeholder="Sin preguntas, por supuesto."></textarea>
+      <label>Arte (opcional, ruta res:// a un PNG; por defecto el icono del tipo)</label>
+      <input type="text" id="f-art" placeholder="res://assets/icons/power.png">
+    </section>
+
+    <section>
+      <h2>Efectos al jugarla</h2>
+      <div class="hint">Se ejecutan en orden. «Enemigo elegido» obliga a elegir objetivo al jugarla.</div>
+      <div id="effects"></div>
+      <button id="btn-add-effect">+ Añadir efecto</button>
+    </section>
+
+    <section id="sec-triggers">
+      <h2>Triggers (solo cartas de Poder)</h2>
+      <div class="hint">Un Poder queda activo el resto del combate. Cada trigger escucha un evento; si se cumplen TODAS sus condiciones, ejecuta sus efectos. Dentro de un trigger, «self» es el portador del poder y event_source / event_target son las unidades del evento.</div>
+      <div id="triggers"></div>
+      <button id="btn-add-trigger">+ Añadir trigger</button>
+    </section>
+
+    <section>
+      <h2>Mejora (carta+)</h2>
+      <label><input type="checkbox" id="f-has-upgrade"> Esta carta se puede mejorar</label>
+      <div id="upgrade-box" class="hidden">
+        <div class="hint">Solo se sobrescriben los campos que marques; el resto se hereda.</div>
+        <div class="row">
+          <div><label><input type="checkbox" id="u-cost-on"> Coste</label><input type="number" id="u-cost" value="0"></div>
+          <div style="flex:3"><label><input type="checkbox" id="u-desc-on"> Descripción</label><input type="text" id="u-description"></div>
+        </div>
+        <label><input type="checkbox" id="u-effects-on"> Efectos distintos</label>
+        <div id="u-effects-box" class="hidden">
+          <div id="u-effects"></div>
+          <button id="btn-add-ueffect">+ Añadir efecto</button>
+        </div>
+        <label><input type="checkbox" id="u-triggers-on"> Triggers distintos</label>
+        <div id="u-triggers-box" class="hidden">
+          <div id="u-triggers"></div>
+          <button id="btn-add-utrigger">+ Añadir trigger</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="sticky">
+    <section>
+      <h2>Vista previa</h2>
+      <canvas id="preview" width="100" height="120"></canvas>
+      <div class="row" style="justify-content:center;margin-top:6px">
+        <label><input type="checkbox" id="pv-upgraded"> ver mejorada</label>
+      </div>
+    </section>
+    <section>
+      <h2>Validación</h2>
+      <div id="validation"></div>
+    </section>
+    <section>
+      <h2>JSON <span class="hint" id="filename"></span></h2>
+      <pre id="json"></pre>
+    </section>
+    <section>
+      <h2>Cartas existentes</h2>
+      <div class="hint" id="cardlist-hint">Del juego (vocab.js). Clic para usarla como base.</div>
+      <div id="cardlist"></div>
+    </section>
+  </div>
+</main>
+
+<datalist id="dl-left"></datalist>
+<datalist id="dl-right"></datalist>
+<datalist id="dl-values"></datalist>
+
+<script src="vocab.js"></script>
+<script>
+"use strict";
+const V = window.ANOTOP_VOCAB;
+if (!V) { document.body.innerHTML = "<p style='padding:20px'>Falta vocab.js. Ejecuta <code>python tools/card-maker/build_vocab.py</code>.</p>"; throw new Error("sin vocab"); }
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "text") e.textContent = v; else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+};
+const opts = (sel, entries, value) => {
+  sel.innerHTML = "";
+  for (const [v, t] of entries) sel.append(el("option", { value: v, text: t }));
+  if (value !== undefined) sel.value = value;
+  return sel;
+};
+
+// ---------------------------------------------------------------------------
+// Estado
+// ---------------------------------------------------------------------------
+let state = blank();
+let dirHandle = null;
+let loadedName = null;
+
+function blank() {
+  return { format: 1, id: "", name: "", type: "attack", cost: 1, rarity: "common", character: "any",
+    description: "", flavor: "", exhaust: false, ethereal: false, unplayable: false, art: "",
+    effects: [{ action: "damage", target: "chosen_enemy", amount: 6 }], triggers: [], upgrade: null };
+}
+
+function defaultsFor(action) {
+  const spec = V.actions[action]; const fx = { action };
+  for (const [k, p] of Object.entries(spec.params)) if (!p.optional) fx[k] = p.default;
+  return fx;
+}
+
+// ---------------------------------------------------------------------------
+// Editores de efectos y triggers
+// ---------------------------------------------------------------------------
+function parseValue(s) {
+  s = String(s).trim();
+  if (/^-?\d+$/.test(s)) return parseInt(s, 10);
+  if (s.startsWith("{")) { try { return JSON.parse(s); } catch (e) { return s; } }
+  return s;
+}
+const showValue = (v) => (v && typeof v === "object") ? JSON.stringify(v) : (v ?? "");
+
+function paramInput(kind, value, onChange) {
+  let inp;
+  const upd = (v) => { onChange(v); render(); };
+  switch (kind) {
+    case "target": inp = opts(el("select"), Object.entries(V.targets).map(([k, t]) => [k, k + " — " + t.split(" (")[0]]), value);
+      inp.onchange = () => upd(inp.value); break;
+    case "status": inp = opts(el("select"), Object.entries(V.statuses).map(([k, s]) => [k, s.name + " (" + k + ")"]), value);
+      inp.onchange = () => upd(inp.value); break;
+    case "card": inp = opts(el("select"), V.cards.map((c) => [c.id, c.name]), value);
+      inp.onchange = () => upd(inp.value); break;
+    case "enemy": inp = opts(el("select"), V.enemies.map((c) => [c.id, c.name]), value);
+      inp.onchange = () => upd(inp.value); break;
+    case "pile": inp = opts(el("select"), Object.entries(V.piles), value);
+      inp.onchange = () => upd(inp.value); break;
+    case "bool": inp = el("input", { type: "checkbox" }); inp.checked = !!value;
+      inp.onchange = () => upd(inp.checked); break;
+    case "int": inp = el("input", { type: "number", value: value ?? 1 });
+      inp.onchange = () => upd(parseInt(inp.value || "0", 10)); break;
+    default: // value: número, referencia o {ref,mult,add}
+      inp = el("input", { type: "text", value: showValue(value), list: "dl-values", size: 10,
+        title: "Número (6), referencia (event.hp_lost, owner.block…) o {\"ref\":\"event.amount\",\"mult\":2}" });
+      inp.onchange = () => upd(parseValue(inp.value));
+  }
+  return inp;
+}
+
+function effectsEditor(container, list) {
+  container.innerHTML = "";
+  list.forEach((fx, i) => {
+    const spec = V.actions[fx.action] || { label: "¿" + fx.action + "?", params: {}, description: "" };
+    const act = opts(el("select"), Object.entries(V.actions).map(([k, a]) => [k, a.label + " (" + k + ")"]), fx.action);
+    act.onchange = () => { list[i] = defaultsFor(act.value); render(); };
+    const head = el("div", { class: "fx-head" }, el("b", { text: (i + 1) + "." }), act,
+      el("button", { class: "small", title: "Subir", onclick: () => { if (i > 0) { [list[i - 1], list[i]] = [list[i], list[i - 1]]; render(); } } }, "▲"),
+      el("button", { class: "small", title: "Bajar", onclick: () => { if (i < list.length - 1) { [list[i + 1], list[i]] = [list[i], list[i + 1]]; render(); } } }, "▼"),
+      el("button", { class: "small danger", title: "Quitar", onclick: () => { list.splice(i, 1); render(); } }, "✕"));
+    const params = el("div", { class: "fx-params" });
+    for (const [k, p] of Object.entries(spec.params)) {
+      const has = k in fx;
+      const wrap = el("span");
+      if (p.optional) {
+        const cb = el("input", { type: "checkbox", title: "usar este parámetro" }); cb.checked = has;
+        cb.onchange = () => { if (cb.checked) fx[k] = p.default; else delete fx[k]; render(); };
+        wrap.append(cb);
+      }
+      wrap.append(el("label", { text: p.label + ":" }));
+      if (has || !p.optional) wrap.append(paramInput(p.kind, has ? fx[k] : p.default, (v) => { fx[k] = v; }));
+      params.append(wrap);
+    }
+    container.append(el("div", { class: "fx" }, head, params, el("div", { class: "fx-desc", text: spec.description })));
+  });
+}
+
+function triggersEditor(container, list) {
+  container.innerHTML = "";
+  list.forEach((t, i) => {
+    t.conditions = t.conditions || []; t.effects = t.effects || [];
+    const ev = opts(el("select", { class: "wide" }), Object.entries(V.events).map(([k, e]) => [k, e.label + " (" + k + ")"]), t.event);
+    ev.onchange = () => { t.event = ev.value; render(); };
+    const lim = el("input", { type: "number", value: t.limit_per_turn || 0, min: 0, title: "0 = sin límite" });
+    lim.onchange = () => { const n = parseInt(lim.value || "0", 10); if (n > 0) t.limit_per_turn = n; else delete t.limit_per_turn; render(); };
+    const fields = Object.entries(V.events[t.event]?.fields || {}).map(([f, k]) => f + " (" + k + ")").join(", ") || "sin campos";
+    const conds = el("div");
+    t.conditions.forEach((c, j) => {
+      if ("chance" in c) {
+        const ch = el("input", { type: "number", step: "0.05", min: 0, max: 1, value: c.chance });
+        ch.onchange = () => { c.chance = parseFloat(ch.value); render(); };
+        conds.append(el("div", { class: "cond" }, el("span", { text: "Probabilidad (0-1):" }), ch,
+          el("button", { class: "small danger", onclick: () => { t.conditions.splice(j, 1); render(); } }, "✕")));
+        return;
+      }
+      const l = el("input", { type: "text", value: showValue(c.left), list: "dl-left", placeholder: "event.target" });
+      const op = opts(el("select"), Object.entries(V.condition_ops).map(([k, d]) => [k, k + " " + d]), c.op || "==");
+      const r = el("input", { type: "text", value: showValue(c.right), list: "dl-right", placeholder: "owner" });
+      l.onchange = () => { c.left = parseValue(l.value); render(); };
+      op.onchange = () => { c.op = op.value; render(); };
+      r.onchange = () => { c.right = parseValue(r.value); render(); };
+      conds.append(el("div", { class: "cond" }, l, op, r,
+        el("button", { class: "small danger", onclick: () => { t.conditions.splice(j, 1); render(); } }, "✕")));
+    });
+    const fxBox = el("div");
+    effectsEditor(fxBox, t.effects);
+    container.append(el("div", { class: "trigger" },
+      el("div", { class: "fx-head" }, el("b", { text: "Trigger " + (i + 1) }), ev,
+        el("button", { class: "small danger", onclick: () => { list.splice(i, 1); render(); } }, "✕")),
+      el("div", { class: "hint", text: "Campos del evento: " + fields }),
+      el("label", {}, "Máximo de veces por turno (0 = sin límite): ", lim),
+      el("label", { text: "Condiciones (todas deben cumplirse):" }), conds,
+      el("div", {}, el("button", { class: "small", onclick: () => { t.conditions.push({ left: "event.target", op: "==", right: "owner" }); render(); } }, "+ condición"),
+        " ", el("button", { class: "small", onclick: () => { t.conditions.push({ chance: 0.5 }); render(); } }, "+ probabilidad")),
+      el("label", { text: "Efectos:" }), fxBox,
+      el("button", { class: "small", onclick: () => { t.effects.push(defaultsFor("damage")); t.effects[t.effects.length - 1].target = "random_enemy"; render(); } }, "+ efecto")));
+  });
+}
+
+function fillDatalists() {
+  const left = new Set(["owner.hp", "owner.block", "owner.missing_hp", "owner.hp_pct", "player.hp", "combat.turn",
+    "combat.hand", "combat.energy", "combat.enemies_alive", "combat.cards_played_this_turn", "power.stacks"]);
+  for (const s of Object.keys(V.statuses)) left.add("owner.status." + s);
+  for (const e of Object.values(V.events)) for (const [f, k] of Object.entries(e.fields)) {
+    left.add("event." + f);
+    if (k === "unit") { left.add("event." + f + ".hp"); left.add("event." + f + ".block"); }
+  }
+  $("#dl-left").innerHTML = [...left].sort().map((v) => `<option value="${v}">`).join("");
+  const right = ["owner", "opponent", "player", "enemy", "attack", "skill", "power", "0", "1", "true", "false",
+    ...Object.keys(V.statuses), ...V.cards.map((c) => c.id), ...V.enemies.map((e) => e.id)];
+  $("#dl-right").innerHTML = right.map((v) => `<option value="${v}">`).join("");
+  $("#dl-values").innerHTML = ["event.amount", "event.hp_lost", "event.blocked", "event.stacks", "event.delta",
+    "owner.block", "owner.missing_hp", "combat.hand", "combat.cards_played_this_turn", "power.stacks"]
+    .map((v) => `<option value="${v}">`).join("");
+}
+
+// ---------------------------------------------------------------------------
+// Descripción automática
+// ---------------------------------------------------------------------------
+const N = (v) => typeof v === "number" ? String(v) : "X";
+const plural = (v, s, p) => (v === 1 ? s : p);
+const TGT = { chosen_enemy: "", random_enemy: " a un enemigo al azar", all_enemies: " a todos los enemigos",
+  player: " al jugador", self: " a ti mismo", event_source: " al origen", event_target: " al objetivo", all: " a todos" };
+function fxText(fx) {
+  const a = fx.amount, t = fx.target;
+  switch (fx.action) {
+    case "damage": return `Haces ${N(a)} de daño${TGT[t || "chosen_enemy"] || ""}${(fx.times || 1) > 1 ? " " + fx.times + " veces" : ""}`;
+    case "block": return t && t !== "self" ? `${N(a)} de Bloqueo${TGT[t]}` : `Ganas ${N(a)} de Bloqueo`;
+    case "heal": return t && t !== "self" ? `Cura ${N(a)}${TGT[t]}` : `Te curas ${N(a)}`;
+    case "lose_hp": return t && t !== "self" ? `Pierde ${N(a)} de vida${TGT[t]}` : `Pierdes ${N(a)} de vida`;
+    case "draw": return `Robas ${N(a)} ${plural(a, "carta", "cartas")}`;
+    case "discard": return `Descartas ${N(a)} ${plural(a, "carta", "cartas")} al azar`;
+    case "exhaust": return `Agotas ${N(a)} ${plural(a, "carta", "cartas")} al azar de la mano`;
+    case "gain_energy": return `Ganas ${N(a)} de energía`;
+    case "lose_energy": return `Pierdes ${N(a)} de energía`;
+    case "apply_status": {
+      const s = V.statuses[fx.status]?.name || fx.status;
+      return t === "self" ? `Ganas ${N(a)} de ${s}` : `Aplica ${N(a)} de ${s}${TGT[t] || ""}`;
+    }
+    case "remove_status": return `Quita ${V.statuses[fx.status]?.name || fx.status}${t && t !== "self" ? TGT[t] : ""}`;
+    case "add_card": {
+      const c = V.cards.find((c) => c.id === fx.card)?.name || fx.card;
+      return `Añade ${N(fx.amount ?? 1)} «${c}» ${{ hand: "a la mano", draw: "al mazo", discard: "al descarte" }[fx.pile] || ""}`;
+    }
+    case "upgrade": return (a ?? 1) <= 0 ? "Mejora todas las cartas de la mano" : `Mejora ${N(a)} ${plural(a, "carta", "cartas")} de la mano`;
+    case "summon": return `Invoca a ${V.enemies.find((e) => e.id === fx.enemy)?.name || fx.enemy}`;
+  }
+  return fx.action;
+}
+const EV_TEXT = {
+  damage: "Cada vez que hay daño", hp_lost: "Cada vez que se pierde vida", card_played: "Al jugar una carta",
+  card_drawn: "Al robar una carta", card_discarded: "Al descartar una carta", card_exhausted: "Al agotar una carta",
+  player_turn_start: "Al inicio de tu turno", player_turn_end: "Al final de tu turno", enemy_turn_start: "Al inicio del turno enemigo",
+  enemy_turn_end: "Al final del turno enemigo", combat_start: "Al empezar el combate", unit_died: "Cuando muere alguien",
+  block_gained: "Al ganar Bloqueo", healed: "Al curarse", status_applied: "Al aplicarse un estado", deck_shuffled: "Al barajar",
+  energy_spent: "Al gastar energía", enemy_spawned: "Cuando aparece un enemigo",
+};
+function triggerText(t) {
+  let head = EV_TEXT[t.event] || "Cuando: " + (V.events[t.event]?.label || t.event).toLowerCase();
+  const c = (t.conditions || []);
+  const has = (l, r) => c.some((x) => x.left === l && x.right === r);
+  if (t.event === "damage" && has("event.target", "owner")) head = c.some((x) => x.left === "event.hp_lost") ? "Al perder vida por daño" : "Al recibir daño";
+  if (t.event === "damage" && has("event.source", "owner")) head = "Al hacer daño";
+  if (t.event === "card_played") {
+    const ty = c.find((x) => x.left === "event.card_type");
+    if (ty) head = "Al jugar " + ({ attack: "un Ataque", skill: "una Habilidad", power: "un Poder" }[ty.right] || "una carta");
+  }
+  const chance = c.find((x) => "chance" in x);
+  if (chance) head += ` (${Math.round(chance.chance * 100)}%)`;
+  const fx = (t.effects || []).map(fxText).map((s, i) => i ? s.charAt(0).toLowerCase() + s.slice(1) : s.charAt(0).toLowerCase() + s.slice(1)).join(" y ");
+  let s = `${head}, ${fx}`;
+  if (t.limit_per_turn) s += ` (${t.limit_per_turn} ${plural(t.limit_per_turn, "vez", "veces")} por turno)`;
+  return s + ".";
+}
+function autoDescription(c) {
+  const parts = (c.effects || []).map((fx) => fxText(fx) + ".");
+  if (c.type === "power") parts.push(...(c.triggers || []).map(triggerText));
+  if (c.exhaust) parts.push("Agotar.");
+  if (c.ethereal) parts.push("Etérea.");
+  return parts.join(" ");
+}
+
+// ---------------------------------------------------------------------------
+// Serialización (orden de campos estable = diffs limpios)
+// ---------------------------------------------------------------------------
+function toCard(s) {
+  const out = { format: 1, id: s.id, name: s.name, type: s.type, cost: s.cost, rarity: s.rarity, character: s.character,
+    description: s.description, flavor: s.flavor || undefined, art: s.art || undefined, exhaust: !!s.exhaust,
+    ethereal: s.ethereal || undefined, unplayable: s.unplayable || undefined, effects: s.effects,
+    triggers: s.type === "power" && s.triggers.length ? s.triggers : undefined, upgrade: s.upgrade || undefined };
+  return JSON.parse(JSON.stringify(out));
+}
+function fromCard(d) {
+  const s = blank();
+  Object.assign(s, JSON.parse(JSON.stringify(d)));
+  s.effects = s.effects || []; s.triggers = s.triggers || []; s.upgrade = s.upgrade || null;
+  return s;
+}
+const jsonText = () => JSON.stringify(toCard(state), null, 2) + "\n";
+const slug = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ñ/g, "n")
+  .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+
+// ---------------------------------------------------------------------------
+// Validación
+// ---------------------------------------------------------------------------
+function validate(c) {
+  const errs = [], warns = [];
+  if (!c.id) errs.push("Falta el id."); else if (!/^[a-z0-9_]+$/.test(c.id)) errs.push("El id solo admite a-z, 0-9 y _.");
+  if (!c.name) errs.push("Falta el nombre.");
+  if (!c.description) warns.push("Sin descripción: la carta saldrá vacía.");
+  if (c.type === "power" && !(c.triggers || []).length && !(c.effects || []).length) warns.push("Un Poder sin triggers ni efectos no hace nada.");
+  if (c.type !== "power" && (c.triggers || []).length) warns.push("Los triggers solo funcionan en cartas de tipo Poder (se ignoran al guardar).");
+  const chk = (list, where) => (list || []).forEach((fx, i) => {
+    if (!V.actions[fx.action]) errs.push(`${where} ${i + 1}: acción desconocida ${fx.action}`);
+    if (fx.target && !V.targets[fx.target]) errs.push(`${where} ${i + 1}: objetivo desconocido ${fx.target}`);
+    if (fx.status && !V.statuses[fx.status]) errs.push(`${where} ${i + 1}: estado desconocido ${fx.status}`);
+    if (where.startsWith("Trigger") && fx.target === "chosen_enemy") warns.push(`${where} ${i + 1}: en un trigger no hay enemigo elegido; se usará uno al azar.`);
+  });
+  chk(c.effects, "Efecto");
+  (c.triggers || []).forEach((t, i) => {
+    if (!V.events[t.event]) errs.push(`Trigger ${i + 1}: evento desconocido ${t.event}`);
+    if (!(t.effects || []).length) warns.push(`Trigger ${i + 1}: no tiene efectos.`);
+    (t.conditions || []).forEach((x, j) => { if (!("chance" in x) && !V.condition_ops[x.op]) errs.push(`Trigger ${i + 1}, condición ${j + 1}: operador ${x.op}`); });
+    chk(t.effects, `Trigger ${i + 1} efecto`);
+  });
+  if (c.upgrade) { chk(c.upgrade.effects, "Mejora efecto"); (c.upgrade.triggers || []).forEach((t) => chk(t.effects, "Trigger (mejora) efecto")); }
+  if (V.cards.some((x) => x.id === c.id) && loadedName !== c.id + ".json") warns.push(`Ya existe una carta con id «${c.id}»: al guardar la sobrescribirás.`);
+  return { errs, warns };
+}
+
+// ---------------------------------------------------------------------------
+// Vista previa (mismo aspecto que CardView en el juego: 100x120, fuente pixel)
+// ---------------------------------------------------------------------------
+const IMG = {};
+function img(path) {
+  if (!IMG[path]) { const i = new Image(); i.onload = drawPreview; i.src = path; IMG[path] = i; }
+  return IMG[path].complete && IMG[path].naturalWidth ? IMG[path] : null;
+}
+const resPath = (p) => p.startsWith("res://") ? "../../game/" + p.slice(6) : p;
+const FONT_IMG = "../../game/assets/fonts/anotop_pixel.png";
+const TYPE_COL = { attack: "#8a2430", skill: "#24447a", power: "#6a3a10" };
+const RAR_COL = { basic: "#a89cb0", common: "#f0e8d8", uncommon: "#60b0f0", rare: "#f2c230", special: "#e070b0" };
+const TYPE_ICON = { attack: "assets/icons/intent_attack.png", skill: "assets/icons/block.png", power: "assets/icons/power.png" };
+function shadeHex(hex, f) {
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  if (f < 1) { r *= f; g *= f; b *= f; } else { const k = f - 1; r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k; }
+  return `rgb(${r | 0},${g | 0},${b | 0})`;
+}
+const textW = (s) => [...s].reduce((w, ch) => w + ((V.font.glyphs[ch.codePointAt(0)] || V.font.glyphs[63])[4]), 0) - 1;
+function drawText(ctx, s, x, y, color) {
+  const f = img(FONT_IMG); if (!f) return;
+  // tinte: dibuja en un canvas auxiliar
+  const w = Math.max(1, textW(s) + 2), h = V.font.line_height;
+  const tmp = document.createElement("canvas"); tmp.width = w; tmp.height = h;
+  const t = tmp.getContext("2d");
+  let cx = 0;
+  for (const ch of s) {
+    const g = V.font.glyphs[ch.codePointAt(0)] || V.font.glyphs[63];
+    t.drawImage(f, g[0], g[1], g[2], g[3], cx, 0, g[2], g[3]);
+    cx += g[4];
+  }
+  t.globalCompositeOperation = "source-in"; t.fillStyle = color; t.fillRect(0, 0, w, h);
+  ctx.drawImage(tmp, Math.round(x), Math.round(y));
+}
+function wrap(s, maxW) {
+  const lines = []; let cur = "";
+  for (const word of s.split(/\s+/).filter(Boolean)) {
+    const tryL = cur ? cur + " " + word : word;
+    if (textW(tryL) <= maxW || !cur) cur = tryL; else { lines.push(cur); cur = word; }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+function box(ctx, x, y, w, h, fill, border) {
+  ctx.fillStyle = border; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = fill; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+}
+function drawPreview() {
+  const cv = $("#preview"), ctx = cv.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, 100, 120);
+  let c = toCard(state);
+  if ($("#pv-upgraded").checked && c.upgrade) { c = Object.assign({}, c, c.upgrade); c.name += "+"; }
+  const base = TYPE_COL[c.type] || "#2a2236";
+  box(ctx, 0, 0, 100, 120, base, "#0e0a12");
+  ctx.strokeStyle = shadeHex(base, 1.35); ctx.lineWidth = 1; ctx.strokeRect(2.5, 2.5, 95, 115);
+  box(ctx, 4, 4, 92, 15, shadeHex(base, 0.55), "#0e0a12");
+  const nm = c.name || "(sin nombre)";
+  let nmFit = nm; while (nmFit.length > 1 && textW(nmFit) > 78) nmFit = nmFit.slice(0, -1);
+  drawText(ctx, nmFit, 16 + (78 - textW(nmFit)) / 2, 5, $("#pv-upgraded").checked && state.upgrade ? "#f2c230" : "#f0e8d8");
+  box(ctx, 1, 1, 15, 15, "#f2c230", "#0e0a12");
+  const cs = String(c.cost); drawText(ctx, cs, 1 + (15 - textW(cs)) / 2, 3, "#0e0a12");
+  box(ctx, 8, 22, 84, 24, shadeHex(base, 0.75), "#0e0a12");
+  const ic = img(resPath(c.art || "res://" + (TYPE_ICON[c.type] || TYPE_ICON.skill)));
+  if (ic) ctx.drawImage(ic, Math.round(42 - ic.width + 1) + 8, 25, ic.width * 2, ic.height * 2);
+  const tn = V.types[c.type] || c.type;
+  drawText(ctx, tn, 4 + (92 - textW(tn)) / 2, 47, RAR_COL[c.rarity] || "#a89cb0");
+  const lines = wrap(c.description || "", 90).slice(0, 4);
+  const lh = V.font.line_height, top = 60 + (56 - lines.length * lh) / 2;
+  lines.forEach((l, i) => drawText(ctx, l, 5 + (90 - textW(l)) / 2, top + i * lh, "#f0e8d8"));
+  $("#fit-warn")?.remove();
+  if (V.font && wrap(c.description || "", 90).length > 4)
+    $("#validation").prepend(el("div", { id: "fit-warn", class: "warn", text: "! La descripción no cabe (máx. 4 líneas en la carta)." }));
+}
+
+// ---------------------------------------------------------------------------
+// Render general
+// ---------------------------------------------------------------------------
+function syncFormFromState() {
+  $("#f-name").value = state.name; $("#f-id").value = state.id; $("#f-type").value = state.type;
+  $("#f-cost").value = state.cost; $("#f-rarity").value = state.rarity; $("#f-character").value = state.character;
+  $("#f-exhaust").checked = !!state.exhaust; $("#f-ethereal").checked = !!state.ethereal; $("#f-unplayable").checked = !!state.unplayable;
+  $("#f-description").value = state.description; $("#f-flavor").value = state.flavor || ""; $("#f-art").value = state.art || "";
+  const u = state.upgrade;
+  $("#f-has-upgrade").checked = !!u;
+  $("#u-cost-on").checked = !!u && "cost" in u; $("#u-cost").value = u && "cost" in u ? u.cost : 0;
+  $("#u-desc-on").checked = !!u && "description" in u; $("#u-description").value = u?.description || "";
+  $("#u-effects-on").checked = !!u && "effects" in u; $("#u-triggers-on").checked = !!u && "triggers" in u;
+}
+function render() {
+  if ($("#f-autodesc").checked) { state.description = autoDescription(state); $("#f-description").value = state.description; }
+  if (state.upgrade && $("#f-autodesc").checked && ("effects" in state.upgrade || "triggers" in state.upgrade)) {
+    state.upgrade.description = autoDescription(Object.assign({}, state, state.upgrade));
+    $("#u-description").value = state.upgrade.description; $("#u-desc-on").checked = true;
+  }
+  $("#sec-triggers").classList.toggle("hidden", state.type !== "power");
+  effectsEditor($("#effects"), state.effects);
+  triggersEditor($("#triggers"), state.triggers);
+  $("#upgrade-box").classList.toggle("hidden", !state.upgrade);
+  if (state.upgrade) {
+    $("#u-effects-box").classList.toggle("hidden", !("effects" in state.upgrade));
+    $("#u-triggers-box").classList.toggle("hidden", !("triggers" in state.upgrade) || state.type !== "power");
+    if ("effects" in state.upgrade) effectsEditor($("#u-effects"), state.upgrade.effects);
+    if ("triggers" in state.upgrade) triggersEditor($("#u-triggers"), state.upgrade.triggers);
+  }
+  $("#json").textContent = jsonText();
+  $("#filename").textContent = state.id ? "→ game/cards/" + state.id + ".json" : "";
+  const { errs, warns } = validate(toCard(state));
+  const vb = $("#validation"); vb.innerHTML = "";
+  errs.forEach((e) => vb.append(el("div", { class: "err", text: "✕ " + e })));
+  warns.forEach((w) => vb.append(el("div", { class: "warn", text: "! " + w })));
+  if (!errs.length && !warns.length) vb.append(el("div", { class: "ok", text: "✓ Lista para guardar." }));
+  drawPreview();
+}
+
+function bindForm() {
+  opts($("#f-type"), Object.entries(V.types));
+  opts($("#f-rarity"), Object.entries(V.rarities));
+  opts($("#f-character"), [["any", "Cualquiera"], ...V.characters.map((c) => [c.id, c.name])]);
+  let idTouched = false;
+  $("#f-name").oninput = () => { state.name = $("#f-name").value; if (!idTouched) { state.id = slug(state.name); $("#f-id").value = state.id; } render(); };
+  $("#f-id").oninput = () => { idTouched = true; state.id = $("#f-id").value.trim(); render(); };
+  $("#f-type").onchange = () => { state.type = $("#f-type").value; if (state.type === "power" && !state.triggers.length) state.triggers.push({ event: "damage", conditions: [{ left: "event.target", op: "==", right: "owner" }, { left: "event.hp_lost", op: ">", right: 0 }], effects: [{ action: "damage", target: "random_enemy", amount: 4, modifiers: false }] }); render(); };
+  $("#f-cost").onchange = () => { state.cost = parseInt($("#f-cost").value || "0", 10); render(); };
+  $("#f-rarity").onchange = () => { state.rarity = $("#f-rarity").value; render(); };
+  $("#f-character").onchange = () => { state.character = $("#f-character").value; render(); };
+  $("#f-exhaust").onchange = () => { state.exhaust = $("#f-exhaust").checked; render(); };
+  $("#f-ethereal").onchange = () => { state.ethereal = $("#f-ethereal").checked; render(); };
+  $("#f-unplayable").onchange = () => { state.unplayable = $("#f-unplayable").checked; render(); };
+  $("#f-description").oninput = () => { $("#f-autodesc").checked = false; state.description = $("#f-description").value; render(); };
+  $("#f-autodesc").onchange = render;
+  $("#btn-autodesc").onclick = () => { state.description = autoDescription(state); $("#f-description").value = state.description; render(); };
+  $("#f-flavor").oninput = () => { state.flavor = $("#f-flavor").value; render(); };
+  $("#f-art").oninput = () => { state.art = $("#f-art").value.trim(); render(); };
+  $("#btn-add-effect").onclick = () => { state.effects.push(defaultsFor("damage")); render(); };
+  $("#btn-add-trigger").onclick = () => { state.triggers.push({ event: "player_turn_start", conditions: [], effects: [defaultsFor("block")] }); render(); };
+  $("#f-has-upgrade").onchange = () => { state.upgrade = $("#f-has-upgrade").checked ? { description: state.description } : null; syncFormFromState(); render(); };
+  $("#u-cost-on").onchange = () => { if ($("#u-cost-on").checked) state.upgrade.cost = Math.max(0, state.cost - 1); else delete state.upgrade.cost; syncFormFromState(); render(); };
+  $("#u-cost").onchange = () => { state.upgrade.cost = parseInt($("#u-cost").value || "0", 10); render(); };
+  $("#u-desc-on").onchange = () => { if ($("#u-desc-on").checked) state.upgrade.description = state.description; else delete state.upgrade.description; syncFormFromState(); render(); };
+  $("#u-description").oninput = () => { state.upgrade.description = $("#u-description").value; $("#u-desc-on").checked = true; render(); };
+  $("#u-effects-on").onchange = () => { if ($("#u-effects-on").checked) state.upgrade.effects = JSON.parse(JSON.stringify(state.effects)); else delete state.upgrade.effects; render(); };
+  $("#u-triggers-on").onchange = () => { if ($("#u-triggers-on").checked) state.upgrade.triggers = JSON.parse(JSON.stringify(state.triggers)); else delete state.upgrade.triggers; render(); };
+  $("#btn-add-ueffect").onclick = () => { state.upgrade.effects.push(defaultsFor("damage")); render(); };
+  $("#btn-add-utrigger").onclick = () => { state.upgrade.triggers.push({ event: "player_turn_start", conditions: [], effects: [defaultsFor("block")] }); render(); };
+  $("#pv-upgraded").onchange = drawPreview;
+}
+
+function load(d, name) {
+  state = fromCard(d); loadedName = name || null;
+  $("#f-autodesc").checked = false;
+  syncFormFromState(); render();
+  setStatus("Cargada " + (name || state.id));
+}
+function setStatus(s) { $("#status").textContent = s; }
+
+function listCards(cards, fromFolder) {
+  const box = $("#cardlist"); box.innerHTML = "";
+  $("#cardlist-hint").textContent = fromFolder ? "De la carpeta elegida. Clic para editar." : "Del juego (vocab.js). Clic para usarla como base.";
+  for (const c of cards) {
+    box.append(el("div", { onclick: () => load(c.data || c, c.file || (c.id + ".json")) },
+      (c.data || c).name, el("span", { class: "tag", text: V.types[(c.data || c).type] || "" }),
+      el("span", { class: "hint", text: " " + (c.file || c.id + ".json") })));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Archivo
+// ---------------------------------------------------------------------------
+function download() {
+  const blob = new Blob([jsonText()], { type: "application/json" });
+  const a = el("a", { href: URL.createObjectURL(blob), download: (state.id || "carta") + ".json" });
+  document.body.append(a); a.click(); a.remove();
+  setStatus("Descargada " + (state.id || "carta") + ".json — muévela a game/cards/");
+}
+async function pickFolder() {
+  if (!window.showDirectoryPicker) { alert("Tu navegador no permite elegir carpetas (usa Chrome o Edge). Puedes usar «Descargar .json»."); return; }
+  try { dirHandle = await window.showDirectoryPicker({ id: "anotop-cards", mode: "readwrite" }); } catch (e) { return; }
+  const cards = [];
+  for await (const [name, h] of dirHandle.entries()) {
+    if (h.kind === "file" && name.endsWith(".json") && !name.startsWith("_")) {
+      try { cards.push({ file: name, data: JSON.parse(await (await h.getFile()).text()) }); } catch (e) { /* ignora */ }
+    }
+  }
+  cards.sort((a, b) => a.file.localeCompare(b.file));
+  listCards(cards, true);
+  setStatus(`Carpeta «${dirHandle.name}»: ${cards.length} cartas. «Guardar» escribe ahí.`);
+  if (dirHandle.name !== "cards") setStatus(`Ojo: la carpeta se llama «${dirHandle.name}», normalmente es game/cards.`);
+}
+async function save() {
+  const { errs } = validate(toCard(state));
+  if (errs.length) { alert("Corrige antes:\n" + errs.join("\n")); return; }
+  if (!dirHandle) { download(); return; }
+  const name = state.id + ".json";
+  if (loadedName !== name) {
+    let exists = true; try { await dirHandle.getFileHandle(name); } catch (e) { exists = false; }
+    if (exists && !confirm(`${name} ya existe. ¿Sobrescribir?`)) return;
+  }
+  const fh = await dirHandle.getFileHandle(name, { create: true });
+  const w = await fh.createWritable(); await w.write(jsonText()); await w.close();
+  loadedName = name;
+  setStatus("Guardada en " + dirHandle.name + "/" + name);
+}
+
+$("#btn-new").onclick = () => { state = blank(); loadedName = null; $("#f-autodesc").checked = true; syncFormFromState(); render(); setStatus("Carta nueva"); };
+$("#btn-open").onclick = () => $("#file-input").click();
+$("#file-input").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { load(JSON.parse(await f.text()), f.name); } catch (err) { alert("JSON inválido: " + err.message); }
+  e.target.value = "";
+};
+$("#btn-folder").onclick = pickFolder;
+$("#btn-save").onclick = save;
+$("#btn-download").onclick = download;
+$("#btn-copy").onclick = async () => { await navigator.clipboard.writeText(jsonText()); setStatus("JSON copiado"); };
+
+bindForm();
+fillDatalists();
+listCards(V.cards, false);
+syncFormFromState();
+render();
+img(FONT_IMG);
+</script>
+</body>
+</html>
