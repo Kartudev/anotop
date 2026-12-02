@@ -1,27 +1,69 @@
 # Anotop (juego)
 
-Roguelike de cartas por turnos estilo *Slay the Spire*, sátira ficticia de la política española (sin nombres reales). Esta es la **base**: combate, 10 cartas y 2 enemigos placeholder.
+Roguelike de cartas por turnos, sátira ficticia de la política española: **sin nombres reales**, solo arquetipos y apodos. Una partida son 3 actos (Las calles, Campaña, La Moncloa) de 3 niveles cada uno; el último nivel de cada acto es un jefe.
 
 - Motor: Godot 4.7.2 (renderer Compatibility/GL, apto para Web).
-- Resolución base 1280x720, `canvas_items` + `expand` (se adapta al navegador).
+- **Pixel art**: viewport base **640x360**, stretch `viewport` + aspecto `keep` + escalado **entero**, filtro de texturas `Nearest`, snap 2D. Ventana de escritorio 1280x720.
+- Fuente bitmap propia (`assets/fonts/anotop_pixel.fnt`, CC0, generada por script), tamaños 11 y 22 (x2).
 
 ## Estructura
 
-- `scenes/` escena principal (`main.tscn`).
-- `scripts/data/` clases `Resource`: `CardData`, `EnemyData`, `IntentData`, `PlayerData`.
-- `scripts/combat/combat.gd` núcleo del combate (sin UI).
-- `scripts/ui/main.gd` pantalla de combate (UI por código).
-- `data/` cartas (`cards/`), enemigos (`enemies/`) y `player.tres` (mazo inicial). Para añadir contenido, crea un `.tres` nuevo.
-- `assets/` arte y audio (de momento vacío; el arte es placeholder).
+| Carpeta | Contenido |
+|---|---|
+| `cards/` | **Una carta por archivo JSON**. Detección automática. Formato en [`cards/README.md`](cards/README.md). |
+| `data/characters/` | Personajes: retrato, vida, energía, estados iniciales y mazo inicial. |
+| `data/enemies/` | Enemigos: vida, patrón (`cycle`/`random`) e intenciones (con los mismos efectos que las cartas). |
+| `data/acts/` | Actos y niveles: nombre, fondo, enemigos e intro de cada nivel. |
+| `data/statuses.json` | Estados (Fuerza, Cintura, Vulnerable...). |
+| `data/card_vocabulary.json` | Contrato del formato de cartas: acciones, objetivos, eventos, condiciones. |
+| `scripts/core/` | `GameData` (carga y valida todo el JSON), autoloads `Database` y `Run` (estado de la partida). |
+| `scripts/combat/` | Combate sin UI: `combat.gd`, `unit.gd`, bus de eventos tipado (`combat_event*.gd`). |
+| `scripts/cards/` | `CardDef` (definición), `CardInstance` (copia en combate), `PowerInstance`. |
+| `scripts/ui/` | Autoload `UI` (tema y helpers), `card_view.gd` y las pantallas en `screens/`. |
+| `scenes/` | Una escena mínima por pantalla: menú, selección de personaje, mapa, combate, recompensa, final. |
+| `assets/` | Arte generado (`portraits/`, `enemies/`, `backgrounds/`, `icons/`, `ui/`, `fonts/`). |
+| `tests/` | Tests headless (no se exportan). |
+
+Flujo: menú → selección de personaje → mapa del acto → combate → recompensa (elige 1 de 3 cartas) → siguiente nivel... → final.
+
+### Bus de eventos
+
+Todo cambio de estado del combate pasa por `Combat._emit()`, que lo publica en `CombatEventBus` (señal `event_emitted`, `subscribe(tipo, callable)`, historial) y después dispara los triggers de los poderes. Los tipos están en `CombatEvent.Type` y los payloads tipados en `combat_events.gd` (`Ev.Damage`, `Ev.Card`, `Ev.Status`...). La UI solo escucha el bus.
 
 ## Abrir y ejecutar
 
 1. Abre Godot 4.7.x, *Importar* y elige `game/project.godot`.
 2. Pulsa F5.
 
+Atajos de desarrollo (argumentos tras `--`):
+
+```powershell
+godot --path game -- --start=perro_farsez --act=1 --level=0
+```
+
+`--start=<personaje>` empieza partida y va directo al combate; `--act`/`--level` (desde 0) eligen el nivel; `--scene=res://scenes/<x>.tscn` abre otra escena; `--shot=<png>` guarda una captura tras `--frames=N` (60) y sale; con `--shot`, `--click_card=N` juega antes las N primeras cartas de la mano.
+
+## Tests
+
+```powershell
+godot --headless --path game --script res://tests/run_tests.gd
+```
+
+Valida todos los datos y cartas, comprueba que el vocabulario coincide con el código (acciones y eventos), prueba los poderes de ejemplo y simula combates y una partida completa.
+
+## Arte
+
+Todo el arte es pixel art generado por script (Pillow), así que se puede regenerar o retocar en código:
+
+```powershell
+python tools/art/generate.py
+```
+
+Escribe retratos (48x48), enemigos, fondos de nivel (320x180, se dibujan a x2), iconos (9x9), el título y la fuente (`tools/art/font.py`).
+
 ## Exportar a Web (single-thread)
 
-Requiere las plantillas de exportación de la misma versión (Editor > Administrar plantillas de exportación). El preset `Web` ya está en `export_presets.cfg` (sin threads ni extensions, salida a `../web/index.html`).
+Requiere las plantillas de exportación de la misma versión (Editor > Administrar plantillas de exportación). El preset `Web` ya está en `export_presets.cfg` (sin threads ni extensions, salida a `../web/index.html`). Incluye `cards/*.json` y `data/*.json` (filtro de no-recursos) y excluye `tests/`.
 
 ```powershell
 godot --headless --path game --export-release Web
