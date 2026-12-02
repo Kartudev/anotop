@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "id": "tertulia_a_gritos",
+  "name": "Tertulia a gritos",
+  "type": "attack",
+  "cost": 1,
+  "rarity": "common",
+  "character": "any",
+  "description": "Haces 3 de daño 3 veces.",
+  "flavor": "Nadie escucha, todos ganan.",
+  "exhaust": false,
+  "effects": [
+    {
+      "action": "damage",
+      "target": "chosen_enemy",
+      "amount": 3,
+      "times": 3
+    }
+  ],
+  "upgrade": {
+    "description": "Haces 4 de daño 3 veces.",
+    "effects": [
+      {
+        "action": "damage",
+        "target": "chosen_enemy",
+        "amount": 4,
+        "times": 3
+      }
+    ]
+  }
+}

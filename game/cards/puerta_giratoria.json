@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "puerta_giratoria",
+  "name": "Puerta giratoria",
+  "type": "skill",
+  "cost": 0,
+  "rarity": "uncommon",
+  "character": "any",
+  "description": "Ganas 2 de energía. Agotar.",
+  "flavor": "Del escaño al consejo de administración.",
+  "exhaust": true,
+  "effects": [
+    {
+      "action": "gain_energy",
+      "amount": 2
+    }
+  ],
+  "upgrade": {
+    "description": "Ganas 3 de energía. Agotar.",
+    "effects": [
+      {
+        "action": "gain_energy",
+        "amount": 3
+      }
+    ]
+  }
+}

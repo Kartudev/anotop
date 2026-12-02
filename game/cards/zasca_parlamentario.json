@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "zasca_parlamentario",
+  "name": "Zasca parlamentario",
+  "type": "attack",
+  "cost": 1,
+  "rarity": "common",
+  "character": "any",
+  "description": "Haces 9 de daño.",
+  "flavor": "Preparado desde hace tres semanas. Improvisado, dicen.",
+  "exhaust": false,
+  "effects": [
+    {
+      "action": "damage",
+      "target": "chosen_enemy",
+      "amount": 9
+    }
+  ],
+  "upgrade": {
+    "description": "Haces 12 de daño.",
+    "effects": [
+      {
+        "action": "damage",
+        "target": "chosen_enemy",
+        "amount": 12
+      }
+    ]
+  }
+}

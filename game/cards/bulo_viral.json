@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "id": "bulo_viral",
+  "name": "Bulo viral",
+  "type": "attack",
+  "cost": 1,
+  "rarity": "common",
+  "character": "any",
+  "description": "Haces 4 de daño. Aplica 2 de Vulnerable.",
+  "flavor": "Se desmiente en tres días. Tarde.",
+  "exhaust": false,
+  "effects": [
+    {
+      "action": "damage",
+      "target": "chosen_enemy",
+      "amount": 4
+    },
+    {
+      "action": "apply_status",
+      "target": "chosen_enemy",
+      "status": "vulnerable",
+      "amount": 2
+    }
+  ],
+  "upgrade": {
+    "description": "Haces 6 de daño. Aplica 3 de Vulnerable.",
+    "effects": [
+      {
+        "action": "damage",
+        "target": "chosen_enemy",
+        "amount": 6
+      },
+      {
+        "action": "apply_status",
+        "target": "chosen_enemy",
+        "status": "vulnerable",
+        "amount": 3
+      }
+    ]
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "id": "cacique",
+  "name": "El Cacique Local",
+  "subtitle": "Aquí se hace lo que yo diga",
+  "max_hp": 90,
+  "pattern": "cycle",
+  "boss": true,
+  "intents": [
+    {
+      "name": "Llama a un primo",
+      "intent": "summon",
+      "effects": [
+        {
+          "action": "summon",
+          "enemy": "troll"
+        }
+      ]
+    },
+    {
+      "name": "Favores pendientes",
+      "intent": "attack",
+      "effects": [
+        {
+          "action": "damage",
+          "target": "player",
+          "amount": 14
+        }
+      ]
+    },
+    {
+      "name": "Puro y caña",
+      "intent": "buff",
+      "effects": [
+        {
+          "action": "apply_status",
+          "target": "self",
+          "status": "strength",
+          "amount": 2
+        },
+        {
+          "action": "block",
+          "target": "self",
+          "amount": 10
+        }
+      ]
+    },
+    {
+      "name": "Caciqueo",
+      "intent": "attack",
+      "effects": [
+        {
+          "action": "damage",
+          "target": "player",
+          "amount": 6,
+          "times": 2
+        }
+      ]
+    }
+  ],
+  "sprite": "res://assets/sprites/enemies/cacique.png"
+}

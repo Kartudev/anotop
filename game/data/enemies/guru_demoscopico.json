@@ -1,0 +1,69 @@
+{
+  "id": "guru_demoscopico",
+  "name": "El Gurú Demoscópico",
+  "subtitle": "Cocina lo que haga falta",
+  "max_hp": 120,
+  "pattern": "cycle",
+  "boss": true,
+  "intents": [
+    {
+      "name": "Cocina electoral",
+      "intent": "debuff",
+      "effects": [
+        {
+          "action": "apply_status",
+          "target": "player",
+          "status": "weak",
+          "amount": 2
+        },
+        {
+          "action": "apply_status",
+          "target": "player",
+          "status": "vulnerable",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "name": "Horquilla",
+      "intent": "attack",
+      "effects": [
+        {
+          "action": "damage",
+          "target": "player",
+          "amount": 8,
+          "times": 2
+        }
+      ]
+    },
+    {
+      "name": "Tracking diario",
+      "intent": "block",
+      "effects": [
+        {
+          "action": "block",
+          "target": "self",
+          "amount": 15
+        },
+        {
+          "action": "apply_status",
+          "target": "self",
+          "status": "regen",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "name": "Voto oculto",
+      "intent": "attack",
+      "effects": [
+        {
+          "action": "damage",
+          "target": "player",
+          "amount": 20
+        }
+      ]
+    }
+  ],
+  "sprite": "res://assets/sprites/enemies/guru_demoscopico.png"
+}

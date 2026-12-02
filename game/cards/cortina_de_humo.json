@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "id": "cortina_de_humo",
+  "name": "Cortina de humo",
+  "type": "skill",
+  "cost": 1,
+  "rarity": "uncommon",
+  "character": "any",
+  "description": "Ganas 5 de Bloqueo. El enemigo queda Aturdido 1 turno.",
+  "flavor": "¿Y si hablamos de otra cosa?",
+  "exhaust": false,
+  "effects": [
+    {
+      "action": "block",
+      "target": "self",
+      "amount": 5
+    },
+    {
+      "action": "apply_status",
+      "target": "chosen_enemy",
+      "status": "stunned",
+      "amount": 1
+    }
+  ],
+  "upgrade": {
+    "description": "Ganas 8 de Bloqueo. El enemigo queda Aturdido 1 turno.",
+    "effects": [
+      {
+        "action": "block",
+        "target": "self",
+        "amount": 8
+      },
+      {
+        "action": "apply_status",
+        "target": "chosen_enemy",
+        "status": "stunned",
+        "amount": 1
+      }
+    ]
+  }
+}

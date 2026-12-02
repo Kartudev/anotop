@@ -1,0 +1,56 @@
+{
+  "id": "fontanero",
+  "name": "El Fontanero",
+  "subtitle": "Arregla tuberías... y expedientes",
+  "max_hp": 60,
+  "pattern": "cycle",
+  "intents": [
+    {
+      "name": "Cloacas",
+      "intent": "attack",
+      "effects": [
+        {
+          "action": "damage",
+          "target": "player",
+          "amount": 12
+        }
+      ]
+    },
+    {
+      "name": "Expediente",
+      "intent": "attack",
+      "effects": [
+        {
+          "action": "damage",
+          "target": "player",
+          "amount": 5
+        },
+        {
+          "action": "apply_status",
+          "target": "player",
+          "status": "vulnerable",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "name": "Sin dejar rastro",
+      "intent": "block",
+      "effects": [
+        {
+          "action": "block",
+          "target": "self",
+          "amount": 12
+        },
+        {
+          "action": "apply_status",
+          "target": "self",
+          "status": "thorns",
+          "amount": 3
+        }
+      ]
+    }
+  ],
+  "sprite": "res://assets/sprites/enemies/fontanero.png",
+  "boss": false
+}

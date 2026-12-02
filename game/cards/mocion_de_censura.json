@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "mocion_de_censura",
+  "name": "Moción de censura",
+  "type": "attack",
+  "cost": 2,
+  "rarity": "uncommon",
+  "character": "any",
+  "description": "Haces 16 de daño.",
+  "flavor": "Con los votos justos. Y alguno prestado.",
+  "exhaust": false,
+  "effects": [
+    {
+      "action": "damage",
+      "target": "chosen_enemy",
+      "amount": 16
+    }
+  ],
+  "upgrade": {
+    "description": "Haces 22 de daño.",
+    "effects": [
+      {
+        "action": "damage",
+        "target": "chosen_enemy",
+        "amount": 22
+      }
+    ]
+  }
+}

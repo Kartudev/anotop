@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "escudo_mediatico",
+  "name": "Escudo mediático",
+  "type": "skill",
+  "cost": 2,
+  "rarity": "common",
+  "character": "any",
+  "description": "Ganas 14 de Bloqueo.",
+  "flavor": "Tres tertulianos afines valen más que un argumento.",
+  "exhaust": false,
+  "effects": [
+    {
+      "action": "block",
+      "target": "self",
+      "amount": 14
+    }
+  ],
+  "upgrade": {
+    "description": "Ganas 19 de Bloqueo.",
+    "effects": [
+      {
+        "action": "block",
+        "target": "self",
+        "amount": 19
+      }
+    ]
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "id": "baron_de_los_pactos",
+  "name": "El Barón de los Pactos",
+  "subtitle": "Hoy con unos, mañana con otros",
+  "max_hp": 58,
+  "pattern": "cycle",
+  "intents": [
+    {
+      "name": "Cambio de opinión",
+      "intent": "buff",
+      "effects": [
+        {
+          "action": "apply_status",
+          "target": "self",
+          "status": "strength",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "name": "Rueda de prensa sin preguntas",
+      "intent": "attack",
+      "effects": [
+        {
+          "action": "damage",
+          "target": "player",
+          "amount": 5,
+          "times": 2
+        }
+      ]
+    },
+    {
+      "name": "Pacto de despacho",
+      "intent": "block",
+      "effects": [
+        {
+          "action": "block",
+          "target": "self",
+          "amount": 12
+        }
+      ]
+    },
+    {
+      "name": "Ruptura",
+      "intent": "attack",
+      "effects": [
+        {
+          "action": "damage",
+          "target": "player",
+          "amount": 9
+        }
+      ]
+    }
+  ],
+  "sprite": "res://assets/sprites/enemies/baron_de_los_pactos.png",
+  "boss": false
+}

@@ -1,0 +1,25 @@
+{
+  "order": 4,
+  "id": "fumada_colgau",
+  "name": "Fumada Colgau",
+  "title": "La Castiza Viral",
+  "description": "Libertad, cañas y trending topic. Poca vida, mucha energía.",
+  "portrait": "res://assets/sprites/characters/fumada_colgau.png",
+  "color": "#8a3aa0",
+  "max_hp": 58,
+  "energy": 4,
+  "hand_size": 5,
+  "starting_statuses": {},
+  "starting_deck": [
+    "rueda_de_prensa",
+    "rueda_de_prensa",
+    "rueda_de_prensa",
+    "cordon_sanitario",
+    "cordon_sanitario",
+    "cordon_sanitario",
+    "bulo_viral",
+    "bulo_viral",
+    "pasar_la_pelota",
+    "puerta_giratoria"
+  ]
+}

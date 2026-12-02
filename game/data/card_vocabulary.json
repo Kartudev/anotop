@@ -1,0 +1,533 @@
+{
+  "format": 1,
+  "types": {
+    "attack": "Ataque",
+    "skill": "Habilidad",
+    "power": "Poder"
+  },
+  "rarities": {
+    "basic": "Básica",
+    "common": "Común",
+    "uncommon": "Poco común",
+    "rare": "Rara",
+    "special": "Especial"
+  },
+  "piles": {
+    "hand": "Mano",
+    "draw": "Mazo de robo",
+    "discard": "Descarte"
+  },
+  "targets": {
+    "chosen_enemy": "Enemigo elegido (el jugador elige al jugar la carta)",
+    "random_enemy": "Enemigo aleatorio (un rival vivo del portador)",
+    "all_enemies": "Todos los rivales del portador",
+    "player": "El jugador",
+    "self": "El portador (quien juega la carta / dueño del poder / enemigo que actúa)",
+    "event_source": "Origen del evento que disparó el trigger",
+    "event_target": "Objetivo del evento que disparó el trigger (o la unidad del evento)",
+    "all": "Todas las unidades vivas"
+  },
+  "actions": {
+    "damage": {
+      "label": "Hacer daño",
+      "description": "Daño a cada objetivo (Bloqueo lo absorbe). Con modifiers=true aplica Fuerza, Débil y Vulnerable y activa Querella.",
+      "params": {
+        "target": {
+          "kind": "target",
+          "label": "Objetivo",
+          "default": "chosen_enemy"
+        },
+        "amount": {
+          "kind": "value",
+          "label": "Cantidad",
+          "default": 6
+        },
+        "times": {
+          "kind": "int",
+          "label": "Veces",
+          "default": 1,
+          "optional": true
+        },
+        "modifiers": {
+          "kind": "bool",
+          "label": "Aplicar modificadores",
+          "default": true,
+          "optional": true
+        }
+      }
+    },
+    "block": {
+      "label": "Ganar Bloqueo",
+      "description": "Bloqueo que absorbe daño hasta el inicio del siguiente turno del portador. Con modifiers=true suma Cintura.",
+      "params": {
+        "target": {
+          "kind": "target",
+          "label": "Objetivo",
+          "default": "self"
+        },
+        "amount": {
+          "kind": "value",
+          "label": "Cantidad",
+          "default": 5
+        },
+        "modifiers": {
+          "kind": "bool",
+          "label": "Aplicar modificadores",
+          "default": true,
+          "optional": true
+        }
+      }
+    },
+    "heal": {
+      "label": "Curar",
+      "description": "Recupera vida (sin pasar del máximo).",
+      "params": {
+        "target": {
+          "kind": "target",
+          "label": "Objetivo",
+          "default": "self"
+        },
+        "amount": {
+          "kind": "value",
+          "label": "Cantidad",
+          "default": 5
+        }
+      }
+    },
+    "lose_hp": {
+      "label": "Perder vida",
+      "description": "Pierde vida directamente (ignora Bloqueo).",
+      "params": {
+        "target": {
+          "kind": "target",
+          "label": "Objetivo",
+          "default": "self"
+        },
+        "amount": {
+          "kind": "value",
+          "label": "Cantidad",
+          "default": 3
+        }
+      }
+    },
+    "draw": {
+      "label": "Robar cartas",
+      "description": "El jugador roba cartas.",
+      "params": {
+        "amount": {
+          "kind": "value",
+          "label": "Cantidad",
+          "default": 1
+        }
+      }
+    },
+    "discard": {
+      "label": "Descartar cartas",
+      "description": "El jugador descarta cartas aleatorias de la mano.",
+      "params": {
+        "amount": {
+          "kind": "value",
+          "label": "Cantidad",
+          "default": 1
+        }
+      }
+    },
+    "exhaust": {
+      "label": "Agotar cartas",
+      "description": "El jugador agota cartas aleatorias de la mano.",
+      "params": {
+        "amount": {
+          "kind": "value",
+          "label": "Cantidad",
+          "default": 1
+        }
+      }
+    },
+    "gain_energy": {
+      "label": "Ganar energía",
+      "description": "El jugador gana energía este turno.",
+      "params": {
+        "amount": {
+          "kind": "value",
+          "label": "Cantidad",
+          "default": 1
+        }
+      }
+    },
+    "lose_energy": {
+      "label": "Perder energía",
+      "description": "El jugador pierde energía este turno.",
+      "params": {
+        "amount": {
+          "kind": "value",
+          "label": "Cantidad",
+          "default": 1
+        }
+      }
+    },
+    "apply_status": {
+      "label": "Aplicar estado",
+      "description": "Suma (o resta, si es negativo) stacks de un estado.",
+      "params": {
+        "target": {
+          "kind": "target",
+          "label": "Objetivo",
+          "default": "chosen_enemy"
+        },
+        "status": {
+          "kind": "status",
+          "label": "Estado",
+          "default": "vulnerable"
+        },
+        "amount": {
+          "kind": "value",
+          "label": "Stacks",
+          "default": 1
+        }
+      }
+    },
+    "remove_status": {
+      "label": "Quitar estado",
+      "description": "Quita todos los stacks de un estado (o 'amount' stacks si se indica).",
+      "params": {
+        "target": {
+          "kind": "target",
+          "label": "Objetivo",
+          "default": "self"
+        },
+        "status": {
+          "kind": "status",
+          "label": "Estado",
+          "default": "vulnerable"
+        },
+        "amount": {
+          "kind": "value",
+          "label": "Stacks",
+          "default": 0,
+          "optional": true
+        }
+      }
+    },
+    "add_card": {
+      "label": "Añadir carta",
+      "description": "Crea copias de una carta en un montón del jugador.",
+      "params": {
+        "card": {
+          "kind": "card",
+          "label": "Carta",
+          "default": "rueda_de_prensa"
+        },
+        "pile": {
+          "kind": "pile",
+          "label": "Montón",
+          "default": "hand"
+        },
+        "amount": {
+          "kind": "value",
+          "label": "Copias",
+          "default": 1,
+          "optional": true
+        },
+        "upgraded": {
+          "kind": "bool",
+          "label": "Mejorada",
+          "default": false,
+          "optional": true
+        }
+      }
+    },
+    "upgrade": {
+      "label": "Mejorar cartas",
+      "description": "Mejora cartas aleatorias de la mano durante este combate (amount<=0: todas).",
+      "params": {
+        "amount": {
+          "kind": "value",
+          "label": "Cantidad",
+          "default": 1
+        }
+      }
+    },
+    "summon": {
+      "label": "Invocar enemigo",
+      "description": "Añade un enemigo al combate (máx. 5 a la vez).",
+      "params": {
+        "enemy": {
+          "kind": "enemy",
+          "label": "Enemigo",
+          "default": "troll"
+        },
+        "amount": {
+          "kind": "value",
+          "label": "Cantidad",
+          "default": 1,
+          "optional": true
+        }
+      }
+    }
+  },
+  "events": {
+    "combat_start": {
+      "label": "Inicio del combate",
+      "fields": {}
+    },
+    "combat_end": {
+      "label": "Fin del combate",
+      "fields": {
+        "victory": "bool"
+      }
+    },
+    "player_turn_start": {
+      "label": "Inicio del turno del jugador",
+      "fields": {
+        "unit": "unit",
+        "side": "text",
+        "turn": "number"
+      }
+    },
+    "player_turn_end": {
+      "label": "Fin del turno del jugador",
+      "fields": {
+        "unit": "unit",
+        "side": "text",
+        "turn": "number"
+      }
+    },
+    "enemy_turn_start": {
+      "label": "Inicio del turno de un enemigo",
+      "fields": {
+        "unit": "unit",
+        "side": "text",
+        "turn": "number"
+      }
+    },
+    "enemy_turn_end": {
+      "label": "Fin del turno de un enemigo",
+      "fields": {
+        "unit": "unit",
+        "side": "text",
+        "turn": "number"
+      }
+    },
+    "card_drawn": {
+      "label": "Carta robada",
+      "fields": {
+        "card_id": "text",
+        "card_type": "text",
+        "cost": "number",
+        "pile": "text",
+        "from_pile": "text",
+        "reason": "text"
+      }
+    },
+    "card_discarded": {
+      "label": "Carta descartada",
+      "fields": {
+        "card_id": "text",
+        "card_type": "text",
+        "cost": "number",
+        "pile": "text",
+        "from_pile": "text",
+        "reason": "text"
+      }
+    },
+    "card_exhausted": {
+      "label": "Carta agotada",
+      "fields": {
+        "card_id": "text",
+        "card_type": "text",
+        "cost": "number",
+        "pile": "text",
+        "from_pile": "text",
+        "reason": "text"
+      }
+    },
+    "card_played": {
+      "label": "Carta jugada",
+      "fields": {
+        "card_id": "text",
+        "card_type": "text",
+        "cost": "number",
+        "target": "unit"
+      }
+    },
+    "card_added": {
+      "label": "Carta añadida a un montón",
+      "fields": {
+        "card_id": "text",
+        "card_type": "text",
+        "cost": "number",
+        "pile": "text",
+        "reason": "text"
+      }
+    },
+    "card_upgraded": {
+      "label": "Carta mejorada",
+      "fields": {
+        "card_id": "text",
+        "card_type": "text",
+        "cost": "number",
+        "pile": "text"
+      }
+    },
+    "deck_shuffled": {
+      "label": "Se baraja el descarte en el mazo",
+      "fields": {
+        "amount": "number"
+      }
+    },
+    "damage": {
+      "label": "Daño (dado o recibido)",
+      "fields": {
+        "source": "unit",
+        "target": "unit",
+        "amount": "number",
+        "blocked": "number",
+        "hp_lost": "number",
+        "fully_blocked": "bool",
+        "lethal": "bool",
+        "card_id": "text"
+      }
+    },
+    "hp_lost": {
+      "label": "Pérdida de vida (por daño o directa)",
+      "fields": {
+        "unit": "unit",
+        "source": "unit",
+        "amount": "number"
+      }
+    },
+    "healed": {
+      "label": "Curación",
+      "fields": {
+        "unit": "unit",
+        "source": "unit",
+        "amount": "number"
+      }
+    },
+    "block_gained": {
+      "label": "Bloqueo ganado",
+      "fields": {
+        "unit": "unit",
+        "amount": "number",
+        "total": "number"
+      }
+    },
+    "block_lost": {
+      "label": "Bloqueo perdido (absorbido o caducado)",
+      "fields": {
+        "unit": "unit",
+        "amount": "number",
+        "total": "number",
+        "reason": "text"
+      }
+    },
+    "energy_gained": {
+      "label": "Energía ganada",
+      "fields": {
+        "amount": "number",
+        "total": "number",
+        "reason": "text"
+      }
+    },
+    "energy_spent": {
+      "label": "Energía gastada",
+      "fields": {
+        "amount": "number",
+        "total": "number",
+        "reason": "text"
+      }
+    },
+    "status_applied": {
+      "label": "Estado aplicado (pasa de 0 a algo)",
+      "fields": {
+        "unit": "unit",
+        "source": "unit",
+        "status": "text",
+        "stacks_before": "number",
+        "stacks": "number",
+        "delta": "number"
+      }
+    },
+    "status_changed": {
+      "label": "Estado cambia de stacks (siempre)",
+      "fields": {
+        "unit": "unit",
+        "source": "unit",
+        "status": "text",
+        "stacks_before": "number",
+        "stacks": "number",
+        "delta": "number"
+      }
+    },
+    "status_removed": {
+      "label": "Estado retirado (llega a 0)",
+      "fields": {
+        "unit": "unit",
+        "source": "unit",
+        "status": "text",
+        "stacks_before": "number",
+        "stacks": "number",
+        "delta": "number"
+      }
+    },
+    "unit_died": {
+      "label": "Muere una unidad",
+      "fields": {
+        "unit": "unit",
+        "source": "unit"
+      }
+    },
+    "enemy_spawned": {
+      "label": "Aparece/se invoca un enemigo",
+      "fields": {
+        "unit": "unit",
+        "source": "unit"
+      }
+    },
+    "intent_set": {
+      "label": "Un enemigo anuncia intención",
+      "fields": {
+        "unit": "unit",
+        "intent_kind": "text",
+        "intent_name": "text",
+        "amount": "number"
+      }
+    },
+    "power_added": {
+      "label": "Se activa un poder",
+      "fields": {
+        "unit": "unit",
+        "card_id": "text"
+      }
+    },
+    "power_triggered": {
+      "label": "Se dispara un poder",
+      "fields": {
+        "unit": "unit",
+        "card_id": "text"
+      }
+    }
+  },
+  "condition_ops": {
+    "==": "es igual a",
+    "!=": "es distinto de",
+    ">": "mayor que",
+    ">=": "mayor o igual que",
+    "<": "menor que",
+    "<=": "menor o igual que"
+  },
+  "unit_words": {
+    "player": "el jugador",
+    "enemy": "un enemigo",
+    "owner": "el portador (dueño del poder)",
+    "opponent": "un rival del portador"
+  },
+  "value_refs": {
+    "event.<campo>": "Campo del evento (ver 'events'). Ej.: event.hp_lost, event.amount, event.card_type",
+    "event.<unidad>.<stat>": "Stat de una unidad del evento. Ej.: event.target.hp",
+    "owner.<stat>": "Stat del portador: hp, max_hp, missing_hp, hp_pct, block, status.<id>",
+    "player.<stat>": "Stat del jugador",
+    "combat.<x>": "turn, energy, hand, draw_pile, discard_pile, exhaust_pile, enemies_alive, cards_played_this_turn",
+    "power.stacks": "Copias de este poder que tiene el portador"
+  }
+}

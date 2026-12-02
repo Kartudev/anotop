@@ -1,0 +1,27 @@
+{
+  "order": 2,
+  "id": "almendro_trunez_frijol",
+  "name": "Almendro Truñez Frijol",
+  "title": "El Registrador",
+  "description": "Opositor de manual. Lo que no está en el BOE no existe.",
+  "portrait": "res://assets/sprites/characters/almendro_trunez_frijol.png",
+  "color": "#2a5ac0",
+  "max_hp": 80,
+  "energy": 3,
+  "hand_size": 5,
+  "starting_statuses": {
+    "dexterity": 1
+  },
+  "starting_deck": [
+    "rueda_de_prensa",
+    "rueda_de_prensa",
+    "rueda_de_prensa",
+    "cordon_sanitario",
+    "cordon_sanitario",
+    "cordon_sanitario",
+    "cordon_sanitario",
+    "escudo_mediatico",
+    "cortina_de_humo",
+    "hemeroteca"
+  ]
+}

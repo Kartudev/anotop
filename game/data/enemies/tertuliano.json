@@ -1,0 +1,44 @@
+{
+  "id": "tertuliano",
+  "name": "El Tertuliano",
+  "subtitle": "Opina de todo, sabe de nada",
+  "max_hp": 38,
+  "pattern": "cycle",
+  "intents": [
+    {
+      "name": "Interrumpe",
+      "intent": "attack",
+      "effects": [
+        {
+          "action": "damage",
+          "target": "player",
+          "amount": 7
+        }
+      ]
+    },
+    {
+      "name": "Sube la voz",
+      "intent": "block",
+      "effects": [
+        {
+          "action": "block",
+          "target": "self",
+          "amount": 8
+        }
+      ]
+    },
+    {
+      "name": "Dato inventado",
+      "intent": "attack",
+      "effects": [
+        {
+          "action": "damage",
+          "target": "player",
+          "amount": 11
+        }
+      ]
+    }
+  ],
+  "sprite": "res://assets/sprites/enemies/tertuliano.png",
+  "boss": false
+}

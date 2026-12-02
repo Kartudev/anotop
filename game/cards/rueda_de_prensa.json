@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "rueda_de_prensa",
+  "name": "Rueda de prensa",
+  "type": "attack",
+  "cost": 1,
+  "rarity": "basic",
+  "character": "any",
+  "description": "Haces 6 de daño.",
+  "flavor": "Sin preguntas, por supuesto.",
+  "exhaust": false,
+  "effects": [
+    {
+      "action": "damage",
+      "target": "chosen_enemy",
+      "amount": 6
+    }
+  ],
+  "upgrade": {
+    "description": "Haces 9 de daño.",
+    "effects": [
+      {
+        "action": "damage",
+        "target": "chosen_enemy",
+        "amount": 9
+      }
+    ]
+  }
+}
