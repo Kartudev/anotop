@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"escudo_mediatico"
+display_name = "Escudo mediático"
+cost = 2
+type = 1
+block = 14
+description = "Ganas 14 de bloque. Tienes un amigo en cada cabecera."

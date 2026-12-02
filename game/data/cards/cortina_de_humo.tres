@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cortina_de_humo"
+display_name = "Cortina de humo"
+cost = 1
+type = 1
+block = 5
+stun_enemy = true
+description = "Ganas 5 de bloque. El enemigo pierde su próxima acción. Mira, una ardilla."

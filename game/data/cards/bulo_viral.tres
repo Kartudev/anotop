@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bulo_viral"
+display_name = "Bulo viral"
+cost = 1
+type = 0
+damage = 4
+apply_vulnerable = 2
+description = "Haces 4 de daño y aplicas Vulnerable 2. Se desmiente en tres días. Tarde."
