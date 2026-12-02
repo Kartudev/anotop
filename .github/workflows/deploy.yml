@@ -3,12 +3,91 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.7.2"
+  # SHA-512 oficiales (godot-builds 4.7.2-stable, SHA512-SUMS.txt)
+  GODOT_ZIP_SHA512: 9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
+  GODOT_TPZ_SHA512: ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
+  CDN_BASE: https://cdn.anotop.app
+  R2_BUCKET: anotop-assets
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: cloudflare/wrangler-action@v3
+
+      # Godot headless + plantillas Web (la .tpz pesa ~1,2 GB: se cachea).
+      - name: Cache de Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-dl
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_ZIP_SHA512 }}-${{ env.GODOT_TPZ_SHA512 }}
+
+      - name: Descargar Godot y plantillas (con checksum)
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-dl && cd ~/godot-dl
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          zip="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          tpz="Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          curl -fsSL -o "$zip" "$base/$zip"
+          curl -fsSL -o "$tpz" "$base/$tpz"
+          echo "$GODOT_ZIP_SHA512  $zip" | sha512sum -c -
+          echo "$GODOT_TPZ_SHA512  $tpz" | sha512sum -c -
+          # Solo la plantilla Web single-thread (release): el resto no hace falta.
+          unzip -q "$zip"
+          unzip -q "$tpz" 'templates/web_nothreads_release.zip' 'templates/version.txt'
+
+      - name: Instalar plantillas y exportar
+        run: |
+          set -euo pipefail
+          tdir=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$tdir"
+          cp ~/godot-dl/templates/* "$tdir/"
+          chmod +x ~/godot-dl/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          mkdir -p web
+          godot=~/godot-dl/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          "$godot" --headless --path game --import || true  # .godot/ no está versionado
+          "$godot" --headless --path game --export-release Web
+          test -s web/index.wasm
+
+      # Mueve el .wasm a build/r2/index.<hash>.wasm y apunta index.html a la CDN.
+      - name: Post-proceso del export
+        run: python3 tools/post_export.py --cdn "$CDN_BASE"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Nombre con hash del contenido: se sube solo si aún no existe en el bucket.
+      - name: Subir objetos grandes a R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          for f in build/r2/*; do
+            name=$(basename "$f")
+            case "$name" in
+              *.wasm) ctype=application/wasm ;;
+              *.pck)  ctype=application/octet-stream ;;
+              *)      ctype=application/octet-stream ;;
+            esac
+            if curl -fsI "$CDN_BASE/$name?check=$GITHUB_RUN_ID" >/dev/null; then
+              echo "$name ya está en R2, no se sube"
+            else
+              npx --yes wrangler@4 r2 object put "$R2_BUCKET/$name" --file "$f" \
+                --content-type "$ctype" \
+                --cache-control "public, max-age=31536000, immutable" --remote
+            fi
+          done
+
+      - name: Desplegar el Worker
+        uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
