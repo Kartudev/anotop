@@ -1,0 +1,2 @@
+# El .wasm va a R2 (cdn.anotop.app), no al Worker (límite 25 MiB por archivo)
+*.wasm
