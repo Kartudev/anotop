@@ -1,0 +1,22 @@
+{
+  "id": "zasca_en_toda_la_boca",
+  "name": "Zasca en toda la boca",
+  "description": "Fusión: zascas gigantes delante y detrás que lo atraviesan todo.",
+  "icon": "res://assets/sprites/weapons/zasca_boca.png",
+  "sprite": "res://assets/sprites/weapons/zasca_boca.png",
+  "kind": "facing",
+  "evolved": true,
+  "base": {
+    "damage": 34,
+    "cooldown": 0.6,
+    "amount": 3,
+    "speed": 320,
+    "pierce": 30,
+    "duration": 0.8,
+    "area": 1.9,
+    "knockback": 90,
+    "spread": 14,
+    "back": 1
+  },
+  "levels": []
+}

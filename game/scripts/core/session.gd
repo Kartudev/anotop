@@ -15,6 +15,9 @@ var last_result: Dictionary = {}
 var dev_autopick := false
 var dev_god := false
 var dev_start_time := 0.0
+## Armas y pasivas iniciales de prueba ("id:nivel,id..."; --weapons, --passives).
+var dev_weapons := ""
+var dev_passives := ""
 
 
 func _ready() -> void:

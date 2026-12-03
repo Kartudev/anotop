@@ -1,0 +1,21 @@
+{
+  "id": "caja_b",
+  "name": "Caja B",
+  "description": "Fusión: cada sobre que estalla suelta tres sobres más pequeños.",
+  "icon": "res://assets/sprites/weapons/caja_b.png",
+  "sprite": "res://assets/sprites/weapons/caja_b.png",
+  "kind": "mine",
+  "evolved": true,
+  "base": {
+    "damage": 35,
+    "cooldown": 0.9,
+    "amount": 2,
+    "radius": 34,
+    "trigger": 12,
+    "duration": 12,
+    "max_active": 14,
+    "child": 3,
+    "knockback": 50
+  },
+  "levels": []
+}

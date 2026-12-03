@@ -54,11 +54,13 @@ func _draw() -> void:
 	var view := Rect2(w.ppos - VIEW_HALF, VIEW_HALF * 2.0)
 	_draw_ground(view)
 	_draw_props(view)
+	_draw_zones(view)
 	_draw_gems(view)
 	_draw_auras()
 	_draw_enemies(view)
 	_draw_player()
 	_draw_shots()
+	_draw_fx()
 	_draw_numbers()
 	_draw_pointers()
 	if w.flash_t > 0.0:
@@ -140,6 +142,12 @@ func _draw_auras() -> void:
 				var a := w.time * 0.8 + TAU * k / 6.0
 				var q := w.ppos + Vector2.RIGHT.rotated(a) * r * (0.55 + 0.25 * sin(w.time * 2.0 + k))
 				draw_rect(Rect2(q.floor(), Vector2(2, 2)), Color(0.9, 0.85, 1.0, 0.5))
+		elif wp.kind == "cone" and wp.g("angle") >= 360.0:
+			# ventilador permanente: aspas de papel girando
+			var reach := wp.g("range", 70.0) * wp.area(w)
+			for k in 3:
+				var a := w.time * 6.0 + TAU * k / 3.0
+				draw_line(w.ppos, w.ppos + Vector2.RIGHT.rotated(a) * reach, Color(UI.C_PAPER, 0.35), 3.0)
 		elif wp.kind == "orbit":
 			var tex: Texture2D = _shot(wp)
 			if tex:
@@ -148,6 +156,98 @@ func _draw_auras() -> void:
 					draw_set_transform(q, 0.0, Vector2(sc, sc))
 					draw_texture(tex, -tex.get_size() * 0.5)
 				draw_set_transform(Vector2.ZERO)
+
+
+const C_TAR := Color(0.05, 0.04, 0.07, 0.38)
+const C_TAR_HI := Color(0.35, 0.35, 0.45, 0.7)
+
+
+func _draw_zones(view: Rect2) -> void:
+	var grow := view.grow(64)
+	for z in w.zones:
+		if not grow.has_point(z.pos):
+			continue
+		match z.mode:
+			World.Z_PUDDLE:
+				var fade := clampf(z.life / 0.4, 0.0, 1.0) * clampf((z.life0 - z.life) / 0.2, 0.0, 1.0)
+				var r := z.radius * (0.6 + 0.4 * fade)
+				draw_circle(z.pos, r, Color(C_TAR, C_TAR.a * fade))
+				draw_circle(z.pos + Vector2(r * 0.4, r * 0.2), r * 0.45, Color(C_TAR, C_TAR.a * fade))
+				draw_arc(z.pos, r, 0.0, TAU, 24, Color(C_TAR_HI, 0.5 * fade), 1.0)
+				# brillos y burbujas
+				for k in 3:
+					var q: Vector2 = z.pos + Vector2(cos(k * 2.1 + z.life0), sin(k * 1.7)) * r * 0.5
+					var bub := 1.0 + float((int(w.time * 4.0) + k) % 3 == 0)
+					draw_rect(Rect2(q.floor(), Vector2(bub, bub)), Color(C_TAR_HI, C_TAR_HI.a * fade))
+			World.Z_MINE:
+				if z.done:
+					continue
+				var tex := _shot(z.weapon)
+				var sc := clampf(z.radius / 28.0, 0.6, 1.6)
+				var armed := z.t <= 0.0
+				var mod := Color.WHITE if armed else Color(1, 1, 1, 0.6)
+				if tex:
+					draw_set_transform(z.pos, 0.0, Vector2(sc, sc))
+					draw_texture(tex, -tex.get_size() * 0.5, mod)
+					draw_set_transform(Vector2.ZERO)
+			World.Z_STRIKE:
+				if z.done:
+					continue
+				# sombra que crece y el saco que cae
+				var k := 1.0 - clampf(z.t / maxf(0.01, z.weapon.g("delay", 0.6)), 0.0, 1.0)
+				draw_circle(z.pos, z.radius * (0.4 + 0.6 * k), Color(0, 0, 0, 0.15 + 0.25 * k))
+				draw_arc(z.pos, z.radius, 0.0, TAU, 24, Color(UI.C_GOLD, 0.35), 1.0)
+				var tex := _shot(z.weapon)
+				if tex:
+					var p: Vector2 = z.pos - Vector2(0, 120.0 * (1.0 - k))
+					draw_texture(tex, (p - tex.get_size() * 0.5).floor())
+			World.Z_NOVA:
+				# cinta de cordón a rayas rojas y blancas
+				var r := z.r_now
+				var segs := 28
+				for k in segs:
+					var a0 := TAU * k / segs + w.time
+					var col := UI.C_RED if k % 2 == 0 else Color("f0f0e8")
+					draw_arc(z.pos, r, a0, a0 + TAU / segs, 3, col, 2.0)
+
+
+func _draw_fx() -> void:
+	for f in w.fx:
+		var a := clampf(f.t / f.t0, 0.0, 1.0)
+		match f.kind:
+			World.FX_CHAIN:
+				# rayo en zigzag entre cada par de puntos
+				for i in range(0, f.pts.size() - 1, 2):
+					var p0 := f.pts[i]
+					var p1 := f.pts[i + 1]
+					var d := p1 - p0
+					var n := Vector2(-d.y, d.x).normalized()
+					var prev := p0
+					for k in range(1, 5):
+						var q := p0 + d * (k / 4.0)
+						if k < 4:
+							q += n * (3.0 if (k + i) % 2 == 0 else -3.0)
+						draw_line(prev, q, Color(1, 0.95, 0.4, a), 2.0)
+						draw_line(prev, q, Color(1, 1, 1, a), 1.0)
+						prev = q
+					draw_rect(Rect2((p1 - Vector2(2, 2)).floor(), Vector2(4, 4)), Color(1, 1, 0.6, a))
+			World.FX_CONE:
+				# pts: [origen, dirección, (alcance, medio ángulo)]
+				var o := f.pts[0]
+				var dir := f.pts[1]
+				var reach := f.pts[2].x
+				var half := f.pts[2].y
+				var poly := PackedVector2Array([o])
+				for k in 9:
+					poly.append(o + dir.rotated(-half + 2.0 * half * k / 8.0) * reach * (1.15 - 0.15 * a))
+				draw_colored_polygon(poly, Color(UI.C_PAPER, 0.28 * a))
+				for k in 7:
+					var q := o + dir.rotated(-half + 2.0 * half * fmod(k * 0.37 + f.t0, 1.0)) * reach * (1.0 - a * 0.6 + 0.1 * k / 7.0)
+					draw_rect(Rect2(q.floor(), Vector2(3, 2)), Color(UI.C_PAPER, a))
+			World.FX_BOOM:
+				var r := f.pts[1].x * (1.2 - 0.4 * a)
+				draw_circle(f.pts[0], r, Color(1, 0.85, 0.4, 0.35 * a))
+				draw_arc(f.pts[0], r, 0.0, TAU, 24, Color(1, 1, 0.8, a), 2.0)
 
 
 func _draw_enemies(view: Rect2) -> void:
@@ -225,7 +325,8 @@ func _draw_shots() -> void:
 		if tex == null:
 			draw_circle(s.pos, s.radius, UI.C_GOLD)
 			continue
-		var rot := s.vel.angle() if s.weapon.kind != "random" else w.time * 10.0
+		var spin := s.weapon.kind == "random" or s.returns or s.weapon.g("bounces") > 0.0
+		var rot := s.vel.angle() if not spin else w.time * 12.0
 		draw_set_transform(s.pos, rot, Vector2(s.area, s.area))
 		draw_texture(tex, -tex.get_size() * 0.5)
 	draw_set_transform(Vector2.ZERO)

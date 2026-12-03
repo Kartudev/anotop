@@ -63,12 +63,20 @@ func _option(i: int, c: Dictionary) -> Button:
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(func(): _pick(i))
+	var evo := str(c.get("type", "")) == "evolution"
+	if evo:
+		# carta dorada: fondo y borde de oro
+		var gold := UI.box(Color("4a3a14"), UI.C_GOLD, 2, 4)
+		b.add_theme_stylebox_override("normal", gold)
+		var goldh := UI.box(Color("6a5418"), Color("fff0a0"), 2, 4)
+		b.add_theme_stylebox_override("hover", goldh)
+		b.add_theme_stylebox_override("focus", goldh)
 	var h := HBoxContainer.new()
 	h.position = Vector2(UI.S2, UI.S2)
 	h.add_theme_constant_override("separation", UI.S3)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(h)
-	var frame := UI.panel(UI.C_BG, UI.C_BORDER, 4)
+	var frame := UI.panel(UI.C_BG, UI.C_GOLD if evo else UI.C_BORDER, 4)
 	frame.custom_minimum_size = Vector2(40, 40)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var img := UI.image(str(c.get("icon", "")), 3)
@@ -85,7 +93,9 @@ func _option(i: int, c: Dictionary) -> Button:
 	var nm := UI.label("%d. %s" % [i + 1, c.get("name", "")], false, UI.C_GOLD)
 	top.add_child(nm)
 	var tag := ""
-	if c.get("new", false):
+	if evo:
+		tag = "¡Fusión!"
+	elif c.get("new", false):
 		tag = "¡Nuevo!" if c.get("type") == "passive" else "¡Arma nueva!"
 	elif int(c.get("level", 0)) > 0:
 		tag = "Nv %d" % int(c["level"])

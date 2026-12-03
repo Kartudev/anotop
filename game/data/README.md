@@ -60,10 +60,42 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
 }
 ```
 
-- `kind`: `nearest`, `facing`, `random` (proyectiles), `orbit` (giran alrededor) o `aura` (daño en círculo). Ver la tabla en `game/README.md`.
+- `kind`: cómo dispara (tabla de abajo y en `game/README.md`).
 - `base`: valores del nivel 1. Cada entrada de `levels` es el paso al nivel siguiente y **suma** sus valores a los acumulados (`desc` es el texto que se ve al elegirla). Nivel máximo = `levels` + 1.
-- Claves: `damage`, `cooldown` (s), `amount`, `speed` (px/s), `pierce` (enemigos que atraviesa), `duration` (vida del proyectil; en `orbit`, tiempo activo), `area` (escala), `knockback` (empuje), `spread` (grados entre proyectiles), `radius` (px, `orbit`/`aura`), `rot_speed` (grados/s, `orbit`), `hit_interval` (s entre golpes al mismo enemigo, `orbit`).
-- `sprite` es la imagen del proyectil (vacío en `aura`); `icon` la de la interfaz.
+- `sprite` es la imagen del proyectil, de la mina o del saco que cae (puede ir vacío en `aura`, `chain`, `cone` y `nova`, que se dibujan solos); `icon` la de la interfaz.
+- `evolution` (opcional): `{"passive": "<id de pasiva>", "into": "<id de arma fusionada>"}`. Ver «Fusiones».
+
+| kind | Qué hace | Claves propias |
+|---|---|---|
+| `nearest` | Proyectiles al enemigo más cercano (hasta 360 px) | `speed`, `pierce`, `duration`, `spread` |
+| `facing` | Proyectiles hacia donde miras, con puntería de 75° | igual; `back` 1 = también hacia atrás |
+| `random` | Proyectiles en direcciones al azar | igual |
+| `orbit` | Giran a tu alrededor `duration` s y descansan `cooldown` s | `radius`, `rot_speed`, `hit_interval`; `permanent` 1 = no descansan; `rings` 2 = la mitad en un anillo exterior al revés |
+| `aura` | Daña cada `cooldown` s dentro de `radius` | `slow` (0..1, ralentiza), `muffle` (0..1, quita esa parte del daño de contacto) |
+| `chain` | Rayo al más cercano a `range` px que salta `jumps` veces a otros a `jump_range` px | `falloff` (daño que pierde por salto, 0..0,9), `branch` 2 = cada salto se divide en dos |
+| `cone` | Abanico de `angle` grados y `range` px hacia donde miras | `angle` 360 = círculo completo |
+| `puddle` | `amount` charcos cerca de enemigos; duran `duration` s, dañan cada `tick` s | `radius`, `slow`, `max_active` (tope de charcos) |
+| `mine` | `amount` minas a tus pies; estallan si un enemigo pasa a `trigger` px; duran `duration` s | `radius` (explosión), `max_active`, `child` (minas pequeñas que suelta al estallar) |
+| `strike` | `amount` golpes del cielo sobre enemigos a 260 px o menos, `delay` s después de la sombra | `radius` |
+| `nova` | `amount` anillos separados `ring_delay` s que crecen hasta `radius` a `speed` px/s | `shield` (s de invulnerabilidad al lanzar) |
+
+Claves comunes: `damage`, `cooldown` (s), `amount`, `area` (escala), `knockback` (empuje). Comportamientos extra de los proyectiles (`nearest`, `facing`, `random`):
+
+- `bounces` + `bounce_range` (px): al golpear rebota hacia el enemigo más cercano que aún no ha tocado.
+- `returns` 1: bumerán; frena, vuelve a ti golpeando otra vez y desaparece al llegar. `heal_on_return` cura esa vida cada vez que vuelve.
+- `split` 1: cada enemigo que mata suelta otro proyectil igual (como mucho `max_active` vivos de esa arma).
+
+Todas las claves numéricas se pueden subir en `levels`. Están en `GameData.WEAPON_KEYS`: una clave desconocida en `levels` es un error.
+
+### Fusiones
+
+Un arma fusionada es otro archivo de `weapons/` con `"evolved": true` y `"levels": []`. Nunca sale como arma nueva al subir de nivel. Se llega a ella desde el arma base:
+
+```json
+"evolution": {"passive": "megafono", "into": "comparecencia_en_plasma"}
+```
+
+Cuando el arma base está al nivel máximo y tienes esa pasiva (a cualquier nivel), la siguiente subida de nivel ofrece la fusión como primera opción (carta dorada). Al elegirla sustituye al arma en su hueco. La validación comprueba que la pasiva y el arma existan, que la fusión lleve `evolved` y que no haya dos armas que lleven a la misma fusión; ningún personaje puede empezar con una fusión.
 
 ## Pasiva (`passives/<id>.json`)
 
@@ -146,7 +178,7 @@ Claves opcionales:
 
 ## Progresión (`progression.json`)
 
-Votos para pasar del nivel L al siguiente: `xp_first + xp_step·(L−1) + xp_quad·(L−1)²`. `choices` = mejoras ofrecidas; `max_weapons`/`max_passives` = huecos; `max_gems` = papeletas en el suelo antes de fusionarse; `gem_tiers` = sprite según valor; `fallback_rewards` = qué se ofrece cuando ya no queda nada por mejorar (`heal` o `votes`).
+Votos para pasar del nivel L al siguiente: `xp_first + xp_step·(L−1) + xp_quad·(L−1)²`. `choices` = mejoras ofrecidas; `owned_weight` = cuánto más probable es que te ofrezca mejorar algo que ya tienes frente a algo nuevo (1 = igual); `max_weapons`/`max_passives` = huecos; `max_gems` = papeletas en el suelo antes de fusionarse; `gem_tiers` = sprite según valor; `fallback_rewards` = qué se ofrece cuando ya no queda nada por mejorar (`heal` o `votes`).
 
 Objetos del mapa:
 
@@ -161,7 +193,7 @@ Objetos del mapa:
 
 - `kill_drops`: cada baja (no los rompibles) tira cada entrada con su probabilidad.
 - `elite`: multiplicador de vida, escala (sprite y radio) y objetos que suelta un élite.
-- `chest`: la urna da `count` mejoras, elegido por peso. Solo sube armas y pasivas que ya llevas; si no queda nada que mejorar, aplica los objetos de `fallback`.
+- `chest`: la urna da `count` mejoras, elegido por peso. Si hay una fusión disponible (arma al máximo + su pasiva), la da la primera; el resto sube armas y pasivas que ya llevas; si no queda nada que mejorar, aplica los objetos de `fallback`.
 
 ## Objeto del mapa (`pickups/<id>.json`)
 

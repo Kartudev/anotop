@@ -1,0 +1,47 @@
+{
+  "id": "puerta_giratoria",
+  "name": "Puerta giratoria",
+  "description": "Sale disparada, golpea a todos a la ida y vuelve a ti a por más.",
+  "icon": "res://assets/sprites/weapons/puerta.png",
+  "sprite": "res://assets/sprites/weapons/puerta.png",
+  "kind": "nearest",
+  "base": {
+    "damage": 9,
+    "cooldown": 1.8,
+    "amount": 1,
+    "speed": 220,
+    "pierce": 1,
+    "duration": 1.6,
+    "returns": 1,
+    "area": 1.0,
+    "knockback": 25,
+    "spread": 25
+  },
+  "levels": [
+    {
+      "amount": 1,
+      "desc": "+1 puerta"
+    },
+    {
+      "damage": 5,
+      "desc": "+5 daño"
+    },
+    {
+      "area": 0.3,
+      "desc": "Puertas más grandes"
+    },
+    {
+      "amount": 1,
+      "desc": "+1 puerta"
+    },
+    {
+      "cooldown": -0.5,
+      "damage": 5,
+      "desc": "Más a menudo, +5 daño"
+    }
+  ],
+  "evolution": {
+    "passive": "coche_oficial",
+    "into": "consejo_de_administracion"
+  }
+}

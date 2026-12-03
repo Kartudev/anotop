@@ -4,6 +4,7 @@
   "xp_step": 7,
   "xp_quad": 0.6,
   "choices": 3,
+  "owned_weight": 3,
   "max_weapons": 4,
   "max_passives": 4,
   "player_radius": 6,
