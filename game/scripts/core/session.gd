@@ -22,6 +22,8 @@ var dev_low_end := false
 ## Armas y pasivas iniciales de prueba ("id:nivel,id..."; --weapons, --passives).
 var dev_weapons := ""
 var dev_passives := ""
+## Objetos del mapa que se sueltan alrededor del jugador al empezar ("id,id..."; --drop).
+var dev_drops := ""
 
 
 func _ready() -> void:

@@ -15,6 +15,7 @@ Survivors-like (estilo *Vampire Survivors*) satírico sobre la política españo
 | Moverse | WASD / flechas | stick izquierdo / cruceta | arrastra el dedo (joystick flotante) |
 | Pausa | Esc / P | Start | botón «II» arriba a la derecha |
 | Menús y mejoras | flechas + Intro, ratón, 1/2/3 | cruceta + A | tocar |
+| Ver un objeto del suelo | pasar el ratón por encima | — | mantener el dedo quieto encima |
 
 Las acciones se registran por código en `scripts/core/controls.gd` (no en el editor).
 
@@ -25,7 +26,7 @@ Las acciones se registran por código en `scripts/core/controls.gd` (no en el ed
 | `data/` | **Todo el contenido**: personajes, armas, pasivas, enemigos, fases, objetos del mapa, estadísticas y progresión. Formato en [`data/README.md`](data/README.md). |
 | `scripts/core/` | `GameData` (carga y valida el JSON), autoloads `Database` y `Session` (elección y resultado de la partida, navegación), `Controls`. |
 | `scripts/survivors/` | El motor: `World` (simulación), `Weapon` (tipos de disparo), `WaveDirector` (oleadas, eventos, hordas, enjambres, escalado, élites y rompibles), `WorldView` (dibujo). |
-| `scripts/ui/` | Autoload `UI` (tema, transiciones, helpers), `Hud`, `LevelUpPanel`, `ChestPanel` (escrutinio de las urnas), `PausePanel`, `TouchJoystick`, `TipBox` y las pantallas en `screens/`. |
+| `scripts/ui/` | Autoload `UI` (tema, transiciones, helpers), `Hud`, `LevelUpPanel`, `ChestPanel` (escrutinio de las urnas), `PausePanel`, `TouchJoystick`, `TipBox`, la UI de información (ver abajo) y las pantallas en `screens/`. Autoload `Settings` (en `core/`): opciones y fusiones conseguidas. |
 | `scenes/` | Una escena mínima por pantalla: `menu`, `character_select`, `game`, `game_over`. |
 | `assets/` | Arte generado por `tools/art/` (retratos, sprites de campo, armas, papeletas, decorado de fases, iconos, fuente). |
 | `tests/` | Tests headless (no se exportan). |
@@ -183,7 +184,7 @@ Atajos de desarrollo (argumentos tras `--`, solo escritorio):
 godot --path game -- --start=perro_farsez --time=240 --autopick --god
 ```
 
-`--start=<personaje>` empieza la partida directamente (`--stage=<fase>` opcional); `--time=<s>` empieza en ese segundo (oleadas más duras); `--autopick` elige sola la primera mejora; `--god` no recibes daño; `--weapons=<id[:nivel],...>` y `--passives=...` cambian lo que llevas; `--perf` muestra el medidor de rendimiento (también **F3** en partida: FPS, enemigos, papeletas, reciclados, coste del tick y del dibujo; con él visible escribe una línea `[perf]` por segundo en la consola); `--lowend` usa el tope de enemigos de móvil; `--scene=res://scenes/<x>.tscn` abre otra escena; `--shot=<png>` guarda una captura tras `--frames=N` (60) y sale.
+`--start=<personaje>` empieza la partida directamente (`--stage=<fase>` opcional); `--time=<s>` empieza en ese segundo (oleadas más duras); `--autopick` elige sola la primera mejora; `--god` no recibes daño; `--weapons=<id[:nivel],...>` y `--passives=...` cambian lo que llevas; `--drop=<id,...>` suelta esos objetos del mapa alrededor del jugador al empezar; `--perf` muestra el medidor de rendimiento (también **F3** en partida: FPS, enemigos, papeletas, reciclados, coste del tick y del dibujo; con él visible escribe una línea `[perf]` por segundo en la consola); `--lowend` usa el tope de enemigos de móvil; `--scene=res://scenes/<x>.tscn` abre otra escena; `--shot=<png>` guarda una captura tras `--frames=N` (60) y sale.
 
 En el export Web los mismos atajos van en la URL, **solo si se sirve desde `localhost` o `127.0.0.1`** (en jugar.anotop.app se ignoran): `http://localhost:8000/?start=perro_farsez&time=300&god&autopick&perf`.
 
@@ -218,3 +219,15 @@ No cambies `variant/thread_support` ni `extensions_support`: así no hacen falta
 ### Despliegue (.wasm en R2)
 
 El `.wasm` (~38 MB) supera el límite de 25 MiB de Cloudflare static assets, así que no va en el Worker. `tools/post_export.py` (lo ejecuta el CI tras el export) lo mueve a `build/r2/index.<hash>.wasm` y deja `web/index.html` cargándolo desde `https://cdn.anotop.app/` (bucket R2 `anotop-assets`). `web/` es salida generada y no se versiona (solo `_headers` y `.assetsignore`). Para probarlo en local sin CDN, sirve `web/` tal cual sale del export (`python -m http.server --directory web`).
+
+## UI de información y opciones
+
+Todo se lee de los datos, sin listas escritas a mano: si cambian las armas, las fusiones o los objetos, la UI lo recoge sola. Los textos salen de `InfoText` (`scripts/ui/info_text.gd`, sin dependencias de la UI, con tests) y las fichas de `InfoCards`.
+
+- **Guía de fusiones** (menú principal y pausa, `FusionGuide`): cada receta (arma al máximo + compañera o pasiva → fusión) y cada ultra fusión con iconos, requisito y efecto; filtro por candidato (y «Comunes» si alguna fusión es de un arma común). Marca las que ya has conseguido alguna vez.
+- **Pausa** (`PausePanel`): armas y mejoras que llevas; al señalar una (ratón, foco del teclado/mando o tocarla) la ficha de la derecha da nivel, stats actuales con tus estadísticas aplicadas, qué da el siguiente nivel y en qué fusiones entra. En táctil no hay tooltips, por eso la ficha es fija.
+- **Objetos del suelo** (`GroundInspector`): nombre y efecto de cualquier objeto del mapa o saca rompible al pasar el ratón (si se ha movido en los últimos 3 s) o manteniendo el dedo quieto 0,35 s; no se come eventos, así que el joystick flotante funciona igual.
+- **Selección de candidato**: las armas que le pueden salir, separadas en propias y comunes (común = arma sin `owner`, o con `"common": true` o `"pool": "common"`), con recuadro de detalle y tooltip con la ficha completa.
+- **Opciones** (`OptionsPanel`, menú y pausa): números de daño apagados, discretos, normales o grandes (con muestra) y transiciones normales, rápidas o sin animar. El juego no tiene sonido todavía, así que no hay volumen.
+- **Guardado**: `user://ajustes.cfg` (en el navegador, IndexedDB): opciones y fusiones conseguidas.
+- Capturas de estas pantallas: `godot --path game --script res://tests/ui_shots.gd -- --out=<carpeta>` (necesita ventana).

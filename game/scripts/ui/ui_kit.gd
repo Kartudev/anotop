@@ -100,6 +100,7 @@ func _ready() -> void:
 ##   --god                 el jugador no recibe daño
 ##   --weapons=<id[:nivel],...>  empieza con esas armas (en vez de la inicial)
 ##   --passives=<id[:nivel],...> empieza con esas pasivas
+##   --drop=<id,...>       suelta esos objetos del mapa alrededor del jugador
 ##   --scene=<ruta.tscn>   abre esa escena
 ##   --shot=<archivo.png>  guarda una captura tras --frames=N (60) y sale
 ##   --perf                medidor de rendimiento (también con F3 en partida)
@@ -122,6 +123,7 @@ func _dev_args() -> void:
 	session.dev_start_time = float(args.get("time", 0))
 	session.dev_weapons = str(args.get("weapons", ""))
 	session.dev_passives = str(args.get("passives", ""))
+	session.dev_drops = str(args.get("drop", ""))
 	if args.has("start"):
 		session.choose(args["start"], str(args.get("stage", "")))
 		get_tree().change_scene_to_file(session.SCENE_GAME)

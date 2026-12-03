@@ -41,6 +41,9 @@ func _ready() -> void:
 		if db.passives.has(kv[0]):
 			for i in (int(kv[1]) if kv.size() > 1 else 1):
 				world.add_passive(kv[0])
+	var drops := Session.dev_drops.split(",", false)
+	for i in drops.size():
+		world.drop_pickup(drops[i], world.ppos + Vector2.RIGHT.rotated(TAU * i / drops.size()) * 90.0)
 	add_child(world)
 	view = WorldView.new()
 	world.add_child(view)
