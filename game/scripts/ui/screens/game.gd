@@ -25,6 +25,18 @@ func _ready() -> void:
 	world.god = Session.dev_god
 	if Session.dev_start_time > 0.0:
 		world.skip_to(Session.dev_start_time)
+	if Session.dev_weapons != "":
+		world.weapons.clear()
+	for spec in Session.dev_weapons.split(",", false):
+		var kv := spec.split(":")
+		if db.weapons.has(kv[0]):
+			for i in (int(kv[1]) if kv.size() > 1 else 1):
+				world.add_weapon(kv[0])
+	for spec in Session.dev_passives.split(",", false):
+		var kv := spec.split(":")
+		if db.passives.has(kv[0]):
+			for i in (int(kv[1]) if kv.size() > 1 else 1):
+				world.add_passive(kv[0])
 	add_child(world)
 	view = WorldView.new()
 	world.add_child(view)

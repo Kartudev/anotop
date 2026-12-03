@@ -22,6 +22,11 @@ const SPAWN_MIN := 380.0
 const SPAWN_MAX := 440.0
 const MAX_NUMBERS := 48
 const GEM_SPEED := 240.0
+## Zonas en el suelo (charcos, minas, golpes del cielo, anillos), en total.
+const MAX_ZONES := 96
+## Tipos de zona y de efecto visual breve.
+enum { Z_PUDDLE, Z_MINE, Z_STRIKE, Z_NOVA }
+enum { FX_CHAIN, FX_CONE, FX_BOOM }
 
 var db: GameData
 var rng := RandomNumberGenerator.new()
@@ -65,6 +70,12 @@ var e_rad := PackedFloat32Array()
 var e_flash := PackedFloat32Array()
 var e_type := PackedInt32Array()
 var e_uid := PackedInt32Array()
+## Ralentizado (0..1) y amordazado (fracción de daño de contacto que se quita),
+## cada uno con el instante en que se le pasa.
+var e_slow := PackedFloat32Array()
+var e_slow_until := PackedFloat32Array()
+var e_mute := PackedFloat32Array()
+var e_mute_until := PackedFloat32Array()
 var _uid := 0
 var _dead_any := false
 var _frame := 0
@@ -77,6 +88,11 @@ var _grid_origin := Vector2.ZERO
 # --- Disparos (pocos: objetos reutilizados)
 var shots: Array[Shot] = []
 var _shot_pool: Array[Shot] = []
+
+# --- Zonas (objetos reutilizados) y efectos visuales breves
+var zones: Array[Zone] = []
+var _zone_pool: Array[Zone] = []
+var fx: Array[Fx] = []
 
 # --- Papeletas y objetos del suelo. kind 0 = votos, 1 = café (cura)
 var g_count := 0
@@ -103,6 +119,41 @@ class Shot:
 	var radius: float
 	var kb: float
 	var hits := PackedInt32Array()
+	var bounces := 0
+	var bounce_r := 90.0
+	var returns := false
+	var split := 0
+	var age := 0.0
+	var life0 := 1.0
+	var speed := 0.0
+	var dir0 := Vector2.RIGHT
+
+
+## Algo que está en el suelo un rato: charco, mina, golpe del cielo o anillo.
+class Zone:
+	var weapon: Weapon
+	var mode := 0
+	var pos := Vector2.ZERO
+	var radius := 10.0
+	var r_now := 0.0
+	var damage := 0.0
+	var kb := 0.0
+	var life := 1.0
+	var life0 := 1.0
+	var t := 0.0  # charco: hasta el siguiente daño · mina: armado · golpe: caída
+	var tick := 0.4
+	var slow := 0.0
+	var trigger := 10.0
+	var child := 0
+	var done := false  # golpe/mina: ya ha estallado (queda el destello)
+	var hits := {}
+
+
+class Fx:
+	var kind := 0
+	var pts := PackedVector2Array()
+	var t := 0.0
+	var t0 := 0.1
 
 
 func setup(data: GameData, character_id: String, stage_id: String, seed_value := -1) -> void:
@@ -153,6 +204,8 @@ func step(dt: float, move: Vector2) -> void:
 	for w in weapons:
 		w.update(dt, self)
 	_update_shots(dt)
+	_update_zones(dt)
+	_update_fx(dt)
 	_update_enemies(dt)
 	_compact_enemies()
 	# La rejilla se rehace al final: así las consultas entre ticks (y las del
@@ -255,29 +308,36 @@ func build_choices() -> Array:
 	var pool: Array = []
 	var maxw := int(db.progression.get("max_weapons", 4))
 	var maxp := int(db.progression.get("max_passives", 4))
+	var owned_w := float(db.progression.get("owned_weight", 1.0))
 	for id in db.weapons:
 		var d: Dictionary = db.weapons[id]
+		if d.get("evolved", false):
+			continue
 		var w := get_weapon(id)
 		if w:
 			if w.level < w.max_level():
 				pool.append({"type": "weapon", "id": id, "level": w.level + 1, "new": false, "name": str(d["name"]),
-					"desc": str(d["levels"][w.level - 1].get("desc", "Mejora")), "icon": str(d.get("icon", ""))})
+					"desc": str(d["levels"][w.level - 1].get("desc", "Mejora")), "icon": str(d.get("icon", "")), "w": owned_w})
 		elif weapons.size() < maxw:
 			pool.append({"type": "weapon", "id": id, "level": 1, "new": true, "name": str(d["name"]),
-				"desc": str(d["description"]), "icon": str(d.get("icon", ""))})
+				"desc": str(d["description"]), "icon": str(d.get("icon", "")), "w": 1.0})
 	for id in db.passives:
 		var d: Dictionary = db.passives[id]
 		var lv := int(passives.get(id, 0))
 		if (lv > 0 and lv < db.passive_max_level(id)) or (lv == 0 and passives.size() < maxp):
 			pool.append({"type": "passive", "id": id, "level": lv + 1, "new": lv == 0, "name": str(d["name"]),
-				"desc": str(d["description"]), "icon": str(d.get("icon", ""))})
-	for i in range(pool.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp = pool[i]
-		pool[i] = pool[j]
-		pool[j] = tmp
+				"desc": str(d["description"]), "icon": str(d.get("icon", "")), "w": owned_w if lv > 0 else 1.0})
+	# sorteo con pesos (lo que ya tienes sale más): clave u^(1/peso), de mayor a menor
+	for c in pool:
+		c["k"] = pow(rng.randf(), 1.0 / maxf(0.01, float(c["w"])))
+	pool.sort_custom(func(a, b): return a["k"] > b["k"])
+	for c in pool:
+		c.erase("k")
+		c.erase("w")
 	var n := int(db.progression.get("choices", 3))
-	var out: Array = pool.slice(0, n)
+	# las fusiones disponibles van siempre primero
+	var out: Array = evolution_choices().slice(0, n)
+	out.append_array(pool.slice(0, maxi(0, n - out.size())))
 	if out.is_empty():
 		for f in db.progression.get("fallback_rewards", []):
 			var c: Dictionary = f.duplicate()
@@ -288,12 +348,42 @@ func build_choices() -> Array:
 	return out
 
 
+## Fusiones disponibles: arma al nivel máximo + su pasiva (a cualquier nivel).
+func evolution_choices() -> Array:
+	var out: Array = []
+	for w in weapons:
+		var evo: Dictionary = w.def.get("evolution", {})
+		if evo.is_empty() or w.level < w.max_level():
+			continue
+		var into := str(evo.get("into", ""))
+		if int(passives.get(str(evo.get("passive", "")), 0)) <= 0 or not db.weapons.has(into) or get_weapon(into):
+			continue
+		var d: Dictionary = db.weapons[into]
+		out.append({"type": "evolution", "id": into, "from": w.id, "level": 1, "new": true, "name": str(d["name"]),
+			"desc": str(d["description"]), "icon": str(d.get("icon", ""))})
+	return out
+
+
+## Cambia el arma `from_id` por su fusión `into` en el mismo hueco.
+func evolve(from_id: String, into: String) -> Weapon:
+	for i in weapons.size():
+		if weapons[i].id == from_id:
+			var nw := Weapon.new(db.weapons[into])
+			weapons[i] = nw
+			damage_dealt[into] = float(damage_dealt.get(into, 0.0))
+			# lo que siga en pantalla del arma vieja deja de contar para sus topes
+			return nw
+	return null
+
+
 func apply_choice(c: Dictionary) -> void:
 	match str(c.get("type", "")):
 		"weapon":
 			add_weapon(str(c["id"]))
 		"passive":
 			add_passive(str(c["id"]))
+		"evolution":
+			evolve(str(c["from"]), str(c["id"]))
 		"heal":
 			hp = minf(float(stats["max_hp"]), hp + float(c.get("amount", 0)))
 		"votes":
@@ -320,12 +410,20 @@ func spawn_enemy(type_id: String, pos: Vector2, hp_mult := 1.0) -> int:
 		e_flash.resize(cap)
 		e_type.resize(cap)
 		e_uid.resize(cap)
+		e_slow.resize(cap)
+		e_slow_until.resize(cap)
+		e_mute.resize(cap)
+		e_mute_until.resize(cap)
 	e_pos[i] = pos
 	e_kb[i] = Vector2.ZERO
 	e_hp[i] = float(etypes[t]["hp"]) * hp_mult
 	e_rad[i] = float(etypes[t]["radius"])
 	e_flash[i] = 0.0
 	e_type[i] = t
+	e_slow[i] = 0.0
+	e_slow_until[i] = 0.0
+	e_mute[i] = 0.0
+	e_mute_until[i] = 0.0
 	_uid += 1
 	e_uid[i] = _uid
 	e_count += 1
@@ -358,6 +456,19 @@ func damage_enemy(i: int, amount: float, weapon_id: String, kb := Vector2.ZERO) 
 			drop_gem(e_pos[i] + Vector2(6, 0), int(heal.get("heal", 20)), 1)
 
 
+## Ralentiza al enemigo `i` (0..1) durante `secs` s (se queda el más fuerte).
+func slow_enemy(i: int, amount: float, secs: float) -> void:
+	if e_slow_until[i] <= time or amount >= e_slow[i]:
+		e_slow[i] = clampf(amount, 0.0, 0.95)
+	e_slow_until[i] = maxf(e_slow_until[i], time + secs)
+
+
+## Quita la fracción `amount` del daño de contacto del enemigo `i` durante `secs` s.
+func mute_enemy(i: int, amount: float, secs: float) -> void:
+	e_mute[i] = maxf(clampf(amount, 0.0, 0.95), e_mute[i] if e_mute_until[i] > time else 0.0)
+	e_mute_until[i] = maxf(e_mute_until[i], time + secs)
+
+
 func _update_enemies(dt: float) -> void:
 	var contact := 0.0
 	var contact_type := -1
@@ -377,7 +488,10 @@ func _update_enemies(dt: float) -> void:
 		var d := sqrt(d2)
 		var v := e_kb[i]
 		if d > 0.5:
-			v += to / d * float(t["speed"])
+			var sp := float(t["speed"])
+			if e_slow_until[i] > time:
+				sp *= 1.0 - e_slow[i]
+			v += to / d * sp
 		e_kb[i] = e_kb[i].move_toward(Vector2.ZERO, 500.0 * dt)
 		p += v * dt
 		# separación suave (mitad de los enemigos por tick, como mucho 6 vecinos)
@@ -404,8 +518,11 @@ func _update_enemies(dt: float) -> void:
 			p = ppos + (pd / pl if pl > 0.01 else Vector2.RIGHT) * r
 		e_pos[i] = p
 		e_flash[i] = maxf(0.0, e_flash[i] - dt)
-		if pl < r + 1.0 and float(t["damage"]) > contact:
-			contact = float(t["damage"])
+		var hurt := float(t["damage"])
+		if e_mute_until[i] > time:
+			hurt *= 1.0 - e_mute[i]
+		if pl < r + 1.0 and hurt > contact:
+			contact = hurt
 			contact_type = e_type[i]
 	if contact > 0.0 and invuln <= 0.0:
 		var dmg := maxf(1.0, contact - float(stats["armor"]))
@@ -431,6 +548,10 @@ func _compact_enemies() -> void:
 				e_flash[j] = e_flash[i]
 				e_type[j] = e_type[i]
 				e_uid[j] = e_uid[i]
+				e_slow[j] = e_slow[i]
+				e_slow_until[j] = e_slow_until[i]
+				e_mute[j] = e_mute[i]
+				e_mute_until[j] = e_mute_until[i]
 			j += 1
 	e_count = j
 
@@ -521,6 +642,15 @@ func spawn_shot(w: Weapon, pos: Vector2, vel: Vector2, damage: float, pierce: in
 	s.radius = 4.0 * area
 	s.kb = kb
 	s.hits.clear()
+	s.bounces = int(w.g("bounces"))
+	s.bounce_r = w.g("bounce_range", 90.0) * float(stats["area"])
+	s.returns = w.g("returns") > 0.0
+	s.split = int(w.g("split"))
+	s.age = 0.0
+	s.life0 = maxf(0.1, life)
+	s.speed = vel.length()
+	s.dir0 = vel.normalized() if s.speed > 0.0 else Vector2.RIGHT
+	w.live += 1
 	shots.append(s)
 
 
@@ -528,21 +658,187 @@ func _update_shots(dt: float) -> void:
 	var i := 0
 	while i < shots.size():
 		var s := shots[i]
+		s.age += dt
+		var gone := false
+		if s.returns:
+			# bumerán: frena, vuelve hacia el jugador y desaparece al llegar
+			var half := s.life0 * 0.5
+			if s.age < half:
+				s.vel = s.dir0 * s.speed * (1.0 - s.age / half)
+			else:
+				if s.age - dt < half:
+					s.hits.clear()  # a la vuelta golpea otra vez
+				var back := ppos - s.pos
+				var bl := back.length()
+				s.vel = back / maxf(bl, 0.001) * s.speed * minf(1.5, 0.3 + (s.age - half) / half)
+				if bl < 8.0 + s.radius:
+					gone = true
+					var heal := s.weapon.g("heal_on_return")
+					if heal > 0.0:
+						hp = minf(float(stats["max_hp"]), hp + heal)
+			s.life = 1.0 if s.age < s.life0 * 3.0 else 0.0
 		s.pos += s.vel * dt
 		s.life -= dt
-		if s.life > 0.0:
+		if s.life > 0.0 and not gone:
 			for e in enemies_in_circle(s.pos, s.radius):
 				if s.hits.has(e_uid[e]):
 					continue
 				s.hits.append(e_uid[e])
 				damage_enemy(e, s.damage, s.weapon.id, s.vel.normalized() * s.kb)
+				if s.split > 0 and e_hp[e] <= 0.0 and s.weapon.live < int(s.weapon.g("max_active", 40)):
+					s.weapon.shoot(self, e_pos[e], Vector2.RIGHT.rotated(rng.randf() * TAU))
+				if s.returns:
+					continue
+				if s.bounces > 0:
+					# rebota hacia el enemigo más cercano que aún no ha tocado
+					var best := -1
+					var best_d := INF
+					for c in enemies_in_circle(e_pos[e], s.bounce_r):
+						if s.hits.has(e_uid[c]):
+							continue
+						var dd := e_pos[e].distance_squared_to(e_pos[c])
+						if dd < best_d:
+							best_d = dd
+							best = c
+					if best >= 0:
+						s.bounces -= 1
+						s.vel = (e_pos[best] - s.pos).normalized() * s.speed
+						if s.age < s.life0 * 2.0:
+							s.life = maxf(s.life, 0.6)
+						if s.hits.size() > 64:
+							s.hits = s.hits.slice(s.hits.size() - 32)
+						break
 				s.pierce -= 1
 				if s.pierce <= 0:
 					break
-		if s.life <= 0.0 or s.pierce <= 0:
+		if gone or s.life <= 0.0 or s.pierce <= 0:
+			s.weapon.live -= 1
 			shots[i] = shots[shots.size() - 1]
 			shots.pop_back()
 			_shot_pool.append(s)
+		else:
+			i += 1
+
+
+# ---------------------------------------------------------------------------
+# Zonas en el suelo y efectos visuales
+# ---------------------------------------------------------------------------
+
+## Crea una zona del arma `w` (si se pasa de MAX_ZONES, reutiliza la más vieja).
+func spawn_zone(w: Weapon, mode: int, pos: Vector2, radius: float, life: float) -> Zone:
+	var z: Zone
+	if zones.size() >= MAX_ZONES:
+		z = zones[0]
+		z.weapon.live -= 1
+		zones.remove_at(0)
+	else:
+		z = _zone_pool.pop_back() if not _zone_pool.is_empty() else Zone.new()
+	z.weapon = w
+	z.mode = mode
+	z.pos = pos
+	z.radius = radius
+	z.r_now = radius
+	z.damage = w.damage(self)
+	z.kb = w.g("knockback")
+	z.life = life
+	z.life0 = maxf(0.01, life)
+	z.t = 0.0
+	z.tick = 0.4
+	z.slow = 0.0
+	z.trigger = 10.0
+	z.child = 0
+	z.done = false
+	z.hits.clear()
+	w.live += 1
+	zones.append(z)
+	return z
+
+
+func _explode(z: Zone) -> void:
+	z.done = true
+	for e in enemies_in_circle(z.pos, z.radius):
+		damage_enemy(e, z.damage, z.weapon.id, (e_pos[e] - z.pos).normalized() * z.kb)
+	add_fx(FX_BOOM, PackedVector2Array([z.pos, Vector2(z.radius, 0)]), 0.25)
+
+
+func _update_zones(dt: float) -> void:
+	var i := 0
+	var born: Array[Zone] = []
+	while i < zones.size():
+		var z := zones[i]
+		z.life -= dt
+		match z.mode:
+			Z_PUDDLE:
+				z.t -= dt
+				if z.t <= 0.0:
+					z.t = z.tick
+					for e in enemies_in_circle(z.pos, z.radius):
+						damage_enemy(e, z.damage, z.weapon.id)
+						if z.slow > 0.0:
+							slow_enemy(e, z.slow, z.tick + 0.15)
+			Z_MINE:
+				if z.done:
+					pass
+				elif z.t > 0.0:
+					z.t -= dt
+				elif ((_frame + i) & 1) == 0 and not enemies_in_circle(z.pos, z.trigger).is_empty():
+					_explode(z)
+					z.life = 0.25
+					for k in z.child:
+						born.append(z)
+			Z_STRIKE:
+				if not z.done:
+					z.t -= dt
+					if z.t <= 0.0:
+						_explode(z)
+			Z_NOVA:
+				# el anillo sigue al jugador y crece; golpea una vez a cada uno
+				z.pos = ppos
+				var grow := z.radius / z.life0
+				z.r_now = minf(z.radius, z.r_now + grow * dt)
+				for e in enemies_in_circle(z.pos, z.r_now):
+					var uid := e_uid[e]
+					if z.hits.has(uid):
+						continue
+					var dv := e_pos[e] - z.pos
+					if dv.length() < z.r_now - 14.0:
+						continue
+					z.hits[uid] = true
+					damage_enemy(e, z.damage, z.weapon.id, dv.normalized() * z.kb)
+		if z.life <= 0.0:
+			z.weapon.live -= 1
+			zones.remove_at(i)
+			_zone_pool.append(z)
+		else:
+			i += 1
+	# minas hijas (Caja B): sobres pequeños alrededor de la explosión, sin más hijas
+	for k in born.size():
+		var src := born[k]
+		var c := spawn_zone(src.weapon, Z_MINE, src.pos + Vector2.RIGHT.rotated(rng.randf() * TAU) * src.radius * 0.8,
+			src.radius * 0.6, 6.0)
+		c.damage = src.damage * 0.5
+		c.trigger = src.trigger
+		c.t = 0.3
+
+
+## Efecto visual breve (no afecta a la simulación).
+func add_fx(kind: int, pts: PackedVector2Array, secs: float) -> void:
+	if fx.size() >= 64:
+		fx.remove_at(0)
+	var f := Fx.new()
+	f.kind = kind
+	f.pts = pts
+	f.t = secs
+	f.t0 = secs
+	fx.append(f)
+
+
+func _update_fx(dt: float) -> void:
+	var i := 0
+	while i < fx.size():
+		fx[i].t -= dt
+		if fx[i].t <= 0.0:
+			fx.remove_at(i)
 		else:
 			i += 1
 

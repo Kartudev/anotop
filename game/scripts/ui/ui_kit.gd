@@ -98,6 +98,8 @@ func _ready() -> void:
 ##   --time=<s>            empieza en ese segundo de la fase (oleadas más duras)
 ##   --autopick            elige sola la primera mejora al subir de nivel
 ##   --god                 el jugador no recibe daño
+##   --weapons=<id[:nivel],...>  empieza con esas armas (en vez de la inicial)
+##   --passives=<id[:nivel],...> empieza con esas pasivas
 ##   --scene=<ruta.tscn>   abre esa escena
 ##   --shot=<archivo.png>  guarda una captura tras --frames=N (60) y sale
 func _dev_args() -> void:
@@ -111,6 +113,8 @@ func _dev_args() -> void:
 	session.dev_autopick = args.has("autopick")
 	session.dev_god = args.has("god")
 	session.dev_start_time = float(args.get("time", 0))
+	session.dev_weapons = str(args.get("weapons", ""))
+	session.dev_passives = str(args.get("passives", ""))
 	if args.has("start"):
 		session.choose(args["start"], str(args.get("stage", "")))
 		get_tree().change_scene_to_file(session.SCENE_GAME)

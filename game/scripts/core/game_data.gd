@@ -11,10 +11,14 @@ extends RefCounted
 ## Los archivos que empiezan por "_" se ignoran (plantillas, borradores).
 
 const DATA := "res://data"
-const WEAPON_KINDS := ["nearest", "facing", "random", "orbit", "aura"]
-## Claves de nivel de arma que se suman a "base" (desc es solo texto).
+const WEAPON_KINDS := ["nearest", "facing", "random", "orbit", "aura", "chain", "cone", "puddle", "mine",
+	"strike", "nova"]
+## Claves de nivel de arma que se suman a "base" (desc es solo texto). Ver data/README.md.
 const WEAPON_KEYS := ["damage", "cooldown", "amount", "speed", "pierce", "duration", "area", "knockback",
-	"spread", "radius", "rot_speed", "hit_interval"]
+	"spread", "radius", "rot_speed", "hit_interval",
+	"bounces", "bounce_range", "returns", "heal_on_return", "split", "back", "max_active",
+	"permanent", "rings", "slow", "muffle", "range", "jumps", "jump_range", "falloff", "branch", "angle",
+	"tick", "trigger", "child", "delay", "ring_delay", "shield"]
 
 var stats: Dictionary = {}
 var progression: Dictionary = {}
@@ -117,6 +121,8 @@ func _validate() -> void:
 		_check_res("progression.json gem_tiers", str(t.get("sprite", "")))
 	for id in characters:
 		var c: Dictionary = characters[id]
+		if weapons.get(str(c.get("start_weapon", "")), {}).get("evolved", false):
+			errors.append("personaje %s: no puede empezar con un arma fusionada" % id)
 		var where := "personaje %s" % id
 		_need(c, ["name", "portrait", "sprite", "start_weapon"], where)
 		if not weapons.has(str(c.get("start_weapon", ""))):
@@ -139,9 +145,30 @@ func _validate() -> void:
 			for k in lv:
 				if k != "desc" and not k in WEAPON_KEYS:
 					errors.append("%s: clave de nivel desconocida '%s'" % [where, k])
-		if str(w.get("kind", "")) != "aura":
-			_check_res(where, str(w.get("sprite", "")))
+		_check_res(where, str(w.get("sprite", "")))
 		_check_res(where, str(w.get("icon", "")))
+		if w.get("evolved", false):
+			if not w.get("levels", []).is_empty():
+				errors.append("%s: un arma fusionada no tiene niveles ('levels' vacío)" % where)
+		var evo: Dictionary = w.get("evolution", {})
+		if not evo.is_empty():
+			var into := str(evo.get("into", ""))
+			if not passives.has(str(evo.get("passive", ""))):
+				errors.append("%s: fusión con pasiva desconocida '%s'" % [where, evo.get("passive", "")])
+			if not weapons.has(into):
+				errors.append("%s: fusión en arma desconocida '%s'" % [where, into])
+			elif not weapons[into].get("evolved", false):
+				errors.append("%s: la fusión '%s' debe llevar \"evolved\": true" % [where, into])
+	var targets := {}
+	for id in weapons:
+		var into := str(weapons[id].get("evolution", {}).get("into", ""))
+		if into != "":
+			if targets.has(into):
+				errors.append("arma %s: la fusión '%s' ya sale de '%s'" % [id, into, targets[into]])
+			targets[into] = id
+	for id in weapons:
+		if weapons[id].get("evolved", false) and not targets.has(id):
+			warnings.append("arma %s: es una fusión pero ningún arma lleva a ella" % id)
 	for id in passives:
 		var p: Dictionary = passives[id]
 		var where := "pasiva %s" % id
