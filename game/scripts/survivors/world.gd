@@ -29,6 +29,8 @@ const RECYCLE_DIST := 470.0
 const SPAWN_MIN := 380.0
 const SPAWN_MAX := 440.0
 const MAX_NUMBERS := 48
+## Vecinos que mira cada enemigo para no amontonarse (la mitad de ellos por tick).
+const SEPARATION_CHECKS := 4
 const GEM_SPEED := 240.0
 ## Media pantalla (640x360) + margen: lo que alcanza la moción de censura.
 const SCREEN_HALF := Vector2(330, 190)
@@ -99,6 +101,8 @@ var type_damage := PackedFloat32Array()
 var type_kb_keep := PackedFloat32Array()  # 1 - knockback_resist
 var type_recyclable := PackedByteArray()  # 1 = se puede reciclar (ni jefe ni rompible)
 var breakables_alive := 0
+## Móvil o equipo modesto: el director usa scaling.max_enemies_mobile.
+var low_end := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 ## Tope de enemigos activos (del director) y cuántos se han reciclado.
 var max_enemies := MAX_ENEMIES
 var recycled := 0
@@ -624,6 +628,10 @@ func _update_enemies(dt: float) -> void:
 	var parity := _frame & 1
 	var despawn2 := DESPAWN_DIST * DESPAWN_DIST
 	var frozen := freeze_t > 0.0
+	var kb_decay := 500.0 * dt
+	var gx0 := _grid_origin.x
+	var gy0 := _grid_origin.y
+	var inv := 1.0 / CELL
 	for i in e_count:
 		if e_hp[i] <= 0.0:
 			continue
@@ -645,43 +653,50 @@ func _update_enemies(dt: float) -> void:
 			continue
 		var d := sqrt(d2)
 		var v := e_kb[i]
+		if v != Vector2.ZERO:
+			e_kb[i] = v.move_toward(Vector2.ZERO, kb_decay)
 		if d > 0.5:
 			var sp := type_speed[et] * speed_mult
 			if e_slow_until[i] > time:
 				sp *= 1.0 - e_slow[i]
-			v += to / d * sp
-		e_kb[i] = e_kb[i].move_toward(Vector2.ZERO, 500.0 * dt)
+			v += to * (sp / d)
 		p += v * dt
-		# separación suave (mitad de los enemigos por tick, como mucho 6 vecinos)
+		# separación suave (mitad de los enemigos por tick, como mucho SEPARATION_CHECKS vecinos)
 		if (i & 1) == parity:
-			var c := _cell_of(p)
-			if c >= 0:
-				var j := _cell_head[c]
+			var cx := int(floor((p.x - gx0) * inv))
+			var cy := int(floor((p.y - gy0) * inv))
+			if cx >= 0 and cy >= 0 and cx < GRID_W and cy < GRID_H:
+				var j := _cell_head[cy * GRID_W + cx]
 				var checks := 0
-				while j >= 0 and checks < 6:
-					if j != i and j < e_count:
+				var ri := e_rad[i]
+				while j >= 0 and checks < SEPARATION_CHECKS:
+					if j != i:
 						var dv := p - e_pos[j]
-						var rr := e_rad[i] + e_rad[j]
+						var rr := ri + e_rad[j]
 						var dd := dv.length_squared()
 						if dd < rr * rr and dd > 0.0001:
 							var dl := sqrt(dd)
-							p += dv / dl * minf(rr - dl, 2.0) * 0.5
+							p += dv * (minf(rr - dl, 2.0) * 0.5 / dl)
 					checks += 1
 					j = _cell_next[j]
-		# no se meten dentro del jugador: se quedan pegados a su borde
+		if e_flash[i] > 0.0:
+			e_flash[i] = maxf(0.0, e_flash[i] - dt)
+		# no se meten dentro del jugador: se quedan pegados a su borde (y le pegan).
+		# En un tick nadie se mueve más de ~24 px: los lejanos se saltan esto.
 		var r := e_rad[i] + player_radius
-		var pd := p - ppos
-		var pl := pd.length()
-		if pl < r:
-			p = ppos + (pd / pl if pl > 0.01 else Vector2.RIGHT) * r
+		if d < r + 24.0:
+			var pd := p - ppos
+			var pl := pd.length()
+			if pl < r:
+				p = ppos + (pd / pl if pl > 0.01 else Vector2.RIGHT) * r
+			if pl < r + 1.0:
+				var hurt := type_damage[et] * dmg_mult
+				if e_mute_until[i] > time:
+					hurt *= 1.0 - e_mute[i]
+				if hurt > contact:
+					contact = hurt
+					contact_type = et
 		e_pos[i] = p
-		e_flash[i] = maxf(0.0, e_flash[i] - dt)
-		var hurt := type_damage[et] * dmg_mult
-		if e_mute_until[i] > time:
-			hurt *= 1.0 - e_mute[i]
-		if pl < r + 1.0 and hurt > contact:
-			contact = hurt
-			contact_type = et
 	if contact > 0.0 and invuln <= 0.0 and shield_t <= 0.0:
 		var dmg := maxf(1.0, contact - float(stats["armor"]))
 		if not god:
@@ -725,12 +740,18 @@ func _rebuild_grid() -> void:
 	_cell_head.fill(-1)
 	if _cell_next.size() < e_pos.size():
 		_cell_next.resize(e_pos.size())
+	var gx0 := _grid_origin.x
+	var gy0 := _grid_origin.y
+	var inv := 1.0 / CELL
 	for i in e_count:
 		_cell_next[i] = -1
 		if e_hp[i] <= 0.0:
 			continue
-		var c := _cell_of(e_pos[i])
-		if c >= 0:
+		var p := e_pos[i]
+		var cx := int(floor((p.x - gx0) * inv))
+		var cy := int(floor((p.y - gy0) * inv))
+		if cx >= 0 and cy >= 0 and cx < GRID_W and cy < GRID_H:
+			var c := cy * GRID_W + cx
 			_cell_next[i] = _cell_head[c]
 			_cell_head[c] = i
 

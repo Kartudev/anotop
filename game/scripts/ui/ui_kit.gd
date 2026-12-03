@@ -103,6 +103,7 @@ func _ready() -> void:
 ##   --scene=<ruta.tscn>   abre esa escena
 ##   --shot=<archivo.png>  guarda una captura tras --frames=N (60) y sale
 ##   --perf                medidor de rendimiento (también con F3 en partida)
+##   --lowend              como en móvil (tope de enemigos scaling.max_enemies_mobile)
 ## En el export Web van en la URL (?start=perro_farsez&time=300&god&autopick&perf),
 ## pero solo si la página se sirve desde localhost o 127.0.0.1.
 func _dev_args() -> void:
@@ -115,6 +116,7 @@ func _dev_args() -> void:
 		return
 	var session := get_node("/root/Session")
 	session.dev_perf = args.has("perf")
+	session.dev_low_end = args.has("lowend")
 	session.dev_autopick = args.has("autopick")
 	session.dev_god = args.has("god")
 	session.dev_start_time = float(args.get("time", 0))

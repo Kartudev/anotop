@@ -24,7 +24,7 @@ Las acciones se registran por código en `scripts/core/controls.gd` (no en el ed
 |---|---|
 | `data/` | **Todo el contenido**: personajes, armas, pasivas, enemigos, fases, objetos del mapa, estadísticas y progresión. Formato en [`data/README.md`](data/README.md). |
 | `scripts/core/` | `GameData` (carga y valida el JSON), autoloads `Database` y `Session` (elección y resultado de la partida, navegación), `Controls`. |
-| `scripts/survivors/` | El motor: `World` (simulación), `Weapon` (tipos de disparo), `WaveDirector` (oleadas, eventos, élites y rompibles), `WorldView` (dibujo). |
+| `scripts/survivors/` | El motor: `World` (simulación), `Weapon` (tipos de disparo), `WaveDirector` (oleadas, eventos, hordas, enjambres, escalado, élites y rompibles), `WorldView` (dibujo). |
 | `scripts/ui/` | Autoload `UI` (tema, transiciones, helpers), `Hud`, `LevelUpPanel`, `ChestPanel` (escrutinio de las urnas), `PausePanel`, `TouchJoystick`, `TipBox` y las pantallas en `screens/`. |
 | `scenes/` | Una escena mínima por pantalla: `menu`, `character_select`, `game`, `game_over`. |
 | `assets/` | Arte generado por `tools/art/` (retratos, sprites de campo, armas, papeletas, decorado de fases, iconos, fuente). |
@@ -38,10 +38,29 @@ Pensado para cientos de enemigos en navegador (single-thread, GDScript):
 
 - **Sin nodos por entidad.** Enemigos, papeletas y números de daño son arrays empaquetados (`PackedVector2Array`, `PackedFloat32Array`...) en `World`; los muertos se compactan una vez por tick. Los disparos son objetos `Shot` reutilizados (pool).
 - **Colisiones = círculos** sobre una **rejilla espacial** de celdas de 32 px centrada en el jugador (listas enlazadas en arrays, se rehace cada tick sin reservar memoria). Las armas preguntan `enemies_in_circle()` y `nearest_enemies()`.
-- La separación entre enemigos es aproximada: la mitad de ellos por tick y como mucho 6 vecinos. Los enemigos que se alejan más de 700 px reaparecen por delante; tope de 600 vivos.
+- La separación entre enemigos es aproximada: la mitad de ellos por tick y como mucho `SEPARATION_CHECKS` (4) vecinos. Los enemigos que se alejan más de 700 px reaparecen por delante.
+- **Tope de enemigos activos** por fase (`scaling.max_enemies`, 900 en Las calles; `max_enemies_mobile`, 550, en móviles). Con el tope lleno, un enemigo nuevo **recicla** el hueco de uno normal que esté a más de 470 px (nunca jefes, élites ni rompibles); si no hay ninguno, no sale. Los datos por tipo de enemigo (velocidad, daño, empuje) están copiados en arrays para no leer diccionarios en los bucles calientes.
+- **Papeletas**: pasado `progression.max_gems` (300), los votos nuevos se suman a la papeleta más cercana: nunca se pierden y el suelo no se satura.
 - **Dibujo inmediato**: `WorldView._draw()` pinta suelo en mosaico (una llamada con `tile`), decorado por trozos deterministas, papeletas, enemigos (solo los visibles), jugador, disparos y números.
 - **Zonas** (charcos, minas, golpes del cielo, anillos) son objetos `Zone` reutilizados, con tope global de 96; los rayos, conos y explosiones son efectos visuales breves (`Fx`) que no tocan la simulación.
-- Medido: ~1 ms por tick con 500 enemigos en escritorio y ~3 ms con 8 fusiones a la vez y 600 enemigos (tests de rendimiento); en el export Web, 60 FPS estables en el primer minuto de partida.
+- Medido en escritorio (tests): ~0,7 ms por tick con 500 enemigos, ~1,2 ms con el tope de 900 lleno y ~3 ms con 8 fusiones y 600 enemigos.
+- Medido en el export Web (Chromium, PC normal, medidor `?perf`): **60 FPS estables con 900 enemigos en pantalla** (tick ~2 ms, dibujo ~1 ms) y con 4 fusiones moviéndose entre 500 y 650 enemigos (tick ~2 ms). Con la CPU frenada ×4 (aproximación a un móvil modesto) y el tope de móvil: 44–60 FPS en el peor caso (550 enemigos encima, quieto).
+
+### Escalado de enemigos
+
+Todo en `data/stages/<fase>.json` (formato en [`data/README.md`](data/README.md#escalado-hordas-y-enjambres)):
+
+- **Curvas por tiempo** (`scaling`): vida, daño, velocidad y **densidad** (multiplica cuántos salen en cada oleada y cuántos caben); la vida suma además un poco por cada nivel del jugador (`hp_per_level`).
+- **Hordas** (`hordes`): cada minuto, 10 s en que las oleadas salen el triple de rápido y caben un 50 % más, con aviso («¡Manifestación!», «¡Cacerolada!»...).
+- **Enjambres** (`swarms`): cada 50 s un corro de bots y tertulianos que rodea al jugador, cada vez más grande.
+
+En Las calles: ~45 enemigos el primer minuto, 200–300 a los 3 min, 250–500 a mitad de partida (picos de 560 en las hordas) y el tope de 900 lleno desde el minuto 6–7; a los 10 min tienen ×8,5 de vida, ×1,9 de daño y ×1,15 de velocidad. Para ajustar las curvas:
+
+```powershell
+godot --headless --path game --script res://tests/balance.gd -- --seeds=2
+```
+
+juega partidas de 10 minutos con el bot de los tests (elige siempre la primera mejora) y saca, minuto a minuto, enemigos vivos, nivel, vida, bajas, papeletas, reciclados y coste del tick. Con las curvas actuales el bot aguanta los primeros 5 minutos siempre y llega al final en 5 de 8 partidas.
 
 Los objetos del mapa van en los mismos arrays que las papeletas (`g_kind` 0 = votos; `k` ≥ 1 = `data/pickups` en orden). Los rompibles y los élites son enemigos con una marca, así que las armas les pegan sin código aparte. Si hay una urna y una subida de nivel a la vez, la pantalla de juego abre antes la urna.
 
@@ -96,7 +115,9 @@ Atajos de desarrollo (argumentos tras `--`, solo escritorio):
 godot --path game -- --start=perro_farsez --time=240 --autopick --god
 ```
 
-`--start=<personaje>` empieza la partida directamente (`--stage=<fase>` opcional); `--time=<s>` empieza en ese segundo (oleadas más duras); `--autopick` elige sola la primera mejora; `--god` no recibes daño; `--scene=res://scenes/<x>.tscn` abre otra escena; `--shot=<png>` guarda una captura tras `--frames=N` (60) y sale.
+`--start=<personaje>` empieza la partida directamente (`--stage=<fase>` opcional); `--time=<s>` empieza en ese segundo (oleadas más duras); `--autopick` elige sola la primera mejora; `--god` no recibes daño; `--weapons=<id[:nivel],...>` y `--passives=...` cambian lo que llevas; `--perf` muestra el medidor de rendimiento (también **F3** en partida: FPS, enemigos, papeletas, reciclados, coste del tick y del dibujo; con él visible escribe una línea `[perf]` por segundo en la consola); `--lowend` usa el tope de enemigos de móvil; `--scene=res://scenes/<x>.tscn` abre otra escena; `--shot=<png>` guarda una captura tras `--frames=N` (60) y sale.
+
+En el export Web los mismos atajos van en la URL, **solo si se sirve desde `localhost` o `127.0.0.1`** (en jugar.anotop.app se ignoran): `http://localhost:8000/?start=perro_farsez&time=300&god&autopick&perf`.
 
 ## Tests
 
@@ -104,7 +125,7 @@ godot --path game -- --start=perro_farsez --time=240 --autopick --god
 godot --headless --path game --script res://tests/run_tests.gd
 ```
 
-Validan los datos (y que la validación detecta datos rotos), la curva de nivel, los niveles de las armas, que cada tipo de arma mata, las elecciones al subir de nivel (sin repetir, topes de armas/pasivas, consolación), las pasivas, papeletas y su fusión, daño por contacto, invulnerabilidad y muerte, oleadas y eventos, los objetos del mapa (cada efecto, topes en el suelo, moción con jefes y fuera de pantalla, congelación, aforamiento, sacas y sus proporciones, élites, urnas con sus pesos 1/3/5, ganchos y consolación), una partida simulada de 3 minutos con cada personaje (un bot sencillo) y el rendimiento con 500 enemigos. Salen con código 1 si algo falla.
+Validan los datos (y que la validación detecta datos rotos), la curva de nivel, los niveles de las armas, que cada tipo de arma mata, las elecciones al subir de nivel (sin repetir, topes de armas/pasivas, consolación), las pasivas, papeletas y su fusión, daño por contacto, invulnerabilidad y muerte, oleadas y eventos, el escalado (curvas, vida por nivel, más daño con el tiempo, densidad a mitad de partida, hordas, enjambres que rodean, tope de enemigos con reciclado y móvil, papeletas que se suman a la más cercana), los objetos del mapa (cada efecto, topes en el suelo, moción con jefes y fuera de pantalla, congelación, aforamiento, sacas y sus proporciones, élites, urnas con sus pesos 1/3/5, ganchos y consolación), una partida simulada de 3 minutos con cada personaje (un bot sencillo) y el rendimiento con 500 enemigos, con el tope lleno y con 8 fusiones. Salen con código 1 si algo falla.
 
 ## Arte
 

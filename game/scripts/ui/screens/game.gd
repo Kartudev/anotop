@@ -23,6 +23,7 @@ func _ready() -> void:
 		Session.choose(Session.character_id)
 	world = World.new()
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
+	world.low_end = world.low_end or Session.dev_low_end
 	world.setup(db, Session.character_id, Session.stage_id)
 	world.god = Session.dev_god
 	if Session.dev_start_time > 0.0:

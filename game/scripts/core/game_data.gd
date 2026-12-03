@@ -222,7 +222,7 @@ func _validate_scaling(s: Dictionary, where: String) -> void:
 	for k in sc:
 		if k in ["hp", "damage", "speed", "density"]:
 			_check_curve(sc[k], "%s: scaling.%s" % [where, k])
-		elif k in ["hp_per_level", "max_enemies"]:
+		elif k in ["hp_per_level", "max_enemies", "max_enemies_mobile"]:
 			if float(sc[k]) < 0.0:
 				errors.append("%s: scaling.%s negativo" % [where, k])
 		else:

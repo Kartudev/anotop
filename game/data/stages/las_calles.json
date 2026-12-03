@@ -22,7 +22,8 @@
     "damage":  [[0, 1.0], [180, 1.15], [360, 1.4], [600, 1.9]],
     "speed":   [[0, 1.0], [300, 1.06], [600, 1.15]],
     "density": [[0, 1.0], [60, 1.3], [180, 1.9], [300, 2.5], [450, 3.0], [600, 3.4]],
-    "max_enemies": 900
+    "max_enemies": 900,
+    "max_enemies_mobile": 550
   },
   "hordes": {"from": 75, "every": 60, "duration": 10, "rate": 3, "alive_mult": 1.5,
     "announce": ["¡Manifestación!", "¡Cacerolada!", "¡Huelga general!", "¡Marea ciudadana!", "¡Concentración a las puertas!"]},

@@ -599,6 +599,14 @@ func test_enemy_cap_and_recycling() -> void:
 	v.spawn_enemy("cacique", Vector2(0, 600), 1.0, true)
 	v.spawn_enemy("saca_de_correos", Vector2(-600, 0))
 	check(v.spawn_enemy("troll", Vector2(0, 400)) == -1, "jefes, élites y rompibles no se reciclan")
+	# en móvil, el tope es el de max_enemies_mobile
+	var m := World.new()
+	_worlds.append(m)
+	m.low_end = true
+	m.setup(db, "perro_farsez", str(db.stage_list()[0]["id"]), 1)
+	var sc: Dictionary = db.stage_list()[0].get("scaling", {})
+	check(m.max_enemies == int(sc.get("max_enemies_mobile", sc.get("max_enemies", World.MAX_ENEMIES))) and m.max_enemies <= w.director.max_enemies(),
+		"en móvil el tope de enemigos es menor (%d)" % m.max_enemies)
 
 
 func test_gem_merge_nearest() -> void:

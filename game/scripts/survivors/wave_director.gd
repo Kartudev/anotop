@@ -17,7 +17,8 @@ extends RefCounted
 ##   scaling: curvas por tiempo [[s, valor], ...] (interpolación lineal):
 ##           hp, damage, speed (multiplicadores) y density (más enemigos);
 ##           hp_per_level suma vida por cada nivel del jugador por encima del 1;
-##           max_enemies = tope de enemigos activos (los lejanos se reciclan).
+##           max_enemies = tope de enemigos activos (los lejanos se reciclan);
+##           max_enemies_mobile = el tope en móviles (World.low_end).
 ## Sin "scaling.hp", la vida crece como antes: x(1 + hp_growth_per_minute * min).
 
 const RING_RADIUS := 300.0
@@ -120,8 +121,12 @@ func in_horde() -> bool:
 
 
 ## Tope de enemigos activos (scaling.max_enemies; por defecto World.MAX_ENEMIES).
+## En móviles (World.low_end), scaling.max_enemies_mobile si lo hay.
 func max_enemies() -> int:
-	return int(scaling.get("max_enemies", World.MAX_ENEMIES))
+	var n := int(scaling.get("max_enemies", World.MAX_ENEMIES))
+	if w.low_end and scaling.has("max_enemies_mobile"):
+		n = mini(n, int(scaling["max_enemies_mobile"]))
+	return n
 
 
 func update(dt: float) -> void:

@@ -15,7 +15,7 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
 | `weapons/` | Armas. |
 | `passives/` | Mejoras pasivas. |
 | `enemies/` | Enemigos. |
-| `stages/` | Fases (mapas): suelo, decorado, rompibles, oleadas y eventos. |
+| `stages/` | Fases (mapas): suelo, decorado, rompibles, oleadas, eventos, hordas, enjambres y escalado. |
 | `pickups/` | Objetos del mapa: café, tortilla, folleto, moción, urna... |
 
 ## Estadísticas (`stats.json`)
@@ -156,7 +156,9 @@ Claves opcionales:
   "ground": "res://assets/stage/calles/suelo.png",
   "props": [{"sprite": "res://assets/stage/calles/farola.png", "weight": 3}],
   "props_per_chunk": 1.6,
-  "hp_growth_per_minute": 0.15,
+  "scaling": {"hp": [[0, 1.0], [300, 3.4], [600, 8.5]], "density": [[0, 1.0], [600, 3.4]], "max_enemies": 900},
+  "hordes": {"from": 75, "every": 60, "duration": 10, "rate": 3, "alive_mult": 1.5, "announce": ["¡Manifestación!"]},
+  "swarms": {"from": 105, "every": 50, "radius": 350, "count": [[105, 18], [600, 70]], "enemies": {"troll": 3, "tertuliano": 1}},
   "breakables": {"enemy": "saca_de_correos", "max": 4, "interval": 4, "min_dist": 340, "max_dist": 460},
   "waves": [
     {"from": 0, "to": 60, "interval": 1.2, "count": 2, "max_alive": 20, "enemies": {"troll": 3, "tertuliano": 1}}
@@ -170,15 +172,37 @@ Claves opcionales:
 
 - Sobrevivir `duration` segundos = victoria.
 - `ground` es un mosaico que encaja consigo mismo (64x64). `props` se reparten al azar (por peso) en trozos de 256 px, siempre igual para el mismo trozo.
-- `waves`: mientras `from <= t < to`, cada `interval` s aparecen `count` enemigos elegidos por peso de `enemies`, si hay menos de `max_alive` vivos en total. Pueden solaparse.
+- `waves`: mientras `from <= t < to`, cada `interval` s aparecen `count` enemigos elegidos por peso de `enemies`, si hay menos de `max_alive` vivos en total. Pueden solaparse. `count` y `max_alive` se multiplican por la curva `scaling.density`.
 - `events`: en `time` aparecen `count` enemigos de golpe, en corro alrededor del jugador (`ring`) o en grupo por un borde (`edge`); `announce` se muestra en pantalla. Con `"elite": true` salen como **élites** (ver `progression.elite`): más vida, más grandes, aro dorado y una urna seguro.
 - `breakables` (opcional): mantiene hasta `max` rompibles (`enemy`, que debe tener `"breakable": true`) a entre `min_dist` y `max_dist` px del jugador, fuera de pantalla y por delante si te mueves. Pone uno cada `interval` s mientras falten.
-- La vida de todos los enemigos se multiplica por `1 + hp_growth_per_minute × minutos`.
+- Escalado, hordas y enjambres: ver abajo. (Sin `scaling.hp`, la vida se multiplica como antes por `1 + hp_growth_per_minute × minutos`.)
 - Ahora solo se juega la primera fase (por `order`). Las de los actos 2 y 3 (*Campaña*, *La Moncloa*) pueden añadirse aquí; falta una pantalla para elegir fase.
+
+### Escalado, hordas y enjambres
+
+Todo es opcional. Una **curva** es una lista `[[segundo, valor], ...]` con los segundos en orden; entre dos puntos se interpola en línea recta, y antes del primero o después del último vale el extremo.
+
+`scaling`:
+
+| Clave | Qué es |
+|---|---|
+| `hp` | Curva: multiplica la vida de los enemigos que salen en ese momento (no la de los rompibles). Los élites multiplican además por `progression.elite.hp_mult`. |
+| `hp_per_level` | Vida extra por cada nivel del jugador por encima del 1 (0,025 = +2,5 % por nivel; a nivel 21, ×1,5). Así quien sube mucho no arrasa sin más. |
+| `damage` | Curva: multiplica el daño de contacto de todos los enemigos vivos. |
+| `speed` | Curva: multiplica la velocidad de todos los enemigos vivos. Conviene subirla poco (el jugador corre ~70 px/s y los trolls 54). |
+| `density` | Curva: multiplica `count` y `max_alive` de las oleadas (más enemigos y más a la vez). La parte decimal no se pierde: se acumula entre salidas. |
+| `max_enemies` | Tope de enemigos activos (por defecto 600). Con el tope lleno, los nuevos reciclan a los lejanos (a más de 470 px; nunca jefes, élites ni rompibles). |
+| `max_enemies_mobile` | El tope en móviles (Android/iOS, también en el navegador). |
+
+`hordes` (picos periódicos): la primera en `from` s y luego cada `every` s, durante `duration` s las oleadas salen `rate` veces más rápido y caben `alive_mult` veces más enemigos. `announce` es una lista de avisos que se usan por turnos. `every` debe ser mayor que `duration`.
+
+`swarms` (enjambres que rodean al jugador): el primero en `from` s y luego cada `every` s, sale de golpe un corro de `count` enemigos (curva por tiempo) a `radius` px del jugador (fuera de la pantalla, que mide 640x360), elegidos por peso de `enemies`. `announce` igual que en las hordas.
+
+Los eventos (`events`) siguen saliendo aparte, a su hora. Para ver el efecto de un cambio sin jugar: `godot --headless --path game --script res://tests/balance.gd` (ver `game/README.md`).
 
 ## Progresión (`progression.json`)
 
-Votos para pasar del nivel L al siguiente: `xp_first + xp_step·(L−1) + xp_quad·(L−1)²`. `choices` = mejoras ofrecidas; `owned_weight` = cuánto más probable es que te ofrezca mejorar algo que ya tienes frente a algo nuevo (1 = igual); `max_weapons`/`max_passives` = huecos; `max_gems` = papeletas en el suelo antes de fusionarse; `gem_tiers` = sprite según valor; `fallback_rewards` = qué se ofrece cuando ya no queda nada por mejorar (`heal` o `votes`).
+Votos para pasar del nivel L al siguiente: `xp_first + xp_step·(L−1) + xp_quad·(L−1)²`. `choices` = mejoras ofrecidas; `owned_weight` = cuánto más probable es que te ofrezca mejorar algo que ya tienes frente a algo nuevo (1 = igual); `max_weapons`/`max_passives` = huecos; `max_gems` = papeletas en el suelo; pasado el tope, los votos nuevos se suman a la papeleta más cercana; `gem_tiers` = sprite según valor; `fallback_rewards` = qué se ofrece cuando ya no queda nada por mejorar (`heal` o `votes`).
 
 Objetos del mapa:
 
