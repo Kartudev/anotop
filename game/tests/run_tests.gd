@@ -23,6 +23,11 @@ func _initialize() -> void:
 	test_mine_and_puddle_slow()
 	test_nova_and_shield()
 	test_evolutions()
+	test_arsenals()
+	test_owner_choices()
+	test_line_and_crash()
+	test_screen()
+	test_ultra()
 	test_choice_weights()
 	test_level_up_choices()
 	test_passive_applies()
@@ -107,7 +112,7 @@ func test_xp_curve() -> void:
 
 func test_weapon_levels() -> void:
 	for id in db.weapons:
-		if db.weapons[id].get("evolved", false):
+		if db.weapons[id].get("evolved", false) or db.weapons[id].get("ultra", false):
 			check(Weapon.new(db.weapons[id]).max_level() == 1, "%s: la fusión no tiene niveles" % id)
 			continue
 		var wp := Weapon.new(db.weapons[id])
@@ -134,7 +139,7 @@ func test_weapon_kills(wid: String) -> void:
 		pos = Vector2(6, 0)  # justo encima de donde caen los sobres
 	elif kind == "nova":
 		pos = Vector2(minf(60.0, w.weapons[0].radius(w) - 5.0), 0)
-	var ring: bool = kind in ["random", "orbit"]
+	var ring: bool = kind in ["random", "orbit", "line"]
 	for k in 6:
 		w.spawn_enemy("troll", pos.rotated(TAU * k / 6.0) if ring else pos)
 	for i in 600:
@@ -171,7 +176,7 @@ func hit_count(w: World) -> int:
 
 ## La pelota rebota y toca a varios enemigos en fila.
 func test_bounce() -> void:
-	var w := still_world("pasar_la_pelota", [Vector2(40, 0), Vector2(90, 0), Vector2(140, 0), Vector2(190, 0)])
+	var w := still_world("planeadora", [Vector2(40, 0), Vector2(90, 0), Vector2(140, 0), Vector2(190, 0)])
 	var hp0 := w.e_hp.duplicate()
 	for i in 120:
 		w.step(1.0 / 60.0, Vector2.ZERO)
@@ -179,38 +184,39 @@ func test_bounce() -> void:
 	for i in 4:
 		if w.e_hp[i] < hp0[i]:
 			touched += 1
-	check(touched >= 3, "pasar la pelota rebota entre varios enemigos (%d tocados)" % touched)
+	check(touched >= 3, "la planeadora rebota entre varios enemigos (%d tocados)" % touched)
 
 
-## El rayo salta a los enemigos cercanos entre sí y no a uno lejano; Red clientelar se ramifica.
+## El rayo salta a los enemigos cercanos entre sí y no a uno lejano; la fusión se ramifica.
 func test_chain() -> void:
 	var pts := [Vector2(50, 0), Vector2(100, 0), Vector2(150, 0), Vector2(200, 0), Vector2(100, 400)]
-	var w := still_world("enchufe", pts)
+	var w := still_world("mayoria_absoluta", pts)
 	var hp0 := w.e_hp.duplicate()
 	w.step(1.0 / 60.0, Vector2.ZERO)
 	var touched := []
 	for i in pts.size():
 		touched.append(w.e_hp[i] < hp0[i])
-	check(touched[0] and touched[1] and touched[2] and touched[3], "el enchufe salta por la cadena de 4")
-	check(not touched[4], "el enchufe no salta a uno lejano")
+	check(touched[0] and touched[1] and touched[2] and touched[3], "la mayoría absoluta salta por la cadena de 4")
+	check(not touched[4], "la mayoría absoluta no salta a uno lejano")
 	check(not w.fx.is_empty(), "el rayo deja un efecto visual")
 	# ramificado: un centro con 6 alrededor; con branch 2 la cadena llega a todos
 	var ring := [Vector2(60, 0)]
 	for k in 6:
 		ring.append(Vector2(60, 0) + Vector2.RIGHT.rotated(TAU * k / 6.0) * 40.0)
-	var w2 := still_world("red_clientelar", ring)
+	var w2 := still_world("ganamos_las_elecciones", ring)
 	var h2 := w2.e_hp.duplicate()
 	w2.step(1.0 / 60.0, Vector2.ZERO)
 	var n := 0
 	for i in ring.size():
 		if w2.e_hp[i] < h2[i]:
 			n += 1
-	check(n == ring.size(), "la red clientelar alcanza a los 7 (%d)" % n)
+	check(n == ring.size(), "ganamos las elecciones alcanza a los 7 (%d)" % n)
 
 
-## La puerta giratoria vuelve al jugador (y la del consejo cura al volver).
+## El cambio de opinión vuelve al jugador (y con heal_on_return cura al volver).
 func test_boomerang() -> void:
-	var w := still_world("consejo_de_administracion", [Vector2(60, 0)])
+	var w := still_world("cambio_de_opinion", [Vector2(60, 0)])
+	w.weapons[0].s["heal_on_return"] = 0.5
 	w.hp = 10.0
 	var far := 0.0
 	var gone := false
@@ -221,9 +227,9 @@ func test_boomerang() -> void:
 		if i > 30 and w.shots.is_empty():
 			gone = true
 			break
-	check(far > 80.0, "la puerta sale lejos (%.0f px)" % far)
-	check(gone or w.hp > 10.0, "la puerta vuelve y desaparece")
-	check(w.hp > 10.0, "el consejo de administración cura al volver (%.1f)" % w.hp)
+	check(far > 80.0, "el cambio de opinión sale lejos (%.0f px)" % far)
+	check(gone or w.hp > 10.0, "el cambio de opinión vuelve y desaparece")
+	check(w.hp > 10.0, "heal_on_return cura al volver (%.1f)" % w.hp)
 
 
 ## Los sobres estallan al pisarlos; el chapapote ralentiza.
@@ -240,10 +246,10 @@ func test_mine_and_puddle_slow() -> void:
 		w.step(1.0 / 60.0, Vector2.ZERO)
 		w.e_pos[0] = mine_pos + Vector2(3, 0)
 	check(w.e_hp[0] < hp0, "el sobre estalla al pisarlo")
-	var p := still_world("hilillos_de_plastilina", [Vector2(80, 0)])
+	var p := still_world("maquina_del_fango", [Vector2(80, 0)])
 	for i in 60:
 		p.step(1.0 / 60.0, Vector2.ZERO)
-	check(p.e_slow_until[0] > p.time and p.e_slow[0] > 0.2, "el chapapote ralentiza al que lo pisa")
+	check(p.e_slow_until[0] > p.time and p.e_slow[0] > 0.2, "el fango ralentiza al que lo pisa")
 	# un enemigo ralentizado avanza menos
 	var a := new_world()
 	quiet(a)
@@ -264,61 +270,243 @@ func test_mine_and_puddle_slow() -> void:
 	check(hp1 - m.hp < full - 0.01 and hp1 - m.hp > 0.0, "amordazado muerde menos (%.1f de %.1f)" % [hp1 - m.hp, full])
 
 
-## El cordón golpea una vez a cada uno al crecer; el frente común protege.
+## El muro golpea una vez a cada uno al crecer; «Resistir es vencer» protege.
 func test_nova_and_shield() -> void:
-	var w := still_world("cordon_sanitario", [Vector2(50, 0), Vector2(-70, 0)])
+	var w := still_world("levantar_un_muro", [Vector2(50, 0), Vector2(-70, 0)])
 	var hp0 := w.e_hp.duplicate()
 	for i in 60:
 		w.step(1.0 / 60.0, Vector2.ZERO)
-	check(w.e_hp[0] < hp0[0] and w.e_hp[1] < hp0[1], "el cordón llega a los dos")
-	check(absf((hp0[0] - w.e_hp[0]) - w.weapons[0].damage(w)) < 0.01, "el cordón golpea una sola vez a cada uno")
-	var f := still_world("frente_comun", [])
+	check(w.e_hp[0] < hp0[0] and w.e_hp[1] < hp0[1], "el muro llega a los dos")
+	check(absf((hp0[0] - w.e_hp[0]) - w.weapons[0].damage(w)) < 0.01, "el muro golpea una sola vez a cada uno")
+	var f := still_world("resistir_es_vencer", [])
 	f.god = false
 	f.step(1.0 / 60.0, Vector2.ZERO)
-	check(f.invuln > 0.5, "el frente común te hace invulnerable")
+	check(f.invuln > 0.5, "resistir es vencer te hace invulnerable")
 
 
-## Arma al máximo + su pasiva = se ofrece la fusión (la primera) y la cambia en el mismo hueco.
+## Arma al máximo + su compañera = se ofrece la fusión (la primera) y la cambia en el mismo hueco.
 func test_evolutions() -> void:
 	var targets := {}
 	for id in db.weapons:
 		var evo: Dictionary = db.weapons[id].get("evolution", {})
-		if db.weapons[id].get("evolved", false):
+		if evo.is_empty():
 			continue
-		check(not evo.is_empty(), "%s tiene fusión" % id)
 		targets[str(evo.get("into", ""))] = true
 	for id in db.weapons:
 		if db.weapons[id].get("evolved", false):
 			check(targets.has(id), "a la fusión %s se llega desde un arma" % id)
 	var w := new_world("perro_farsez")
 	quiet(w)
-	w.add_weapon("hemeroteca")
-	var wp := w.get_weapon("rueda_de_prensa")
+	var wp := w.get_weapon("carta_a_la_ciudadania")
 	for i in 10:
-		w.add_weapon("rueda_de_prensa")
-	check(w.evolution_choices().is_empty(), "sin la pasiva no hay fusión")
-	w.add_passive("megafono")
+		w.add_weapon("carta_a_la_ciudadania")
+	check(w.evolution_choices().is_empty(), "sin la compañera no hay fusión")
+	w.add_weapon("maquina_del_fango")
 	var ch := w.build_choices()
-	check(str(ch[0]["type"]) == "evolution" and str(ch[0]["id"]) == "comparecencia_en_plasma", "con arma al máximo y pasiva se ofrece la fusión la primera")
+	check(str(ch[0]["type"]) == "evolution" and str(ch[0]["id"]) == "cinco_dias_de_reflexion", "con arma al máximo y su compañera se ofrece la fusión la primera")
 	check(ch.size() == int(db.progression["choices"]), "la fusión ocupa una de las %d opciones" % ch.size())
 	for i in 20:
 		for c in w.build_choices():
 			check(not (c["type"] == "weapon" and db.weapons[c["id"]].get("evolved", false)), "las fusiones no salen como arma normal")
 	var slot := w.weapons.find(wp)
 	w.apply_choice(ch[0])
-	check(w.get_weapon("rueda_de_prensa") == null and w.weapons[slot].id == "comparecencia_en_plasma", "la fusión sustituye al arma en su hueco")
+	check(w.get_weapon("carta_a_la_ciudadania") == null and w.weapons[slot].id == "cinco_dias_de_reflexion", "la fusión sustituye al arma en su hueco")
+	check(w.get_weapon("maquina_del_fango") != null, "la compañera se queda")
+	for i in 50:
+		for c in w.build_choices():
+			check(str(c["id"]) != "carta_a_la_ciudadania", "el arma ya fusionada no vuelve a salir")
 	check(w.evolution_choices().is_empty(), "la fusión no se vuelve a ofrecer")
-	# la validación detecta fusiones mal hechas
+	# la compañera ya fusionada también vale
+	var w2 := new_world("almendro_trunez_frijol")
+	quiet(w2)
+	w2.weapons.clear()
+	w2.weapons.append(Weapon.new(db.weapons["caja_b"]))
+	check(w2.has_line("sobres_en_b") and not w2.has_line("alijo"), "un arma ya fusionada cuenta como llevada")
+	# las pasivas siguen valiendo como requisito si un arma las pide
 	var bad := GameData.new()
 	bad.stats = db.stats
 	bad.passives = db.passives
+	bad.characters = db.characters
 	bad.weapons = {
-		"a": {"id": "a", "name": "A", "description": "", "kind": "nearest", "base": {}, "levels": [{}], "evolution": {"passive": "nada", "into": "b"}},
-		"b": {"id": "b", "name": "B", "description": "", "kind": "nearest", "base": {}, "levels": []},
+		"a": {"id": "a", "name": "A", "description": "", "kind": "nearest", "owner": "perro_farsez", "base": {}, "levels": [{}], "evolution": {"passive": "nada", "into": "b"}},
+		"b": {"id": "b", "name": "B", "description": "", "kind": "nearest", "owner": "perro_farsez", "base": {}, "levels": []},
+		"c": {"id": "c", "name": "C", "description": "", "kind": "nearest", "owner": "perro_farsez", "base": {}, "levels": [{}], "evolution": {"with": "d", "into": "e"}},
+		"d": {"id": "d", "name": "D", "description": "", "kind": "nearest", "owner": "fumada_colgau", "base": {}, "levels": [{}]},
+		"e": {"id": "e", "name": "E", "description": "", "kind": "nearest", "owner": "fumada_colgau", "evolved": true, "base": {}, "levels": []},
+		"u1": {"id": "u1", "name": "U", "description": "", "kind": "screen", "ultra": true, "base": {}, "levels": []},
 	}
 	bad._validate()
 	var txt := " ".join(bad.errors)
 	check(txt.contains("pasiva desconocida") and txt.contains("evolved"), "la validación detecta pasiva y fusión mal marcadas")
+	check(txt.contains("compañera de fusión 'd' es de otro personaje"), "la validación detecta una compañera de otro personaje")
+	check(txt.contains("fusión 'e' es de otro personaje"), "la validación detecta una fusión de otro personaje")
+	check(txt.contains("ultra fusión necesita 'owner'"), "la validación detecta una ultra sin personaje")
+
+
+## Cada personaje: 6 armas propias de tipos distintos, 3 fusiones entre sus armas y 1 ultra.
+func test_arsenals() -> void:
+	for ch in db.character_list():
+		var cid := str(ch["id"])
+		var ars := db.arsenal(cid)
+		check(ars.size() == 6, "%s tiene 6 armas propias (%d)" % [cid, ars.size()])
+		check(ars.has(str(ch["start_weapon"])), "%s empieza con un arma de su arsenal" % cid)
+		check(ars.size() <= int(db.progression["max_weapons"]), "%s: caben todas sus armas" % cid)
+		var shapes := {}
+		var fusions := 0
+		for id in ars:
+			var d: Dictionary = db.weapons[id]
+			var shape := str(d["kind"])
+			if d["base"].get("bounces", 0) > 0:
+				shape += "+rebote"
+			if d["base"].get("returns", 0) > 0:
+				shape += "+bumerán"
+			shapes[shape] = true
+			var evo: Dictionary = d.get("evolution", {})
+			if not evo.is_empty():
+				fusions += 1
+				check(str(db.weapons[str(evo["with"])].get("owner", "")) == cid, "%s: la compañera de %s es suya" % [cid, id])
+				check(str(db.weapons[str(evo["into"])].get("owner", "")) == cid, "%s: la fusión de %s es suya" % [cid, id])
+		check(shapes.size() == 6, "%s: sus 6 armas disparan de 6 formas distintas (%s)" % [cid, shapes.keys()])
+		check(fusions == 3, "%s tiene 3 fusiones (%d)" % [cid, fusions])
+		var w := new_world(cid)
+		check(w.ultra_id() != "", "%s tiene ultra fusión" % cid)
+
+
+## A cada personaje solo le salen sus armas (en subidas de nivel y urnas).
+func test_owner_choices() -> void:
+	for ch in db.character_list():
+		var cid := str(ch["id"])
+		var w := new_world(cid, 11)
+		quiet(w)
+		var ok := true
+		var seen := {}
+		for i in 400:
+			for c in w.build_choices():
+				if str(c["type"]) in ["weapon", "evolution", "ultra"]:
+					seen[str(c["id"])] = true
+					if str(db.weapons[str(c["id"])].get("owner", "")) != cid:
+						ok = false
+			if i % 3 == 0:
+				var cs := w.build_choices()
+				w.apply_choice(cs[w.rng.randi_range(0, cs.size() - 1)])
+			w.pending_chests = 1
+			if i % 10 == 0:
+				for it in w.open_chest()["items"]:
+					if str(it["type"]) in ["weapon", "evolution", "ultra"] and str(db.weapons[str(it["id"])].get("owner", "")) != cid:
+						ok = false
+		check(ok, "%s: solo le salen sus armas" % cid)
+		check(seen.size() >= 5, "%s: le salen varias de sus armas (%d)" % [cid, seen.size()])
+		for wp in w.weapons:
+			check(str(wp.def.get("owner", cid)) == cid, "%s lleva solo armas suyas (%s)" % [cid, wp.id])
+
+
+## Los trenes cruzan la pantalla y arrollan; los de frente chocan y estallan.
+func test_line_and_crash() -> void:
+	var pts := []
+	for k in 8:
+		pts.append(Vector2(-120 + k * 30, 0))
+	var w := still_world("alta_velocidad", pts)
+	w.weapons[0].s["crash"] = 1.0
+	var hit := 0
+	for i in 240:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+	for i in pts.size():
+		if w.e_hp[i] < 999.0:
+			hit += 1
+	check(w.crashes > 0, "dos trenes de frente chocan (%d choques)" % w.crashes)
+	check(hit >= 3, "los trenes arrollan a varios (%d)" % hit)
+	check(int(w.damage_dealt["alta_velocidad"]) > 0, "el choque anota daño al arma")
+	var w2 := still_world("alta_velocidad", [])
+	w2.weapons[0].s["crash"] = 0.0
+	for i in 400:
+		w2.step(1.0 / 60.0, Vector2.ZERO)
+	check(w2.crashes == 0, "sin crash no hay choques")
+	# los trenes aparecen fuera de pantalla y se van
+	var w3 := still_world("caos_ferroviario", [])
+	w3.step(1.0 / 60.0, Vector2.ZERO)
+	var outside := true
+	for sh in w3.shots:
+		if absf(sh.pos.x - w3.ppos.x) < 330.0 and absf(sh.pos.y - w3.ppos.y) < 190.0:
+			outside = false
+	check(not w3.shots.is_empty() and outside, "los trenes salen de fuera de la pantalla")
+	for i in 200:
+		w3.step(1.0 / 60.0, Vector2.ZERO)
+	check(w3.weapons[0].live < 40, "los trenes no se acumulan (%d vivos)" % w3.weapons[0].live)
+	# caballería en muralla: todos en columna
+	var w4 := still_world("santiago_y_cierra", [Vector2(0, -120), Vector2(0, 0), Vector2(0, 120)])
+	for i in 180:
+		w4.step(1.0 / 60.0, Vector2.ZERO)
+	check(w4.e_hp[0] < 999.0 and w4.e_hp[1] < 999.0 and w4.e_hp[2] < 999.0, "la muralla de caballería barre de arriba abajo")
+	# el avión suelta bombas a lo largo de su camino
+	var w5 := still_world("falcon_presidencial", [Vector2(40, 0)])
+	w5.step(1.0 / 60.0, Vector2.ZERO)
+	check(w5.zones.size() >= 10, "el Falcon suelta una alfombra de bombas (%d)" % w5.zones.size())
+
+
+## El golpe a toda la pantalla llega a lo que se ve y no a lo que queda fuera.
+func test_screen() -> void:
+	var w := still_world("la_foto_del_yate", [Vector2(200, 100), Vector2(-250, -150), Vector2(900, 0)])
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check(w.e_hp[0] < 1000.0 and w.e_hp[1] < 1000.0, "la foto daña a todos los de la pantalla")
+	check(w.e_hp[2] >= 1000.0, "la foto no llega fuera de la pantalla")
+	check(w.e_slow_until[0] > w.time and w.e_slow[0] > 0.8, "la foto los deja de piedra")
+	check(w.flash_t > 0.0, "la foto destella")
+
+
+## Con todo el arsenal al máximo se desbloquea la ultra: urna a los pies, primera en
+## la subida de nivel, hueco extra; las fusiones cuentan como arma completa.
+func test_ultra() -> void:
+	for ch in db.character_list():
+		var cid := str(ch["id"])
+		var w := new_world(cid, 4)
+		quiet(w)
+		var ars := w.arsenal()
+		for id in ars:
+			if id == ars[ars.size() - 1]:
+				continue
+			for i in 10:
+				w.add_weapon(id)
+		check(w.ultra_choices().is_empty(), "%s: sin el arsenal completo no hay ultra" % cid)
+		w.add_weapon(ars[ars.size() - 1])
+		check(w.ultra_choices().is_empty(), "%s: con un arma sin subir no hay ultra" % cid)
+		for i in 10:
+			w.add_weapon(ars[ars.size() - 1])
+		# una fusión hecha cuenta como arma completa
+		var evo: Array = w.evolution_choices()
+		check(not evo.is_empty(), "%s: con todo al máximo hay fusiones" % cid)
+		w.evolve(str(evo[0]["from"]), str(evo[0]["id"]))
+		var u := w.ultra_choices()
+		check(u.size() == 1 and str(u[0]["id"]) == w.ultra_id(), "%s: arsenal completo = ultra disponible" % cid)
+		var said := [""]
+		w.announced.connect(func(t): said[0] = t)
+		var urns := w.pickups_on_floor("urna")
+		w.check_ultra()
+		check(w.pickups_on_floor("urna") == urns + 1 and said[0] != "", "%s: al completar el arsenal cae una urna y se avisa" % cid)
+		w.check_ultra()
+		check(w.pickups_on_floor("urna") == urns + 1, "%s: la urna de la ultra cae una sola vez" % cid)
+		var c := w.build_choices()
+		check(str(c[0]["type"]) == "ultra", "%s: la ultra sale la primera al subir de nivel" % cid)
+		var n0 := w.weapons.size()
+		w.apply_choice(c[0])
+		check(w.weapons.size() == n0 + 1 and w.get_weapon(w.ultra_id()) != null, "%s: la ultra va en un hueco extra" % cid)
+		check(w.ultra_choices().is_empty(), "%s: la ultra no se vuelve a ofrecer" % cid)
+		# hace daño de verdad (sola, contra enemigos duros)
+		quiet(w)
+		w.god = true
+		w.weapons = w.weapons.filter(func(x): return x.id == w.ultra_id())
+		for k in 12:
+			w.spawn_enemy("cacique", Vector2.RIGHT.rotated(k * 0.5) * (40 + k * 10), 20.0)
+		for i in 600:
+			w.step(1.0 / 60.0, Vector2.ZERO)
+		check(int(w.damage_dealt[w.ultra_id()]) > 200, "%s: la ultra pega fuerte (%d)" % [cid, int(w.damage_dealt[w.ultra_id()])])
+	# la urna entrega la ultra la primera
+	var wf := new_world("sanvago_abrahamscal")
+	quiet(wf)
+	for id in wf.arsenal():
+		for i in 10:
+			wf.add_weapon(id)
+	var r := wf.open_chest()
+	check(str(r["items"][0]["type"]) == "ultra" and wf.get_weapon("santiago_y_cierra") != null, "la urna entrega la ultra la primera")
 
 
 ## Lo que ya tienes sale más en las mejoras (owned_weight).
@@ -332,7 +520,7 @@ func test_choice_weights() -> void:
 			total += 1
 			if not c["new"]:
 				owned += 1
-	# con 1 arma propia y 18 cosas nuevas, al azar saldría ~5 %
+	# con 1 arma propia y 15 cosas nuevas, al azar saldría ~6 %
 	check(float(owned) / total > 0.08, "la mejora de lo que ya tienes sale más (%.0f %%)" % (100.0 * owned / total))
 
 
@@ -359,7 +547,7 @@ func test_level_up_choices() -> void:
 	for i in 200:
 		var cs := w.build_choices()
 		w.apply_choice(cs[0])
-	check(w.weapons.size() <= int(db.progression["max_weapons"]), "no se pasa del máximo de armas")
+	check(w.weapons.filter(func(x): return not x.def.get("ultra", false)).size() <= int(db.progression["max_weapons"]), "no se pasa del máximo de armas")
 	check(w.passives.size() <= int(db.progression["max_passives"]), "no se pasa del máximo de pasivas")
 	var last := w.build_choices()
 	check(not last.is_empty() and str(last[0]["type"]) in ["heal", "votes"], "con todo al máximo se ofrece consolación")
@@ -487,7 +675,7 @@ func test_performance() -> void:
 	var w := new_world("perro_farsez", 7)
 	quiet(w)
 	w.god = true
-	for id in ["hemeroteca", "zasca", "cortina_de_humo"]:
+	for id in ["manual_de_resistencia", "alta_velocidad", "maquina_del_fango"]:
 		w.add_weapon(id)
 	for i in 500:
 		w.spawn_enemy(["troll", "tertuliano", "cacique"][i % 3], Vector2.RIGHT.rotated(i * 0.7) * (60.0 + i * 0.6), 100.0)
@@ -703,7 +891,7 @@ func test_elites_and_chests() -> void:
 	w.ppos = Vector2(50, 0)
 	step_n(w, 120, Vector2(-1, 0))
 	check(got[0] == 2 and w.pending_chests == 2, "coger urnas las deja pendientes y avisa (%d)" % got[0])
-	w.add_weapon("zasca")
+	w.add_weapon("cambio_de_opinion")
 	w.add_passive("argumentario")
 	var levels0 := _levels(w)
 	var res := w.open_chest()
@@ -720,18 +908,18 @@ func test_elites_and_chests() -> void:
 		w2.pending_chests = 1
 		w2.weapons.clear()
 		w2.passives.clear()
-		w2.add_weapon("rueda_de_prensa")
+		w2.add_weapon("carta_a_la_ciudadania")
 		counts[int(w2.open_chest()["count"])] += 1
 	check(counts[1] > 680 and counts[1] < 820 and counts[5] < 90, "la urna sigue los pesos 75/20/5 (%s)" % counts)
 	# la urna entrega la fusión disponible (gancho puesto en World.setup)
 	var wf := new_world("perro_farsez")
 	quiet(wf)
 	for i in 10:
-		wf.add_weapon("rueda_de_prensa")
-	wf.add_passive("megafono")
+		wf.add_weapon("carta_a_la_ciudadania")
+	wf.add_weapon("maquina_del_fango")
 	var rf := wf.open_chest()
-	check(str(rf["items"][0]["type"]) == "evolution" and wf.get_weapon("comparecencia_en_plasma") != null
-		and wf.get_weapon("rueda_de_prensa") == null, "la urna entrega la fusión disponible la primera")
+	check(str(rf["items"][0]["type"]) == "evolution" and wf.get_weapon("cinco_dias_de_reflexion") != null
+		and wf.get_weapon("carta_a_la_ciudadania") == null, "la urna entrega la fusión disponible la primera")
 	check(rf["items"].size() == int(rf["count"]), "la fusión cuenta como una de las mejoras de la urna")
 	# los ganchos van primero
 	var w3 := new_world()
@@ -757,14 +945,14 @@ func _levels(w: World) -> int:
 		n += int(w.passives[pid])
 	return n
 
-## Peor caso: 8 fusiones a la vez (más de las 4 que caben) con 600 enemigos.
+## Peor caso: 10 fusiones y ultras de todos los personajes a la vez con 600 enemigos.
 func test_performance_evolved() -> void:
 	var w := new_world("perro_farsez", 9)
 	quiet(w)
 	w.god = true
 	w.weapons.clear()
-	for id in ["granja_de_bots", "red_clientelar", "marea_negra", "caja_b", "financiacion_autonomica",
-			"frente_comun", "filtracion_del_sumario", "comision_de_investigacion"]:
+	for id in ["caos_ferroviario", "falcon_presidencial", "ganamos_las_elecciones", "caja_b", "la_foto_del_yate",
+			"santiago_y_cierra", "sanfermines", "superilla_total", "moratoria_hotelera", "crucero_por_las_rias"]:
 		w.add_weapon(id)
 	for i in 600:
 		w.spawn_enemy(["troll", "tertuliano", "cacique"][i % 3], Vector2.RIGHT.rotated(i * 0.7) * (50.0 + i * 0.5), 400.0)
@@ -778,4 +966,4 @@ func test_performance_evolved() -> void:
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / n
 	print("  rendimiento fusiones: %.2f ms por tick con %d enemigos, %d disparos, %d zonas" % [ms, w.e_count, w.shots.size(), w.zones.size()])
 	check(w.zones.size() <= World.MAX_ZONES, "las zonas respetan su tope")
-	check(ms < 12.0, "un tick con 8 fusiones y 600 enemigos tarda menos de 12 ms en escritorio (%.2f)" % ms)
+	check(ms < 12.0, "un tick con 10 fusiones y 600 enemigos tarda menos de 12 ms en escritorio (%.2f)" % ms)

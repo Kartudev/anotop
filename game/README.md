@@ -41,7 +41,7 @@ Pensado para cientos de enemigos en navegador (single-thread, GDScript):
 - La separación entre enemigos es aproximada: la mitad de ellos por tick y como mucho 6 vecinos. Los enemigos que se alejan más de 700 px reaparecen por delante; tope de 600 vivos.
 - **Dibujo inmediato**: `WorldView._draw()` pinta suelo en mosaico (una llamada con `tile`), decorado por trozos deterministas, papeletas, enemigos (solo los visibles), jugador, disparos y números.
 - **Zonas** (charcos, minas, golpes del cielo, anillos) son objetos `Zone` reutilizados, con tope global de 96; los rayos, conos y explosiones son efectos visuales breves (`Fx`) que no tocan la simulación.
-- Medido: ~1 ms por tick con 500 enemigos en escritorio y ~3 ms con 8 fusiones a la vez y 600 enemigos (tests de rendimiento); en el export Web, 60 FPS estables en el primer minuto de partida.
+- Medido: ~1 ms por tick con 500 enemigos en escritorio y ~3-3,5 ms con 10 fusiones y ultras de todos los personajes a la vez y 600 enemigos (tests de rendimiento); una partida de 10 minutos simulada va a ~0,3 ms por tick de media. Los trenes y caballos viven poco (cruzan la pantalla y se van) y el golpe a toda la pantalla es una pasada por los enemigos cada pocos segundos.
 
 Los objetos del mapa van en los mismos arrays que las papeletas (`g_kind` 0 = votos; `k` ≥ 1 = `data/pickups` en orden). Los rompibles y los élites son enemigos con una marca, así que las armas les pegan sin código aparte. Si hay una urna y una subida de nivel a la vez, la pantalla de juego abre antes la urna.
 
@@ -62,28 +62,95 @@ Los objetos del mapa van en los mismos arrays que las papeletas (`g_kind` 0 = vo
 | `mine` | Minas que dejas a tu paso y estallan cuando las pisa un enemigo. |
 | `strike` | Golpes desde el cielo sobre enemigos al azar, con sombra de aviso. |
 | `nova` | Anillos que crecen desde ti y golpean una vez a cada enemigo. |
+| `line` | Cuerpos que cruzan la pantalla en línea recta y lo atraviesan todo (trenes, caballos, el avión). Pueden ir de frente y chocar (`crash`), salir de detrás de ti (`aim`), ir en muralla (`wall`) o soltar bombas al pasar (`bombs`). |
+| `screen` | Golpea a todos los enemigos en pantalla cada `cooldown` s (y puede ralentizarlos). Solo lo usan dos ultra fusiones. |
 
 Los proyectiles (`nearest`, `facing`, `random`) admiten además rebote (`bounces`), bumerán (`returns`), multiplicarse al matar (`split`) y disparo hacia atrás (`back`). Un tipo nuevo se añade en `Weapon.update()` y en `GameData.WEAPON_KINDS`. Todo lo demás (armas concretas, niveles, números, fusiones) es dato.
 
-### Fusiones
+### Armas de cada personaje, fusiones y ultra fusiones
 
-Cada arma base tiene una fusión: con el arma al nivel máximo y su pasiva (a cualquier nivel), la siguiente subida de nivel ofrece siempre, la primera, una carta dorada de **«¡Fusión!»** que cambia el arma por la evolucionada en el mismo hueco.
+Cada candidato tiene **su propio arsenal de 6 armas** (`owner` en los datos) y al subir de nivel o abrir una urna **solo le salen las suyas**. Caben las 6 a la vez (`progression.max_weapons`). Las pasivas son comunes a todos: son estadísticas (área, recarga, vida...) que sirven a cualquier arsenal, así que el personaje se nota en las armas y no hace falta repartir pasivas.
 
-| Arma | + Pasiva | → Fusión |
+- **Fusión** (carta dorada): un arma al nivel máximo + su **compañera** (otra arma del mismo personaje, a cualquier nivel) se convierte en la fusión, en el mismo hueco; la compañera se queda. Cada personaje tiene 3. Salen las primeras al subir de nivel y en la urna.
+- **Ultra fusión** (carta púrpura): cuando llevas **las 6 armas del personaje al nivel máximo** (las ya fusionadas cuentan como completas), cae una urna a tus pies con aviso en pantalla; la ultra sale la primera en esa urna o en la siguiente subida de nivel, lo que llegue antes. Va en un hueco extra (no sustituye a ninguna arma) y es la más fuerte de su personaje. Es el premio de final de partida: con el bot de pruebas, eligiendo siempre armas, llega hacia el minuto 9.
+
+Todo es sátira con apodos y temas públicos; ningún nombre real.
+
+#### Perro Farsez (El Superviviente)
+
+| Arma | Tipo | Parodia de |
 |---|---|---|
-| Rueda de prensa | Megáfono | Comparecencia en plasma |
-| Zasca | Argumentario | Zasca en toda la boca |
-| Bulo viral | Encuestas cocinadas | Granja de bots |
-| Hemeroteca | Agenda apretada | La hemeroteca no perdona |
-| Cortina de humo | Escolta | Ley mordaza |
-| Pasar la pelota | Tila | Comisión de investigación |
-| Enchufe | Asesores | Red clientelar |
-| Hilillos de plastilina | Megáfono | Marea negra |
-| Sobres en B | Puerta a puerta | Caja B |
-| Puerta giratoria | Coche oficial | Consejo de administración |
-| Tirar de ventilador | Argumentario | Filtración del sumario |
-| Lluvia de millones | Café para todos | Financiación autonómica |
-| Cordón sanitario | Escolta | Frente común |
+| Carta a la ciudadanía (inicial) | proyectil al más cercano | las cartas abiertas a la ciudadanía |
+| Alta velocidad | cruza la pantalla en línea, choques de frente | los retrasos e incidencias de los trenes |
+| Levantar un muro | anillos | «levantar un muro» frente al rival |
+| Manual de resistencia | órbita | su libro de memorias |
+| Máquina del fango | charcos | «la máquina del fango» |
+| Cambio de opinión | proyectil al más cercano (bumerán) | los cambios de opinión |
+
+| Arma al máximo | + Compañera | → Fusión | Qué hace |
+|---|---|---|---|
+| Carta a la ciudadanía | Máquina del fango | **Cinco días de reflexión** | cinco cartas a la vez que lo atraviesan todo. Tras pensarlo mucho, sigues. |
+| Alta velocidad | Cambio de opinión | **Caos ferroviario** | tres trenes por tanda y la mitad chocan de frente. Retrasos en toda la red. |
+| Levantar un muro | Manual de resistencia | **Resistir es vencer** | tres muros seguidos y, mientras se levantan, nadie te toca. |
+
+**Ultra fusión: Falcon presidencial** (cruza la pantalla en línea soltando bombas). el avión oficial cruza la pantalla y suelta una alfombra de explosiones a su paso. Viaje institucional.
+
+#### Almendro Truñez Frijol (El Registrador)
+
+| Arma | Tipo | Parodia de |
+|---|---|---|
+| El yate de un amigo (inicial) | órbita | la foto en el yate de un amigo |
+| Planeadora | proyectil al más cercano con rebote | las planeadoras de las rías |
+| Sobres en B | minas | la caja B de su partido |
+| Alijo | golpes del cielo | los alijos de las rías |
+| Mayoría absoluta | rayo encadenado | sus mayorías absolutas en casa |
+| No me consta | aura que amordaza | «no sabía a qué se dedicaba» |
+
+| Arma al máximo | + Compañera | → Fusión | Qué hace |
+|---|---|---|---|
+| El yate de un amigo | Planeadora | **Crucero por las rías** | seis yates en dos anillos que no amarran nunca. |
+| Sobres en B | Alijo | **Caja B** | cada sobre que estalla suelta tres sobres más pequeños. |
+| Mayoría absoluta | No me consta | **Ganamos las elecciones** | la descarga se reparte entre dos en cada salto, hasta quince escaños, sin perder fuerza. Gobernar ya es otra cosa. |
+
+**Ultra fusión: La foto** (toda la pantalla). cada pocos segundos alguien saca la foto. Destello en toda la pantalla: daño a todos y se quedan de piedra.
+
+#### Sanvago Abrahamscal (El Indignado)
+
+| Arma | Tipo | Parodia de |
+|---|---|---|
+| Zasca (inicial) | proyectil hacia donde miras | los zascas en el escaño |
+| Reconquista | cruza la pantalla en línea desde detrás de ti | el vídeo a caballo y la «reconquista» |
+| Banderazo | órbita | las banderas en todo acto |
+| Encierro | proyectiles al azar | la defensa de los toros |
+| Cierre de chiringuitos | golpes del cielo | «cerrar chiringuitos» |
+| Derogar | abanico | «derogaremos» todo |
+
+| Arma al máximo | + Compañera | → Fusión | Qué hace |
+|---|---|---|---|
+| Zasca | Derogar | **Zasca en toda la boca** | zascas gigantes delante y detrás que lo atraviesan todo. |
+| Reconquista | Banderazo | **Covadonga** | cargas de cuatro caballos enormes, una tras otra. Desde aquí empieza todo. |
+| Encierro | Cierre de chiringuitos | **Sanfermines** | toros que rebotan, y cada rival que cae suelta otro toro. |
+
+**Ultra fusión: ¡Santiago y cierra!** (muralla que barre la pantalla). una muralla de caballería barre la pantalla de lado a lado una y otra vez.
+
+#### Fumada Colgau (La Desconectada)
+
+| Arma | Tipo | Parodia de |
+|---|---|---|
+| Cortina de humo (inicial) | aura | el apodo (humo) |
+| Superilla | charcos | las supermanzanas y el urbanismo táctico |
+| Macetones | minas | los macetones y bloques en las calles |
+| ¡Sí se puede! | anillos | el «sí se puede» del activismo |
+| Escrache | rayo encadenado | los escraches |
+| Tasa turística | proyectil al más cercano con rebote | la tasa turística |
+
+| Arma al máximo | + Compañera | → Fusión | Qué hace |
+|---|---|---|---|
+| Cortina de humo | Superilla | **Zona de bajas emisiones** | humo más amplio; dentro se va más lento y se muerde la mitad. Irónico, sí. |
+| ¡Sí se puede! | Escrache | **Marea ciudadana** | cuatro gritos seguidos que crecen hasta media pantalla. |
+| Tasa turística | Macetones | **Moratoria hotelera** | tres maletas que rebotan sin parar durante ocho segundos. |
+
+**Ultra fusión: Superilla total** (toda la pantalla). toda la pantalla es una superilla. Los rivales van a paso de peatón y reciben sin parar.
 
 ## Abrir y ejecutar
 
@@ -104,7 +171,7 @@ godot --path game -- --start=perro_farsez --time=240 --autopick --god
 godot --headless --path game --script res://tests/run_tests.gd
 ```
 
-Validan los datos (y que la validación detecta datos rotos), la curva de nivel, los niveles de las armas, que cada tipo de arma mata, las elecciones al subir de nivel (sin repetir, topes de armas/pasivas, consolación), las pasivas, papeletas y su fusión, daño por contacto, invulnerabilidad y muerte, oleadas y eventos, los objetos del mapa (cada efecto, topes en el suelo, moción con jefes y fuera de pantalla, congelación, aforamiento, sacas y sus proporciones, élites, urnas con sus pesos 1/3/5, ganchos y consolación), una partida simulada de 3 minutos con cada personaje (un bot sencillo) y el rendimiento con 500 enemigos. Salen con código 1 si algo falla.
+Validan los datos (y que la validación detecta datos rotos), la curva de nivel, los niveles de las armas, que cada tipo de arma mata, los arsenales (6 armas de formas distintas, 3 fusiones y 1 ultra por personaje; a cada uno solo le salen las suyas en subidas y urnas), los trenes que chocan, la muralla de caballería, el avión con bombas, el golpe a toda la pantalla, la ultra fusión (cuándo se desbloquea, urna, hueco extra), las elecciones al subir de nivel (sin repetir, topes de armas/pasivas, consolación), las pasivas, papeletas y su fusión, daño por contacto, invulnerabilidad y muerte, oleadas y eventos, los objetos del mapa (cada efecto, topes en el suelo, moción con jefes y fuera de pantalla, congelación, aforamiento, sacas y sus proporciones, élites, urnas con sus pesos 1/3/5, ganchos y consolación), una partida simulada de 3 minutos con cada personaje (un bot sencillo) y el rendimiento con 500 enemigos. Salen con código 1 si algo falla.
 
 ## Arte
 
