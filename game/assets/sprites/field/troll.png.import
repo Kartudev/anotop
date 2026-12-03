@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dsu5iur5rhna5"
-path="res://.godot/imported/intent_summon.png-368da824437375a056b1e50a124dec19.ctex"
+uid="uid://bkfqqgxrx58s"
+path="res://.godot/imported/troll.png-c9763b10c9ebf93b8dd7d64a4be59c2c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/intent_summon.png"
-dest_files=["res://.godot/imported/intent_summon.png-368da824437375a056b1e50a124dec19.ctex"]
+source_file="res://assets/sprites/field/troll.png"
+dest_files=["res://.godot/imported/troll.png-c9763b10c9ebf93b8dd7d64a4be59c2c.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bmchykrw270x1"
-path="res://.godot/imported/intent_attack.png-53960dd403399cef0d383d9225340d4d.ctex"
+uid="uid://dl81ejn7gqyc3"
+path="res://.godot/imported/voto_25.png-ed108fdf984996492f33083a7b0cc58e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/intent_attack.png"
-dest_files=["res://.godot/imported/intent_attack.png-53960dd403399cef0d383d9225340d4d.ctex"]
+source_file="res://assets/sprites/pickups/voto_25.png"
+dest_files=["res://.godot/imported/voto_25.png-ed108fdf984996492f33083a7b0cc58e.ctex"]
 
 [params]
 

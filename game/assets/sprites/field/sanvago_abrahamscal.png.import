@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c25g37n8i5a4u"
-path="res://.godot/imported/vulnerable.png-b681b4e7bdfa7bcf0ae3163e7d7f398d.ctex"
+uid="uid://dhkfp84aypf1i"
+path="res://.godot/imported/sanvago_abrahamscal.png-2453bd42d9fa24eee0bddcef6fbdc395.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/vulnerable.png"
-dest_files=["res://.godot/imported/vulnerable.png-b681b4e7bdfa7bcf0ae3163e7d7f398d.ctex"]
+source_file="res://assets/sprites/field/sanvago_abrahamscal.png"
+dest_files=["res://.godot/imported/sanvago_abrahamscal.png-2453bd42d9fa24eee0bddcef6fbdc395.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d2wshdg8vowpe"
-path="res://.godot/imported/intent_unknown.png-bf1a7aee938f4b8e610d2ef1a5dfb91b.ctex"
+uid="uid://ds8op3rq310ga"
+path="res://.godot/imported/periodico.png-03fb21279292dd1eb4f6ec86499b7d73.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/intent_unknown.png"
-dest_files=["res://.godot/imported/intent_unknown.png-bf1a7aee938f4b8e610d2ef1a5dfb91b.ctex"]
+source_file="res://assets/sprites/weapons/periodico.png"
+dest_files=["res://.godot/imported/periodico.png-03fb21279292dd1eb4f6ec86499b7d73.ctex"]
 
 [params]
 

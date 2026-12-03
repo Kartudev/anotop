@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dfvnkxwmdaqtj"
-path="res://.godot/imported/stunned.png-38356c13f7ffbcf4ba30c1385b985c98.ctex"
+uid="uid://b7wcsy1oppo0d"
+path="res://.godot/imported/magnet.png-10468dc1361bb1859f1ddee2e84a6a1a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/stunned.png"
-dest_files=["res://.godot/imported/stunned.png-38356c13f7ffbcf4ba30c1385b985c98.ctex"]
+source_file="res://assets/icons/magnet.png"
+dest_files=["res://.godot/imported/magnet.png-10468dc1361bb1859f1ddee2e84a6a1a.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ctut8v33gmx6"
-path="res://.godot/imported/discard_pile.png-f3c747353dd2e57e4629524f4fb250b2.ctex"
+uid="uid://clyo4o66ov0n5"
+path="res://.godot/imported/cartel_rojo.png-384ce26ebc7a835a4c023e998ee5e7a2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/discard_pile.png"
-dest_files=["res://.godot/imported/discard_pile.png-f3c747353dd2e57e4629524f4fb250b2.ctex"]
+source_file="res://assets/stage/calles/cartel_rojo.png"
+dest_files=["res://.godot/imported/cartel_rojo.png-384ce26ebc7a835a4c023e998ee5e7a2.ctex"]
 
 [params]
 

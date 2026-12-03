@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://kocdmlpsfjig"
-path="res://.godot/imported/intent_buff.png-39c4216ddf3955de1983180bd5f3fcaa.ctex"
+uid="uid://cwblbcjvjeolj"
+path="res://.godot/imported/voto_1.png-dfff99f82b25c9d15320ff33977ec4f0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/intent_buff.png"
-dest_files=["res://.godot/imported/intent_buff.png-39c4216ddf3955de1983180bd5f3fcaa.ctex"]
+source_file="res://assets/sprites/pickups/voto_1.png"
+dest_files=["res://.godot/imported/voto_1.png-dfff99f82b25c9d15320ff33977ec4f0.ctex"]
 
 [params]
 

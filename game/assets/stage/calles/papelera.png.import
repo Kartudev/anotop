@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://f2hcqd28plx8"
-path="res://.godot/imported/exhaust_pile.png-d080f703bb2d449ef382860ba5392bdb.ctex"
+uid="uid://cccm6bpqwrtmc"
+path="res://.godot/imported/papelera.png-09c8f0b1a7cb0c894e19b0b814e4fd61.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/exhaust_pile.png"
-dest_files=["res://.godot/imported/exhaust_pile.png-d080f703bb2d449ef382860ba5392bdb.ctex"]
+source_file="res://assets/stage/calles/papelera.png"
+dest_files=["res://.godot/imported/papelera.png-09c8f0b1a7cb0c894e19b0b814e4fd61.ctex"]
 
 [params]
 

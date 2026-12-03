@@ -8,6 +8,7 @@ Uso (desde la raíz del repo):  python tools/art/generate.py
 - Fondos de nivel 320x180 (se escalan x2 en el viewport de 640x360) -> assets/backgrounds/
 - Iconos 9x9 (intenciones, estados, UI) -> assets/icons/
 - Logo del título -> assets/ui/
+- Arte del modo survivors (campo, armas, papeletas, fases): ver survivors.py
 
 Todo es ficticio: arquetipos caricaturescos, ningún retrato de personas reales.
 Requiere Pillow.
@@ -954,24 +955,10 @@ ICONS = {
     "heart": [".kk.kk...", "krrkrrk..", "krrrrrk..", ".krrrk...", "..krk....", "...k.....", ".........", ".........", "........."],
     "block": ["kkkkkkk..", "kbbbbbk..", "kbwbbbk..", "kbbbbbk..", ".kbbbk...", "..kbk....", "...k.....", ".........", "........."],
     "energy": ["....kk...", "...kyk...", "..kyk....", ".kyyyyk..", "....kyk..", "...kyk...", "..kk.....", ".........", "........."],
-    "intent_attack": ["......kk.", ".....kwk.", "....kwk..", "k..kwk...", ".kkwk....", "..kk.....", ".knkk....", "kn..k....", "k........"],
-    "intent_block": ["kkkkkkk..", "ksssssk..", "kswsssk..", "ksssssk..", ".ksssk...", "..ksk....", "...k.....", ".........", "........."],
-    "intent_buff": ["...k.....", "..kgk....", ".kgggk...", "kgggggk..", "..kgk....", "..kgk....", "..kkk....", ".........", "........."],
-    "intent_debuff": ["..kkk....", "..kpk....", "..kpk....", "kpppppk..", ".kpppk...", "..kpk....", "...k.....", ".........", "........."],
-    "intent_unknown": [".kkkk....", "kwwwwk...", "....wk...", "...wk....", "..wk.....", ".........", "..wk.....", ".........", "........."],
-    "intent_summon": ["...k.....", "...k.....", ".kkkkk...", "...k.....", "...k.....", ".........", ".........", ".........", "........."],
-    "intent_stunned": ["y...y....", ".y.y.....", "..y......", ".y.y.....", "y...y....", ".........", ".........", ".........", "........."],
     "strength": ["..kk.....", ".koook...", "koooook..", "kooooook.", ".kooooook", "..kooook.", "...kkkk..", ".........", "........."],
     "dexterity": [".kk......", "kbbk.....", "kbbk.....", "kbbk.....", "kbbbkk...", "kbbbbbk..", ".kkkkk...", ".........", "........."],
-    "vulnerable": ["kkkkkkk..", "kssksk...", "ksskssk..", "kskssk...", ".kksk....", "..ksk....", "...k.....", ".........", "........."],
-    "weak": ["...k.....", "..kpk....", ".kpppk...", "..kpk....", "..kpk....", "..kpk....", "kkkkkkk..", ".........", "........."],
-    "stunned": ["y...y....", ".y.y.....", "..y......", ".y.y.....", "y...y....", ".........", ".........", ".........", "........."],
-    "thorns": ["k...k...k", ".k.kgk.k.", "..kgggk..", ".kgggggk.", "kgggggggk", ".kgggggk.", "..kgggk..", ".k.kgk.k.", "k...k...k"],
     "regen": ["...kk....", "...gk....", ".kkgkk...", ".gggggk..", ".kkgkk...", "...gk....", "...kk....", ".........", "........."],
     "power": ["....k....", "...kyk...", "kkkyyykkk", ".kyyyyyk.", "..kyyyk..", ".kyk.kyk.", ".kk...kk.", ".........", "........."],
-    "draw_pile": ["kkkkk....", "kwwwkk...", "kwwwkwk..", "kwwwkwk..", "kkkkkwk..", ".kwwwwk..", ".kkkkkk..", ".........", "........."],
-    "discard_pile": ["kkkkk....", "kssskk...", "kssskSk..", "kssskSk..", "kkkkkSk..", ".kSSSSk..", ".kkkkkk..", ".........", "........."],
-    "exhaust_pile": ["...k.....", "..kok....", ".kooyk...", ".koyyok..", "koyyyok..", "koyyyok..", ".kooook..", "..kkkk...", "........."],
 }
 
 
@@ -1017,6 +1004,8 @@ def main():
     for iid, rows in ICONS.items():
         icon(rows).save(os.path.join(ASSETS, "icons", f"{iid}.png"))
     title_logo().save(os.path.join(ASSETS, "ui", "title.png"))
+    import survivors  # noqa: E402  (sprites de campo, armas, papeletas, fases)
+    survivors.main()
     print("ok:", len(CHARACTERS), "personajes,", len(ENEMIES), "enemigos,", len(BACKGROUNDS), "fondos,", len(ICONS), "iconos")
 
 

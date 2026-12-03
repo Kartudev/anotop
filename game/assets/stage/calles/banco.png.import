@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://eh3c2j3mdt3x"
-path="res://.godot/imported/intent_block.png-761d9c5406b7ec34f9379da98718f005.ctex"
+uid="uid://cnkcl0t0e7nn"
+path="res://.godot/imported/banco.png-cc6ef9a3aed0517eb6441671edb05923.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/intent_block.png"
-dest_files=["res://.godot/imported/intent_block.png-761d9c5406b7ec34f9379da98718f005.ctex"]
+source_file="res://assets/stage/calles/banco.png"
+dest_files=["res://.godot/imported/banco.png-cc6ef9a3aed0517eb6441671edb05923.ctex"]
 
 [params]
 

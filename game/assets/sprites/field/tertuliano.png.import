@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8fjythxurkbc"
-path="res://.godot/imported/draw_pile.png-7a0288f64d6213150002728143b2d636.ctex"
+uid="uid://ddof4rjbuu6ph"
+path="res://.godot/imported/tertuliano.png-e7338726788450c314fac8a79600847a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/draw_pile.png"
-dest_files=["res://.godot/imported/draw_pile.png-7a0288f64d6213150002728143b2d636.ctex"]
+source_file="res://assets/sprites/field/tertuliano.png"
+dest_files=["res://.godot/imported/tertuliano.png-e7338726788450c314fac8a79600847a.ctex"]
 
 [params]
 

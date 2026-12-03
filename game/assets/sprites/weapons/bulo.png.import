@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bchln882l0s3j"
-path="res://.godot/imported/intent_stunned.png-14c524589a17fed3ab064c6d67f7b101.ctex"
+uid="uid://bau8yihxetib8"
+path="res://.godot/imported/bulo.png-3a5b36d6e6c7d862de35107fbe4336e4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/intent_stunned.png"
-dest_files=["res://.godot/imported/intent_stunned.png-14c524589a17fed3ab064c6d67f7b101.ctex"]
+source_file="res://assets/sprites/weapons/bulo.png"
+dest_files=["res://.godot/imported/bulo.png-3a5b36d6e6c7d862de35107fbe4336e4.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://p631cb8w04rl"
-path="res://.godot/imported/intent_debuff.png-c35500dcf3bc126113b0b111aacd1db5.ctex"
+uid="uid://cbdltxs0qep3o"
+path="res://.godot/imported/amount.png-9d15b222e31791915e6a370d416dc61a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/intent_debuff.png"
-dest_files=["res://.godot/imported/intent_debuff.png-c35500dcf3bc126113b0b111aacd1db5.ctex"]
+source_file="res://assets/icons/amount.png"
+dest_files=["res://.godot/imported/amount.png-9d15b222e31791915e6a370d416dc61a.ctex"]
 
 [params]
 

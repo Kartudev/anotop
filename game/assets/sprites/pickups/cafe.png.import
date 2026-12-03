@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://doa7tonks6ig8"
-path="res://.godot/imported/weak.png-51a8227c2d52ab302f7da9b2b5548ddb.ctex"
+uid="uid://c1u2uytcqbe4k"
+path="res://.godot/imported/cafe.png-0da0554a72aceae3e3f91fe3b8bfa9a7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/weak.png"
-dest_files=["res://.godot/imported/weak.png-51a8227c2d52ab302f7da9b2b5548ddb.ctex"]
+source_file="res://assets/sprites/pickups/cafe.png"
+dest_files=["res://.godot/imported/cafe.png-0da0554a72aceae3e3f91fe3b8bfa9a7.ctex"]
 
 [params]
 
