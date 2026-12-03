@@ -40,7 +40,8 @@ Pensado para cientos de enemigos en navegador (single-thread, GDScript):
 - **Colisiones = círculos** sobre una **rejilla espacial** de celdas de 32 px centrada en el jugador (listas enlazadas en arrays, se rehace cada tick sin reservar memoria). Las armas preguntan `enemies_in_circle()` y `nearest_enemies()`.
 - La separación entre enemigos es aproximada: la mitad de ellos por tick y como mucho 6 vecinos. Los enemigos que se alejan más de 700 px reaparecen por delante; tope de 600 vivos.
 - **Dibujo inmediato**: `WorldView._draw()` pinta suelo en mosaico (una llamada con `tile`), decorado por trozos deterministas, papeletas, enemigos (solo los visibles), jugador, disparos y números.
-- Medido: ~1 ms por tick con 500 enemigos en escritorio (test de rendimiento); en el export Web, 60 FPS estables en el primer minuto de partida.
+- **Zonas** (charcos, minas, golpes del cielo, anillos) son objetos `Zone` reutilizados, con tope global de 96; los rayos, conos y explosiones son efectos visuales breves (`Fx`) que no tocan la simulación.
+- Medido: ~1 ms por tick con 500 enemigos en escritorio y ~3 ms con 8 fusiones a la vez y 600 enemigos (tests de rendimiento); en el export Web, 60 FPS estables en el primer minuto de partida.
 
 `World` no depende de la UI: los tests crean un `World`, llaman a `setup()` y avanzan con `step(dt, dirección)`.
 
@@ -52,9 +53,35 @@ Pensado para cientos de enemigos en navegador (single-thread, GDScript):
 | `facing` | Dispara hacia donde miras; corrige la puntería si hay un enemigo a menos de 75°. |
 | `random` | Dispara en direcciones al azar. |
 | `orbit` | Objetos que giran a tu alrededor durante `duration` s y descansan `cooldown` s. |
-| `aura` | Daña cada `cooldown` s a todo lo que esté dentro de `radius`. |
+| `aura` | Daña cada `cooldown` s a todo lo que esté dentro de `radius` (puede ralentizar y amordazar). |
+| `chain` | Rayo instantáneo al más cercano que salta de enemigo en enemigo (puede ramificarse). |
+| `cone` | Golpe instantáneo en abanico hacia donde miras (o en círculo con `angle` 360). |
+| `puddle` | Charcos cerca de los enemigos que dañan cada `tick` s y ralentizan. |
+| `mine` | Minas que dejas a tu paso y estallan cuando las pisa un enemigo. |
+| `strike` | Golpes desde el cielo sobre enemigos al azar, con sombra de aviso. |
+| `nova` | Anillos que crecen desde ti y golpean una vez a cada enemigo. |
 
-Un tipo nuevo se añade en `Weapon.update()` y en `GameData.WEAPON_KINDS`. Todo lo demás (armas concretas, niveles, números) es dato.
+Los proyectiles (`nearest`, `facing`, `random`) admiten además rebote (`bounces`), bumerán (`returns`), multiplicarse al matar (`split`) y disparo hacia atrás (`back`). Un tipo nuevo se añade en `Weapon.update()` y en `GameData.WEAPON_KINDS`. Todo lo demás (armas concretas, niveles, números, fusiones) es dato.
+
+### Fusiones
+
+Cada arma base tiene una fusión: con el arma al nivel máximo y su pasiva (a cualquier nivel), la siguiente subida de nivel ofrece siempre, la primera, una carta dorada de **«¡Fusión!»** que cambia el arma por la evolucionada en el mismo hueco.
+
+| Arma | + Pasiva | → Fusión |
+|---|---|---|
+| Rueda de prensa | Megáfono | Comparecencia en plasma |
+| Zasca | Argumentario | Zasca en toda la boca |
+| Bulo viral | Encuestas cocinadas | Granja de bots |
+| Hemeroteca | Agenda apretada | La hemeroteca no perdona |
+| Cortina de humo | Escolta | Ley mordaza |
+| Pasar la pelota | Tila | Comisión de investigación |
+| Enchufe | Asesores | Red clientelar |
+| Hilillos de plastilina | Megáfono | Marea negra |
+| Sobres en B | Puerta a puerta | Caja B |
+| Puerta giratoria | Coche oficial | Consejo de administración |
+| Tirar de ventilador | Argumentario | Filtración del sumario |
+| Lluvia de millones | Café para todos | Financiación autonómica |
+| Cordón sanitario | Escolta | Frente común |
 
 ## Abrir y ejecutar
 
