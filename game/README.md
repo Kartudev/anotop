@@ -74,133 +74,152 @@ Los objetos del mapa van en los mismos arrays que las papeletas (`g_kind` 0 = vo
 |---|---|
 | `nearest` | Dispara `amount` proyectiles al enemigo más cercano (hasta 360 px). |
 | `facing` | Dispara hacia donde miras; corrige la puntería si hay un enemigo a menos de 75°. |
-| `random` | Dispara en direcciones al azar. |
+| `random` | Dispara en direcciones al azar (o en espiral con `spiral`). |
 | `orbit` | Objetos que giran a tu alrededor durante `duration` s y descansan `cooldown` s. |
-| `aura` | Daña cada `cooldown` s a todo lo que esté dentro de `radius` (puede ralentizar y amordazar). |
-| `chain` | Rayo instantáneo al más cercano que salta de enemigo en enemigo (puede ramificarse). |
-| `cone` | Golpe instantáneo en abanico hacia donde miras (o en círculo con `angle` 360). |
+| `aura` | Daña cada `cooldown` s a todo lo que esté dentro de `radius` (puede curarte o no dejar entrar). |
+| `chain` | Rayo instantáneo que salta de enemigo en enemigo (puede ramificarse o caer al azar en pantalla). |
+| `cone` | Golpe instantáneo en abanico hacia donde miras (en redondo, o a un lado y al otro). |
 | `puddle` | Charcos cerca de los enemigos que dañan cada `tick` s y ralentizan. |
-| `mine` | Minas que dejas a tu paso y estallan cuando las pisa un enemigo. |
-| `strike` | Golpes desde el cielo sobre enemigos al azar, con sombra de aviso. |
-| `nova` | Anillos que crecen desde ti y golpean una vez a cada enemigo. |
-| `line` | Cuerpos que cruzan la pantalla en línea recta y lo atraviesan todo (trenes, caballos, el avión). Pueden ir de frente y chocar (`crash`), salir de detrás de ti (`aim`), ir en muralla (`wall`) o soltar bombas al pasar (`bombs`). |
-| `screen` | Golpea a todos los enemigos en pantalla cada `cooldown` s (y puede ralentizarlos). Solo lo usan dos ultra fusiones. |
+| `mine` | Minas que dejas a tu paso y estallan cuando las pisa un enemigo (o que se quedan y se rearman). |
+| `strike` | Golpes desde el cielo sobre enemigos al azar, con sombra de aviso (o en racimo). |
+| `nova` | Anillos que crecen desde ti (o entre los rivales) y golpean una vez a cada enemigo. |
+| `line` | Cuerpos que cruzan la pantalla en línea recta y lo atraviesan todo (trenes, caballos, lanchas, el avión). |
+| `screen` | Golpea a todos los enemigos en pantalla cada `cooldown` s (o a medio damero). Solo las ultras. |
+| `beam` | Láseres desde ti que barren girando, apuntan al más cercano o van y vienen. |
+| `turret` | Torretas que plantas y disparan solas (una cura). |
+| `pet` | Aliados que persiguen al rival más cercano y le muerden. |
+| `vortex` | Remolinos que atraen a los rivales a un punto y los dañan (y pueden estallar al final). |
+| `mark` | Marca rivales que estallan al rato o al caer (y la marca puede contagiarse). |
+| `trail` | Rastro que daña por donde andas: quieto no hace nada. |
+| `decoy` | Señuelos a los que van los rivales en vez de a ti (y pueden estallar). |
+| `barrier` | Cargas que paran golpes enteros y empujan (o devuelven el daño). |
 
-Los proyectiles (`nearest`, `facing`, `random`) admiten además rebote (`bounces`), bumerán (`returns`), multiplicarse al matar (`split`) y disparo hacia atrás (`back`). Un tipo nuevo se añade en `Weapon.update()` y en `GameData.WEAPON_KINDS`. Todo lo demás (armas concretas, niveles, números, fusiones) es dato.
+Los proyectiles (`nearest`, `facing`, `random` y los disparos de las torretas) admiten además rebote (`bounces`), bumerán (`returns`), multiplicarse al matar (`split`), disparo hacia atrás (`back`), teledirigido (`homing`), dividirse al dar (`fork`), pararse y salir lanzados (`pause`), estallar (`explode`), crecer (`grow`) y rebotar en los bordes de la pantalla (`walls`). Un tipo nuevo se añade en `Weapon.update()`, en `GameData.WEAPON_KINDS` y en `GameData.MECHANIC_FLAGS`. Todo lo demás (armas concretas, niveles, números, fusiones) es dato.
+
+**Regla permanente: no hay dos armas con la misma mecánica.** La mecánica es el `kind` más los interruptores de comportamiento activos al nivel máximo (en las tablas, en código entre paréntesis); los números y el dibujo no cuentan. La validación de datos da error y `test_unique_mechanics` falla si un arma nueva repite la de otra (ver [data/README.md](data/README.md#regla-una-mecánica-un-arma)).
 
 ### Armas comunes, armas de cada personaje, fusiones y ultra fusiones
 
 Hay dos clases de armas (ver `owner` en [data/README.md](data/README.md)):
 
 - **Comunes** (sin `owner`): sátira de la política en general. **Le pueden salir a cualquier candidato** al subir de nivel o en una urna. Cuando son nuevas salen algo menos que las específicas (`progression.common_weight`, 0,35) para que cada partida tenga la personalidad de su candidato.
-- **Específicas** (`owner` = el personaje): **solo le salen a él**. Cada candidato tiene 7, cada una con una forma de disparar distinta; empieza con una de ellas.
+- **Específicas** (`owner` = el personaje): **solo le salen a él**. Cada candidato tiene 8, cada una con una mecánica distinta (y distinta de las de los demás); empieza con una de ellas.
 
 Huecos: 6 armas (`progression.max_weapons`), mezclando comunes y específicas como quieras; no caben todas, así que hay que elegir. Las pasivas son de todos: son estadísticas (área, recarga, vida...) que sirven a cualquier arsenal.
 
-- **Fusión** (carta dorada): un arma al nivel máximo + su **compañera** (a cualquier nivel) se convierte en la fusión, en el mismo hueco; la compañera se queda. Las fusiones van siempre entre armas de la misma clase: **específica + específica del mismo candidato** (3 por candidato) o **común + común** (3 fusiones comunes, que puede conseguir cualquiera). No hay fusiones mixtas. Salen las primeras al subir de nivel y en la urna.
-- **Ultra fusión** (carta púrpura): cuando llevas **4 armas específicas del candidato al nivel máximo** (`requires` en la ultra; las ya fusionadas cuentan como completas; **las comunes no cuentan**), cae una urna a tus pies con aviso en pantalla; la ultra sale la primera en esa urna o en la siguiente subida de nivel, lo que llegue antes. Va en un hueco extra y es la más fuerte de su candidato. Con 4 específicas quedan 2 huecos libres para comunes sin renunciar a la ultra. Es el premio de final de partida: el bot de pruebas, que elige mejoras al azar, la consigue en pocas partidas (3 de 24, entre el minuto 6 y el 7,5); quien elige a propósito sus 4 específicas llega antes. Para que el arsenal no se diluya entre tantas armas, lo que ya llevas sale 4 veces más (`owned_weight`).
+- **Fusión** (carta dorada): un arma al nivel máximo + su **compañera** (a cualquier nivel) se convierte en la fusión, en el mismo hueco; la compañera se queda. Las fusiones van siempre entre armas de la misma clase: **específica + específica del mismo candidato** (3 por candidato) o **común + común** (5 fusiones comunes, que puede conseguir cualquiera). No hay fusiones mixtas. Salen las primeras al subir de nivel y en la urna. Cada fusión tiene también una mecánica propia que no repite ninguna otra arma.
+- **Ultra fusión** (carta púrpura): cuando llevas **4 armas específicas del candidato al nivel máximo** (`requires` en la ultra; las ya fusionadas cuentan como completas; **las comunes no cuentan**), cae una urna a tus pies con aviso en pantalla; la ultra sale la primera en esa urna o en la siguiente subida de nivel, lo que llegue antes. Va en un hueco extra y es la más fuerte de su candidato. Con 4 específicas quedan 2 huecos libres para comunes sin renunciar a la ultra. Para que el arsenal no se diluya entre tantas armas, lo que ya llevas sale 4 veces más (`owned_weight`).
 
-Todo es sátira con apodos sobre posiciones y temas públicos; ningún nombre real.
+Todo es sátira con apodos sobre posiciones y temas públicos; ningún nombre real. La columna «Inspiración» dice de qué survivor-like viene la idea de la mecánica (solo la idea de juego: nada de nombres, arte ni números de esos juegos).
 
 #### Armas comunes
 
-| Arma | Tipo | Parodia de |
-|---|---|---|
-| Zasca | proyectil hacia donde miras | los zascas en el escaño y en redes |
-| Derogar | abanico | el «derogaremos» de toda oposición |
-| No me consta | aura que amordaza | «no sabía a qué se dedicaba» |
-| Cortina de humo | aura | la polémica nueva para tapar la de ayer |
-| Escrache | rayo encadenado | las protestas en la puerta |
-| Banderazo | órbita | las banderas en todo mitin |
-| Tasa turística | proyectil al más cercano con rebote | las tasas turísticas municipales |
-
-| Arma al máximo | + Compañera | → Fusión común | Qué hace |
+| Arma | Mecánica | Parodia de | Inspiración |
 |---|---|---|---|
-| Zasca | Derogar | **Zasca en toda la boca** | zascas gigantes delante y detrás que lo atraviesan todo. |
-| No me consta | Cortina de humo | **Comisión de investigación** | aura enorme: dura años, no concluye nada; dentro todo va lento y casi no te tocan. |
-| Tasa turística | Escrache | **Moratoria hotelera** | tres maletas que rebotan sin parar durante ocho segundos. |
+| Zasca | hacia donde miras (`facing`) | los zascas en el escaño y en redes | disparo frontal (Vampire Survivors: Knife) |
+| Derogar | golpe en abanico (`cone`) | el «derogaremos» de toda oposición | golpe en abanico, cuerpo a cuerpo (idea habitual del género) |
+| No me consta | aura (`aura`) | «no sabía a qué se dedicaba» | aura de daño (Vampire Survivors: Garlic) |
+| Cortina de humo | señuelo (`decoy`) | la polémica nueva para tapar la de ayer | señuelo que atrae a los enemigos (idea habitual del género) |
+| Escrache | marca y detona (`mark`) | las protestas en la puerta | marca que detona tras un retardo (idea habitual del género) |
+| Banderazo | golpe en abanico · a un lado y al otro (`cone+alternate`) | las banderas en todo mitin | latigazo alterno a un lado y otro (Vampire Survivors: Whip) |
+| Tasa turística | al más cercano · rebota (`nearest+bounces`) | las tasas turísticas municipales | proyectil que rebota entre enemigos (idea habitual del género) |
+| Bulo | al más cercano · se divide al dar (`nearest+fork`) | los bulos que se reenvían sin comprobar | proyectil que se bifurca al impactar (idea habitual del género) |
+| Encuesta de cocina | rayo encadenado · cae al azar en pantalla (`chain+storm`) | las encuestas «cocinadas» | rayos que caen y saltan (Vampire Survivors: Lightning Ring, con cadena) |
+| Puertas giratorias | láser (`beam`) | del escaño al consejo de administración | láser que barre girando (HoloCure: Fan Beam) |
+
+| Arma al máximo | + Compañera | → Fusión | Mecánica | Qué hace |
+|---|---|---|---|---|
+| Zasca | Derogar | **Zasca en toda la boca** | hacia donde miras · estalla (`facing+explode`) | zascas gigantes que lo atraviesan todo y revientan en cada boca. |
+| No me consta | Cortina de humo | **Comisión de investigación** | agujero que atrae (`vortex`) | un agujero negro que se lo traga todo durante años y no concluye nada. |
+| Tasa turística | Escrache | **Moratoria hotelera** | en direcciones al azar · rebota en los bordes (`random+walls`) | maletas que rebotan contra los bordes de la pantalla sin parar. No cabe ni una más. |
+| Bulo | Encuesta de cocina | **Reenviado muchas veces** | marca y detona · en cadena (`mark+contagion`) | cada bulo que estalla marca a los de alrededor, y esos a los suyos. |
+| Puertas giratorias | Banderazo | **Consejo de administración** | órbita · se aleja y vuelve · sin descanso (`orbit+expand+permanent`) | sillones del consejo que giran sin descanso, se alejan y vuelven. Vitalicio. |
 
 #### Perro Farsez (El Superviviente)
 
-| Arma | Tipo | Parodia de |
-|---|---|---|
-| Carta a la ciudadanía (inicial) | proyectil al más cercano | las cartas abiertas a la ciudadanía |
-| Alta velocidad | cruza la pantalla en línea, choques de frente | los retrasos e incidencias de los trenes |
-| Levantar un muro | anillos | «levantar un muro» frente al rival |
-| Manual de resistencia | órbita | su libro de memorias |
-| Máquina del fango | charcos | «la máquina del fango» |
-| Cambio de opinión | proyectil al más cercano (bumerán) | los cambios de opinión |
-| Geometría variable | rayo encadenado | los apoyos parlamentarios cambiantes |
-
-| Arma al máximo | + Compañera | → Fusión | Qué hace |
+| Arma | Mecánica | Parodia de | Inspiración |
 |---|---|---|---|
-| Carta a la ciudadanía | Máquina del fango | **Cinco días de reflexión** | cinco cartas a la vez que lo atraviesan todo. Tras pensarlo mucho, sigues. |
-| Alta velocidad | Cambio de opinión | **Caos ferroviario** | tres trenes por tanda y la mitad chocan de frente. Retrasos en toda la red. |
-| Levantar un muro | Manual de resistencia | **Resistir es vencer** | tres muros seguidos y, mientras se levantan, nadie te toca. |
+| Carta a la ciudadanía (inicial) | al más cercano (`nearest`) | las cartas abiertas a la ciudadanía | proyectil al más cercano (Vampire Survivors: Magic Wand) |
+| Alta velocidad | cruza la pantalla · chocan de frente (`line+crash`) | los retrasos e incidencias de los trenes | cuerpo que cruza la pantalla (idea habitual del género) |
+| Levantar un muro | barrera que para golpes (`barrier`) | «levantar un muro» frente al rival | escudo con cargas que bloquea golpes (propia) |
+| Manual de resistencia | torretas (`turret`) | su libro de memorias y las firmas | torreta desplegable (Brotato: torretas del Engineer) |
+| Máquina del fango | charcos (`puddle`) | «la máquina del fango» | charcos que dañan y ralentizan (Vampire Survivors: Santa Water) |
+| Cambio de opinión | al más cercano · bumerán (`nearest+returns`) | los cambios de opinión | bumerán (Vampire Survivors: Cross) |
+| Geometría variable | órbita · se aleja y vuelve (`orbit+expand`) | los apoyos parlamentarios cambiantes | órbita que se abre y se cierra (propia) |
+| Colchón nuevo | hacia donde miras · rebota en los bordes (`facing+walls`) | cambiar el colchón al llegar | rebota en los bordes (Vampire Survivors: Runetracer) |
 
-**Ultra fusión: Falcon presidencial** (cruza la pantalla en línea soltando bombas). El avión oficial suelta una alfombra de explosiones a su paso. Viaje institucional.
+| Arma al máximo | + Compañera | → Fusión | Mecánica | Qué hace |
+|---|---|---|---|---|
+| Carta a la ciudadanía | Máquina del fango | **Cinco días de reflexión** | al más cercano · se para y sale lanzado (`nearest+pause`) | cinco cartas se paran a reflexionar en el aire y luego salen lanzadas. Sigues. |
+| Alta velocidad | Cambio de opinión | **Caos ferroviario** | cruza la pantalla · chocan de frente · descarrila (`line+crash+derail`) | tres trenes por tanda que cambian de vía a mitad de camino; la mitad chocan. |
+| Levantar un muro | Manual de resistencia | **Resistir es vencer** | anillos · te protege (`nova+shield`) | tres muros seguidos y, mientras se levantan, nadie te toca. |
+
+**Ultra fusión: Falcon presidencial** — cruza la pantalla · bombardea (`line+bombs`). el avión oficial cruza la pantalla soltando una alfombra de bombas. Viaje institucional. Inspiración: bombardeo a lo largo de un recorrido (propia).
 
 #### Almendro Truñez Frijol (El Registrador)
 
-| Arma | Tipo | Parodia de |
-|---|---|---|
-| El yate de un amigo (inicial) | órbita | la foto en el yate de un amigo |
-| Planeadora | proyectil al más cercano con rebote | las planeadoras de las rías |
-| Sobres en B | minas | la caja B de su partido |
-| Alijo | golpes del cielo | los alijos de las rías |
-| Mayoría absoluta | rayo encadenado | sus mayorías absolutas en casa |
-| La lista más votada | anillos | «debe gobernar la lista más votada» |
-| Gaviotas | proyectiles al azar | el pájaro de los carteles de su partido |
-
-| Arma al máximo | + Compañera | → Fusión | Qué hace |
+| Arma | Mecánica | Parodia de | Inspiración |
 |---|---|---|---|
-| El yate de un amigo | Planeadora | **Crucero por las rías** | seis yates en dos anillos que no amarran nunca. |
-| Sobres en B | Alijo | **Caja B** | cada sobre que estalla suelta tres sobres más pequeños. |
-| Mayoría absoluta | La lista más votada | **Ganamos las elecciones** | la descarga se reparte entre dos en cada salto, hasta quince escaños. Fuiste la lista más votada; gobernar ya es otra cosa. |
+| El yate de un amigo (inicial) | órbita (`orbit`) | la foto en el yate de un amigo | órbita (Vampire Survivors: King Bible) |
+| Planeadora | cruza la pantalla (`line`) | las planeadoras de las rías | cruza la pantalla en línea (idea habitual del género) |
+| Sobres en B | minas (`mine`) | la caja B de su partido | minas (Brotato: Landmines) |
+| Alijo | golpes desde el cielo (`strike`) | los alijos de las rías | golpe del cielo con aviso previo (idea habitual del género) |
+| Mayoría absoluta | rayo encadenado (`chain`) | sus mayorías absolutas en casa | rayo encadenado (idea habitual del género) |
+| La lista más votada | golpe en abanico · en redondo (`cone+full`) | «debe gobernar la lista más votada» | golpe en redondo (idea habitual del género) |
+| Gaviotas | en direcciones al azar · en espiral (`random+spiral`) | el pájaro de los carteles de su partido | disparo en espiral (patrón de bullet hell) |
+| Depende | hacia donde miras · también hacia atrás (`facing+back`) | la retranca del «depende» | disparo delante y detrás (Vampire Survivors: Knife con proyectil trasero) |
 
-**Ultra fusión: La foto** (toda la pantalla). Cada pocos segundos alguien saca la foto: daño a todos y se quedan de piedra.
+| Arma al máximo | + Compañera | → Fusión | Mecánica | Qué hace |
+|---|---|---|---|---|
+| El yate de un amigo | Planeadora | **Crucero por las rías** | órbita · sin descanso · doble anillo (`orbit+permanent+rings`) | seis yates en dos anillos que no amarran nunca. |
+| Sobres en B | Alijo | **Caja B** | minas · suelta minas (`mine+child`) | cada sobre que estalla suelta tres sobres más pequeños. |
+| Mayoría absoluta | La lista más votada | **Ganamos las elecciones** | rayo encadenado · se ramifica (`chain+branch`) | la descarga se parte en dos en cada salto, hasta quince escaños. Gobernar es otra cosa. |
+
+**Ultra fusión: La foto** — toda la pantalla (`screen`). alguien saca la foto. Destello en toda la pantalla: daño a todos y se quedan de piedra. Inspiración: golpe a toda la pantalla (Vampire Survivors: Pentagram).
 
 #### Sanvago Abrahamscal (El Indignado)
 
-| Arma | Tipo | Parodia de |
-|---|---|---|
-| Gorras de importación (inicial) | proyectil hacia donde miras | su cercanía a la derecha de EE. UU. y sus convenciones |
-| Reconquista | cruza la pantalla en línea desde detrás de ti | el vídeo a caballo y la «reconquista» |
-| Encierro | proyectiles al azar | la defensa de los toros |
-| Cierre de chiringuitos | golpes del cielo | «cerrar chiringuitos» (que conoce por dentro) |
-| Internacional patriota | rayo encadenado | las cumbres de nacionalistas de varios países |
-| Apoyo incondicional | aura | su apoyo sin matices al Gobierno israelí |
-| Nómina pública | órbita | la crítica de no haber cotizado fuera de la política |
-
-| Arma al máximo | + Compañera | → Fusión | Qué hace |
+| Arma | Mecánica | Parodia de | Inspiración |
 |---|---|---|---|
-| Gorras de importación | Internacional patriota | **Toma de posesión** | invitado (de pie, al fondo) a la toma de posesión del amigo americano: gorras gigantes que lo atraviesan todo. |
-| Reconquista | Apoyo incondicional | **Covadonga** | cargas de cuatro caballos enormes, una tras otra. |
-| Encierro | Cierre de chiringuitos | **Sanfermines** | toros que rebotan, y cada rival que cae suelta otro toro. |
+| Gorras de importación (inicial) | hacia donde miras · crece al avanzar (`facing+grow`) | su cercanía a la derecha de EE. UU. y sus convenciones | proyectil que crece al avanzar (propia) |
+| Reconquista | cruza la pantalla · apunta (`line+aim`) | el vídeo a caballo y la «reconquista» | carga desde detrás de ti (propia) |
+| Encierro | en direcciones al azar (`random`) | la defensa de los toros | disparos al azar en parábola (Vampire Survivors: Axe) |
+| Cierre de chiringuitos | señuelo · estalla (`decoy+explode`) | «cerrar chiringuitos» (que conoce por dentro) | señuelo que estalla (idea habitual del género) |
+| Internacional patriota | agujero que atrae · estalla (`vortex+explode`) | las cumbres de nacionalistas de varios países | vórtice que atrae y estalla (idea habitual del género) |
+| Apoyo incondicional | aura · te cura (`aura+leech`) | su apoyo sin matices a un gobierno extranjero | aura que roba vida (idea habitual del género) |
+| Nómina pública | órbita · crece con las bajas (`orbit+kill_bonus`) | no haber cotizado fuera de la política | arma que escala con las bajas (idea habitual del género) |
+| Motosierra importada | láser · apunta (`beam+aim`) | la motosierra del amigo argentino | láser que apunta al más cercano (idea habitual del género) |
 
-**Ultra fusión: ¡Santiago y cierra!** (muralla que barre la pantalla). Una muralla de caballería barre la pantalla de lado a lado una y otra vez.
+| Arma al máximo | + Compañera | → Fusión | Mecánica | Qué hace |
+|---|---|---|---|---|
+| Gorras de importación | Internacional patriota | **Toma de posesión** | al más cercano · estalla (`nearest+explode`) | fuegos artificiales de la toma de posesión del amigo americano. Estallan en los rivales. |
+| Reconquista | Apoyo incondicional | **Covadonga** | golpes desde el cielo · en racimo (`strike+cluster`) | peñas que caen del monte sobre los rivales y se parten en pedruscos. Aquí empieza todo. |
+| Encierro | Cierre de chiringuitos | **Sanfermines** | en direcciones al azar · rebota · se multiplica al matar (`random+bounces+split`) | toros que rebotan, y cada rival que cae suelta otro toro. El chiringuito, abierto. |
 
-La sátira va contra el político y sus posiciones públicas (alineamiento con gobiernos y líderes extranjeros, su trayectoria en cargos públicos), nunca contra ninguna religión ni pueblo: nada de símbolos religiosos ni estereotipos.
+**Ultra fusión: ¡Santiago y cierra!** — cruza la pantalla · apunta · en muralla (`line+aim+wall`). una muralla de caballería barre la pantalla de lado a lado una y otra vez. Inspiración: muralla que barre la pantalla (propia).
 
 #### Fumada Colgau (La Activista)
 
-| Arma | Tipo | Parodia de |
-|---|---|---|
-| ¡Stop desahucios! (inicial) | proyectil al más cercano (bumerán) | su etapa de activista contra los desahucios, pancarta verde en mano |
-| Superilla | charcos | las supermanzanas y el urbanismo táctico |
-| Macetones | minas | los macetones y bloques de hormigón pintados en las calles |
-| ¡Sí se puede! | anillos | el grito de las sentadas contra los desahucios, llevado al ayuntamiento |
-| Todos y todas | proyectil hacia delante y hacia atrás | el femenino genérico de su alcaldía feminista |
-| Sentada en el portal | aura que ralentiza | las sentadas y cadenas de brazos ante los portales |
-| Disfraz de abeja | órbita | el disfraz de abeja de sus protestas de activista |
-
-| Arma al máximo | + Compañera | → Fusión | Qué hace |
+| Arma | Mecánica | Parodia de | Inspiración |
 |---|---|---|---|
-| ¡Stop desahucios! | Sentada en el portal | **Obra social** | cuatro pancartas que lo atraviesan todo, ida y vuelta; al volver te dan techo y te curan. |
-| Superilla | Macetones | **Zona de bajas emisiones** | aura amplia: dentro se va a paso de peatón y se muerde la mitad. |
-| ¡Sí se puede! | Todos y todas | **Marea violeta** | cuatro gritos en violeta que crecen hasta media pantalla. |
+| ¡Stop desahucios! (inicial) | al más cercano · teledirigido (`nearest+homing`) | su etapa de activista contra los desahucios | proyectil teledirigido (idea habitual del género) |
+| Superilla | rastro al andar (`trail`) | las supermanzanas y el urbanismo táctico | rastro al andar (idea habitual del género) |
+| Macetones | minas · no se gasta (`mine+persist`) | los macetones y bloques de hormigón | obstáculos que se quedan y golpean (propia) |
+| ¡Sí se puede! | anillos (`nova`) | el grito de las sentadas, ahora en el ayuntamiento | anillo expansivo (idea habitual del género) |
+| Todos y todas | hacia donde miras · se divide al dar (`facing+fork`) | el femenino genérico de su alcaldía | proyectil que se bifurca, en abanico (propia) |
+| Sentada en el portal | barrera que para golpes · devuelve el golpe (`barrier+reflect`) | las sentadas ante los portales | escudo que devuelve el golpe (idea habitual del género: espinas) |
+| Disfraz de abeja | aliados que persiguen (`pet`) | el disfraz de abeja de sus protestas | aliados que persiguen (idea habitual del género: invocaciones) |
+| Ni sí ni no | láser · va y viene (`beam+swing`) | «ni sí ni no, sino todo lo contrario» | láser que va y viene (propia, variante de HoloCure: Fan Beam) |
 
-**Ultra fusión: Superilla total** (toda la pantalla). Toda la pantalla es una superilla: los rivales van a paso de peatón y reciben sin parar.
+| Arma al máximo | + Compañera | → Fusión | Mecánica | Qué hace |
+|---|---|---|---|---|
+| ¡Stop desahucios! | Sentada en el portal | **Obra social** | torretas · te cura cerca (`turret+heal`) | abres un local de obra social que dispara pancartas y te cura si estás cerca. |
+| Superilla | Macetones | **Zona de bajas emisiones** | aura · no deja entrar (`aura+repel`) | a tu alrededor, zona de bajas emisiones. El que entra sale despedido y tosiendo. |
+| ¡Sí se puede! | Todos y todas | **Marea violeta** | anillos · brota entre los rivales (`nova+remote`) | cuatro olas violetas brotan entre los rivales y crecen hasta arrasar. Todas a una. |
+
+**Ultra fusión: Superilla total** — toda la pantalla · en damero (`screen+grid`). la pantalla es un damero de superillas que se encienden por turnos. Paso de peatón. Inspiración: golpe a toda la pantalla en damero (propia).
+
+La sátira va contra los políticos y sus posiciones públicas, nunca contra ninguna religión ni pueblo: nada de símbolos religiosos ni estereotipos.
 
 ## Abrir y ejecutar
 

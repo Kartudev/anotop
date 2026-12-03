@@ -67,37 +67,57 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
 - `owner`: marca si el arma es **específica** o **común**:
   - con `"owner": "<id de personaje>"` es **específica** de ese candidato: solo le sale a él (al subir de nivel y en las urnas). Su arma inicial debe ser una de las suyas.
   - **sin `owner`** (la clave no está) es **común**: le puede salir a cualquiera. Al ofrecerse como arma nueva su peso se multiplica por `progression.common_weight`.
-  - `order` ordena las listas: las específicas usan 1–7 (y 11–13 sus fusiones, 30 la ultra); las comunes, 51 en adelante (61+ sus fusiones).
+  - `order` ordena las listas: las específicas usan 1–8 (y 11–13 sus fusiones, 30 la ultra); las comunes, 51 en adelante (61+ sus fusiones).
   - Para la interfaz, `GameData` da: `is_common(dict)` (estático), `own_weapons(personaje)` (sus específicas, sin fusiones ni ultra, en orden), `common_weapons()` (las comunes, sin fusiones), `arsenal(personaje)` (todo lo que le puede salir: sus específicas y detrás las comunes; igual que antes), `fusions_for(personaje)` (sus fusiones + las comunes) y `ultra_requires(personaje)`.
 - `kind`: cómo dispara (tabla de abajo y en `game/README.md`).
 - `base`: valores del nivel 1. Cada entrada de `levels` es el paso al nivel siguiente y **suma** sus valores a los acumulados (`desc` es el texto que se ve al elegirla). Nivel máximo = `levels` + 1.
-- `sprite` es la imagen del proyectil, de la mina, de lo que cae o de lo que cruza la pantalla (puede ir vacío en `aura`, `chain`, `cone`, `nova` y `screen`, que se dibujan solos); `icon` la de la interfaz. Los de `line` miran a la derecha (se ponen en espejo al ir a la izquierda).
-- Opcionales de dibujo: `zone_sprite` (lo que cae en los golpes del cielo si no es `sprite`; las bombas del avión), `colors` (`["#rrggbb[aa]", "#rrggbb"]`: relleno y brillo del charco o del aura, o las dos rayas del anillo), `style` (`screen`: `"flash"` destello de foto, `"superilla"` lunares pintados en el suelo).
+- `sprite` es la imagen del proyectil, de la mina, de lo que cae, de lo que cruza la pantalla, del aliado, del señuelo o de las cargas de la barrera (puede ir vacío en `aura`, `chain`, `cone`, `nova`, `screen`, `beam`, `mark`, `trail` y `vortex`, que se dibujan solos); `icon` la de la interfaz. Los de `line` miran a la derecha (se ponen en espejo al ir a la izquierda).
+- Opcionales de dibujo: `zone_sprite` (lo que cae en los golpes del cielo si no es `sprite`, las bombas del avión; la torreta de `turret`), `colors` (`["#rrggbb[aa]", "#rrggbb"]`: relleno y brillo del charco, del rastro, del aura, del láser, del remolino o de la barrera, o las dos rayas del anillo), `style` (`screen`: `"flash"` destello de foto, `"superilla"` damero de lunares pintados en el suelo).
 - `evolution` (opcional): `{"with": "<id de otra arma de la misma clase>", "into": "<id de la fusión>"}`; también admite `"passive": "<id>"` en lugar de `with` o además. Ver «Fusiones».
 
-| kind | Qué hace | Claves propias |
+| kind | Qué hace | Claves propias · interruptores (cuentan para la mecánica) |
 |---|---|---|
-| `nearest` | Proyectiles al enemigo más cercano (hasta 360 px) | `speed`, `pierce`, `duration`, `spread` |
-| `facing` | Proyectiles hacia donde miras, con puntería de 75° | igual; `back` 1 = también hacia atrás |
-| `random` | Proyectiles en direcciones al azar | igual |
-| `orbit` | Giran a tu alrededor `duration` s y descansan `cooldown` s | `radius`, `rot_speed`, `hit_interval`; `permanent` 1 = no descansan; `rings` 2 = la mitad en un anillo exterior al revés |
-| `aura` | Daña cada `cooldown` s dentro de `radius` | `slow` (0..1, ralentiza), `muffle` (0..1, quita esa parte del daño de contacto) |
-| `chain` | Rayo al más cercano a `range` px que salta `jumps` veces a otros a `jump_range` px | `falloff` (daño que pierde por salto, 0..0,9), `branch` 2 = cada salto se divide en dos |
-| `cone` | Abanico de `angle` grados y `range` px hacia donde miras | `angle` 360 = círculo completo |
-| `puddle` | `amount` charcos cerca de enemigos; duran `duration` s, dañan cada `tick` s | `radius`, `slow`, `max_active` (tope de charcos) |
-| `mine` | `amount` minas a tus pies; estallan si un enemigo pasa a `trigger` px; duran `duration` s | `radius` (explosión), `max_active`, `child` (minas pequeñas que suelta al estallar) |
-| `strike` | `amount` golpes del cielo sobre enemigos a 260 px o menos, `delay` s después de la sombra | `radius` |
-| `nova` | `amount` anillos separados `ring_delay` s que crecen hasta `radius` a `speed` px/s | `shield` (s de invulnerabilidad al lanzar) |
-| `line` | `amount` cuerpos que cruzan la pantalla en línea recta a `speed` px/s y atraviesan a todos; pasan junto a un enemigo cercano (a menos de `spread` px de ti si no hay) | `crash` (0..1: probabilidad de que una pareja vaya de frente por la misma vía y estalle al cruzarse, `crash_radius` px, daño × `crash_damage`), `aim` 1 (salen de detrás de ti hacia donde miras), `wall` 1 (los `amount` en columna separados `wall_gap` px, de lado a lado), `bombs` n (golpes del cielo de `radius` px a lo largo del camino, `delay` s tras pasar) |
-| `screen` | Golpe a todos los enemigos en pantalla (no a los rompibles) cada `cooldown` s | `slow` + `slow_time` (s), `muffle` |
+| `nearest` | Proyectiles al enemigo más cercano (hasta 360 px) | `speed`, `pierce`, `duration`, `spread` · los de proyectil (abajo) |
+| `facing` | Proyectiles hacia donde miras, con puntería de 75° | igual · `back` 1 = también hacia atrás |
+| `random` | Proyectiles en direcciones al azar | igual · `spiral` g = repartidos por igual y girando g grados en cada ráfaga |
+| `orbit` | Giran a tu alrededor `duration` s y descansan `cooldown` s | `radius`, `rot_speed`, `hit_interval` · `permanent` 1 = no descansan; `rings` 2 = la mitad en un anillo exterior al revés; `expand` v = el radio se aleja y se acerca (v = rapidez) |
+| `aura` | Daña cada `cooldown` s dentro de `radius` | `slow`, `muffle` (estados) · `leech` h = te cura h por rival tocado (5 como mucho por pulso); `repel` v = nadie entra: el que cruza el borde sale despedido a v px/s |
+| `chain` | Rayo al más cercano a `range` px que salta `jumps` veces a otros a `jump_range` px | `falloff` · `branch` 2 = cada salto se divide en dos; `storm` 1 = `amount` rayos caen sobre rivales al azar de toda la pantalla y saltan desde ahí |
+| `cone` | Abanico de `angle` grados y `range` px hacia donde miras | · `angle` 360 = en redondo; `alternate` 1 = tajos en horizontal, un lado y luego el otro (`amount` 2: los dos a la vez) |
+| `puddle` | `amount` charcos cerca de enemigos; duran `duration` s, dañan cada `tick` s | `radius`, `slow`, `max_active` |
+| `mine` | `amount` minas a tus pies; estallan si un enemigo pasa a `trigger` px; duran `duration` s | `radius`, `max_active` · `child` n = suelta n minas pequeñas al estallar; `persist` 1 = no se gasta: se rearma a los `tick` s |
+| `strike` | `amount` golpes del cielo sobre enemigos a 260 px o menos, `delay` s después de la sombra | `radius` · `cluster` n = al caer se parte en n trozos que caen alrededor |
+| `nova` | `amount` anillos separados `ring_delay` s que crecen hasta `radius` a `speed` px/s | · `shield` s = invulnerable al lanzar; `remote` 1 = brotan entre los rivales y no te siguen |
+| `line` | `amount` cuerpos que cruzan la pantalla en línea recta a `speed` px/s y atraviesan a todos | `spread`, `crash_radius`, `crash_damage`, `wall_gap` · `crash` p = parejas de frente que chocan; `aim` 1 = salen de detrás de ti hacia donde miras; `wall` 1 = en columna; `bombs` n = golpes del cielo por el camino; `derail` 1 = a mitad de camino cambian de vía 45° |
+| `screen` | Golpe a todos los enemigos en pantalla (no a los rompibles) cada `cooldown` s | `slow` + `slow_time`, `muffle` · `grid` 1 = solo la mitad de un damero de casillas de 48 px, alternando |
+| `beam` | `amount` láseres de `range` px y `width` px desde ti, activos `duration` s y luego descansan `cooldown` s; cada rival recibe como mucho un golpe cada `hit_interval` s | `rot_speed` (grados/s) · por defecto barren girando; `aim` 1 = cada haz sigue a uno de los más cercanos; `swing` g = van y vienen delante de ti abriéndose g grados (`spread` entre haces) |
+| `turret` | Planta `amount` torretas que duran `duration` s y disparan cada `rate` s al más cercano a `range` px (proyectil con `speed`, `pierce`; vida = alcance) | `radius`, `max_active`, `zone_sprite` (la torreta) · los de proyectil; `heal` h = te cura h/s si estás a menos de `radius` |
+| `pet` | Mantiene `amount` aliados que persiguen al rival más cercano (sin alejarse más de `range` px de ti) a `speed` px/s y muerden a lo que tocan (`radius`) cada `hit_interval` s | — |
+| `vortex` | `amount` remolinos sobre rivales que atraen a `pull` px/s todo lo que hay en `radius` y dañan cada `tick` s durante `duration` s | `max_active` · `explode` r = al acabar estalla en r px (daño × `burst`, 4 por defecto) |
+| `mark` | Marca a `amount` rivales al azar a `range` px; a los `delay` s (o al caer antes) estallan en `radius` px | `max_active` (tope de marcas) · `contagion` 1 = la explosión marca a los de alrededor (reacción en cadena) |
+| `trail` | Mientras andas, deja una mancha cada `gap` px que daña cada `tick` s durante `duration` s. Quieto no hace nada | `radius`, `slow`, `max_active` |
+| `decoy` | `amount` señuelos cerca de ti durante `duration` s: los rivales a menos de `range` px van a por él y no a por ti; el que lo toca (`radius`) recibe daño cada `tick` s | `max_active` · `explode` r = al acabar estalla en r px (daño × `burst`) |
+| `barrier` | Hasta `amount` cargas; cada una para un golpe entero. Se recupera una cada `cooldown` s. Al parar un golpe, empuja a todos a `radius` px con daño | · `reflect` m = en vez de empujar, devuelve daño × m al que pegaba y a los que te tocan |
 
-Claves comunes: `damage`, `cooldown` (s), `amount`, `area` (escala), `knockback` (empuje). Comportamientos extra de los proyectiles (`nearest`, `facing`, `random`):
+Claves comunes: `damage`, `cooldown` (s), `amount`, `area` (escala), `knockback` (empuje). Interruptores de los proyectiles (`nearest`, `facing`, `random` y los disparos de `turret`):
 
 - `bounces` + `bounce_range` (px): al golpear rebota hacia el enemigo más cercano que aún no ha tocado.
 - `returns` 1: bumerán; frena, vuelve a ti golpeando otra vez y desaparece al llegar. `heal_on_return` cura esa vida cada vez que vuelve.
 - `split` 1: cada enemigo que mata suelta otro proyectil igual (como mucho `max_active` vivos de esa arma).
+- `homing` g: teledirigido; gira hasta g grados/s hacia el rival más cercano que aún no ha tocado.
+- `fork` n: al golpear se divide en n trozos en abanico (más pequeños y flojos, que ya no se dividen).
+- `pause` s: a los 0,3 s se para en el aire s segundos y luego sale lanzado al más cercano, más rápido.
+- `explode` r: cada golpe estalla en r px (60 % del daño a los de alrededor).
+- `grow` g: crece según avanza; al final de su vida, tamaño y daño × (1 + g).
+- `walls` 1: rebota en los bordes de la pantalla (y puede volver a golpear al mismo).
 
-Todas las claves numéricas se pueden subir en `levels`. Están en `GameData.WEAPON_KEYS`: una clave desconocida en `levels` es un error.
+Cualquier kind admite además `kill_bonus` d (+d de daño por cada baja de esa arma, hasta `kill_cap`). `max_active` limita también los proyectiles vivos de un arma.
+
+### Regla: una mecánica, un arma
+
+**No puede haber dos armas que hagan lo mismo**, tampoco entre comunes, específicas, fusiones y ultras. La **mecánica** de un arma es su `kind` más los interruptores de comportamiento (los de la tabla, tras el ·) que tiene activos (distintos de 0) a su nivel máximo: por ejemplo `nearest+bounces` o `line+aim+wall`. `angle` 360 cuenta como `full`, `rings` y `branch` desde 2. **No cuentan** los números (daño, recarga, cantidad, velocidad, radio, área, atraviesa, duración...), los estados (`slow`, `muffle`) ni el dibujo (`sprite`, `colors`, `style`): un arma que solo cambia eso es un re-skin de otra.
+
+`GameData.mechanic_signature()` la calcula y la validación da error si dos armas la comparten (sale en la consola, en el menú y hace fallar los tests; además `test_unique_mechanics` lo comprueba aparte). Las listas están en `GameData.MECHANIC_FLAGS`. Para un arma nueva: elige un kind y una combinación de interruptores que no exista (o añade al motor un comportamiento nuevo y su interruptor). Las fichas y la guía de fusiones enseñan la mecánica en palabras (`InfoText.mechanic_name`).
 
 ### Fusiones
 
