@@ -2,6 +2,8 @@
   "id": "zasca",
   "name": "Zasca",
   "description": "Respuesta cortante hacia donde miras. Atraviesa a varios.",
+  "owner": "sanvago_abrahamscal",
+  "order": 1,
   "icon": "res://assets/sprites/weapons/zasca.png",
   "sprite": "res://assets/sprites/weapons/zasca.png",
   "kind": "facing",
@@ -13,5 +15,5 @@
     {"amount": 1, "desc": "+1 zasca"},
     {"cooldown": -0.3, "damage": 6, "desc": "Más rápido, +6 daño"}
   ],
-  "evolution": {"passive": "argumentario", "into": "zasca_en_toda_la_boca"}
+  "evolution": {"with": "derogar", "into": "zasca_en_toda_la_boca"}
 }

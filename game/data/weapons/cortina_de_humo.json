@@ -2,7 +2,9 @@
   "id": "cortina_de_humo",
   "name": "Cortina de humo",
   "description": "Un aura que daña a todo el que se te acerque, poco a poco.",
-  "icon": "res://assets/icons/area.png",
+  "owner": "fumada_colgau",
+  "order": 1,
+  "icon": "res://assets/sprites/weapons/humo.png",
   "sprite": "",
   "kind": "aura",
   "base": {"damage": 5, "cooldown": 0.6, "radius": 34, "area": 1.0, "knockback": 10},
@@ -13,5 +15,5 @@
     {"radius": 10, "damage": 2, "desc": "Más amplio, +2 daño"},
     {"damage": 4, "desc": "+4 daño"}
   ],
-  "evolution": {"passive": "escolta", "into": "ley_mordaza"}
+  "evolution": {"with": "superilla", "into": "zona_de_bajas_emisiones"}
 }

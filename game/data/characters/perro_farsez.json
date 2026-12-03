@@ -8,6 +8,6 @@
   "portrait": "res://assets/sprites/characters/perro_farsez.png",
   "sprite": "res://assets/sprites/field/perro_farsez.png",
   "color": "#c8283a",
-  "start_weapon": "rueda_de_prensa",
+  "start_weapon": "carta_a_la_ciudadania",
   "stats": {"max_hp": 100, "move_speed": 72, "regen": 0.4}
 }

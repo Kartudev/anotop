@@ -1,0 +1,14 @@
+{
+  "id": "la_foto_del_yate",
+  "name": "La foto",
+  "description": "ULTRA: cada pocos segundos alguien saca la foto. Destello en toda la pantalla: daño a todos y se quedan de piedra.",
+  "owner": "almendro_trunez_frijol",
+  "order": 30,
+  "icon": "res://assets/sprites/weapons/camara.png",
+  "sprite": "",
+  "kind": "screen",
+  "style": "flash",
+  "ultra": true,
+  "base": {"damage": 120, "cooldown": 3.0, "slow": 0.9, "slow_time": 1.6, "knockback": 0},
+  "levels": []
+}

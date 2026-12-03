@@ -1,0 +1,18 @@
+{
+  "id": "derogar",
+  "name": "Derogar",
+  "description": "Lo derogas todo de un plumazo hacia donde miras.",
+  "owner": "sanvago_abrahamscal",
+  "order": 6,
+  "icon": "res://assets/sprites/weapons/sello.png",
+  "sprite": "",
+  "kind": "cone",
+  "base": {"damage": 10, "cooldown": 1.0, "range": 70, "angle": 60, "knockback": 60, "area": 1.0},
+  "levels": [
+    {"angle": 20, "desc": "Abanico más ancho"},
+    {"damage": 5, "desc": "+5 daño"},
+    {"range": 20, "desc": "Llega más lejos"},
+    {"cooldown": -0.25, "desc": "Más a menudo"},
+    {"damage": 8, "angle": 30, "desc": "+8 daño, abanico más ancho"}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "cambio_de_opinion",
+  "name": "Cambio de opinión",
+  "description": "Un cambio de sentido que sale disparado, golpea a la ida y vuelve a ti. Donde dije digo...",
+  "owner": "perro_farsez",
+  "order": 6,
+  "icon": "res://assets/sprites/weapons/veleta.png",
+  "sprite": "res://assets/sprites/weapons/veleta.png",
+  "kind": "nearest",
+  "base": {"damage": 9, "cooldown": 1.8, "amount": 1, "speed": 220, "pierce": 1, "duration": 1.6, "returns": 1, "area": 1.0, "knockback": 25, "spread": 25},
+  "levels": [
+    {"amount": 1, "desc": "+1 puerta"},
+    {"damage": 5, "desc": "+5 daño"},
+    {"area": 0.3, "desc": "Puertas más grandes"},
+    {"amount": 1, "desc": "+1 puerta"},
+    {"cooldown": -0.5, "damage": 5, "desc": "Más a menudo, +5 daño"}
+  ]
+}

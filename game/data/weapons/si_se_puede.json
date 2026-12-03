@@ -1,0 +1,20 @@
+{
+  "id": "si_se_puede",
+  "name": "¡Sí se puede!",
+  "description": "Un grito en anillo que sale de ti y aparta a todo el mundo.",
+  "owner": "fumada_colgau",
+  "order": 4,
+  "icon": "res://assets/sprites/weapons/megafono_verde.png",
+  "sprite": "",
+  "kind": "nova",
+  "colors": ["#50c050", "#f0f0e8"],
+  "base": {"damage": 8, "cooldown": 3.5, "amount": 1, "radius": 70, "speed": 180, "ring_delay": 0.3, "knockback": 80},
+  "levels": [
+    {"damage": 4, "desc": "+4 daño"},
+    {"radius": 20, "desc": "Anillo más amplio"},
+    {"cooldown": -0.8, "desc": "Más a menudo"},
+    {"damage": 6, "desc": "+6 daño"},
+    {"amount": 1, "desc": "Un segundo anillo detrás"}
+  ],
+  "evolution": {"with": "escrache", "into": "marea_ciudadana"}
+}
