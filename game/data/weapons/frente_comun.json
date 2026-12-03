@@ -1,0 +1,20 @@
+{
+  "id": "frente_comun",
+  "name": "Frente común",
+  "description": "Fusión: tres anillos seguidos y, mientras salen, nadie te toca.",
+  "icon": "res://assets/sprites/weapons/frente.png",
+  "sprite": "",
+  "kind": "nova",
+  "evolved": true,
+  "base": {
+    "damage": 36,
+    "cooldown": 2.2,
+    "amount": 3,
+    "radius": 130,
+    "speed": 220,
+    "ring_delay": 0.3,
+    "knockback": 110,
+    "shield": 1
+  },
+  "levels": []
+}

@@ -9,6 +9,7 @@ Uso (desde la raíz del repo):  python tools/art/generate.py
 - Iconos 9x9 (intenciones, estados, UI) -> assets/icons/
 - Logo del título -> assets/ui/
 - Arte del modo survivors (campo, armas, papeletas, fases): ver survivors.py
+- Armas nuevas y fusiones: ver weapons.py
 
 Todo es ficticio: arquetipos caricaturescos, ningún retrato de personas reales.
 Requiere Pillow.
@@ -1006,6 +1007,8 @@ def main():
     title_logo().save(os.path.join(ASSETS, "ui", "title.png"))
     import survivors  # noqa: E402  (sprites de campo, armas, papeletas, fases)
     survivors.main()
+    import weapons  # noqa: E402  (armas nuevas y fusiones)
+    weapons.main()
     print("ok:", len(CHARACTERS), "personajes,", len(ENEMIES), "enemigos,", len(BACKGROUNDS), "fondos,", len(ICONS), "iconos")
 
 

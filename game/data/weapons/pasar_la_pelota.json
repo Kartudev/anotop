@@ -1,0 +1,48 @@
+{
+  "id": "pasar_la_pelota",
+  "name": "Pasar la pelota",
+  "description": "Una pelota que rebota de rival en rival: que se la quede otro.",
+  "icon": "res://assets/sprites/weapons/pelota.png",
+  "sprite": "res://assets/sprites/weapons/pelota.png",
+  "kind": "nearest",
+  "base": {
+    "damage": 9,
+    "cooldown": 1.3,
+    "amount": 1,
+    "speed": 200,
+    "pierce": 1,
+    "duration": 1.6,
+    "bounces": 3,
+    "bounce_range": 90,
+    "area": 1.0,
+    "knockback": 15,
+    "spread": 12
+  },
+  "levels": [
+    {
+      "bounces": 2,
+      "desc": "Rebota 2 veces más"
+    },
+    {
+      "damage": 4,
+      "desc": "+4 daño"
+    },
+    {
+      "amount": 1,
+      "desc": "+1 pelota"
+    },
+    {
+      "bounces": 2,
+      "speed": 40,
+      "desc": "2 rebotes más y va más rápida"
+    },
+    {
+      "damage": 6,
+      "desc": "+6 daño"
+    }
+  ],
+  "evolution": {
+    "passive": "tila",
+    "into": "comision_de_investigacion"
+  }
+}

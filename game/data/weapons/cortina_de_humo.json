@@ -12,5 +12,6 @@
     {"cooldown": -0.15, "desc": "Daña más a menudo"},
     {"radius": 10, "damage": 2, "desc": "Más amplio, +2 daño"},
     {"damage": 4, "desc": "+4 daño"}
-  ]
+  ],
+  "evolution": {"passive": "escolta", "into": "ley_mordaza"}
 }

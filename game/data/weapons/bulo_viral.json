@@ -12,5 +12,6 @@
     {"amount": 2, "desc": "+2 bulos"},
     {"cooldown": -0.4, "desc": "Se difunden más a menudo"},
     {"damage": 6, "pierce": 4, "desc": "+6 daño, atraviesa a 4 más"}
-  ]
+  ],
+  "evolution": {"passive": "encuestas_cocinadas", "into": "granja_de_bots"}
 }

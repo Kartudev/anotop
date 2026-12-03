@@ -1,0 +1,24 @@
+{
+  "id": "granja_de_bots",
+  "name": "Granja de bots",
+  "description": "Fusión: bulos que rebotan, y cada rival que tumban suelta otro bulo.",
+  "icon": "res://assets/sprites/weapons/bot.png",
+  "sprite": "res://assets/sprites/weapons/bot.png",
+  "kind": "random",
+  "evolved": true,
+  "base": {
+    "damage": 22,
+    "cooldown": 0.9,
+    "amount": 5,
+    "speed": 150,
+    "pierce": 3,
+    "duration": 2.4,
+    "bounces": 3,
+    "bounce_range": 100,
+    "split": 1,
+    "max_active": 40,
+    "area": 1.0,
+    "knockback": 20
+  },
+  "levels": []
+}
