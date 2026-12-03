@@ -489,15 +489,15 @@ func ultra_id() -> String:
 	return ""
 
 
-## Armas específicas del personaje (sin comunes, fusiones ni ultra): su arsenal.
-func arsenal() -> Array:
-	return db.arsenal(str(character["id"]))
+## Armas específicas del personaje (sin comunes, fusiones ni ultra).
+func own_weapons() -> Array:
+	return db.own_weapons(str(character["id"]))
 
 
 ## Armas específicas completas: al nivel máximo o ya fusionadas.
 func arsenal_complete() -> int:
 	var n := 0
-	for id in arsenal():
+	for id in own_weapons():
 		var w := get_weapon(id)
 		if (w and w.level >= w.max_level()) or (w == null and has_line(id)):
 			n += 1

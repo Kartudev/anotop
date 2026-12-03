@@ -73,10 +73,9 @@ static func is_common(w: Dictionary) -> bool:
 	return str(w.get("owner", "")) == ""
 
 
-## Arsenal de un personaje: sus armas ESPECÍFICAS ("owner" = su id), sin
-## fusiones ni ultra, en orden ("order"). No incluye las comunes (ver
-## common_weapons y weapon_pool). Es lo que cuenta para su ultra fusión.
-func arsenal(character_id: String) -> Array:
+## Armas ESPECÍFICAS de un personaje ("owner" = su id), sin fusiones ni ultra,
+## en orden ("order"). Son las que cuentan para su ultra fusión.
+func own_weapons(character_id: String) -> Array:
 	var out: Array = []
 	for w in _ordered(weapons):
 		if w.get("evolved", false) or w.get("ultra", false):
@@ -96,9 +95,11 @@ func common_weapons() -> Array:
 	return out
 
 
-## Todo lo que le puede salir a un personaje al subir de nivel: su arsenal + las comunes.
-func weapon_pool(character_id: String) -> Array:
-	return arsenal(character_id) + common_weapons()
+## Arsenal de un personaje: todo lo que le puede salir al subir de nivel, sus
+## armas específicas y después las comunes (sin fusiones ni ultra). Para
+## separarlas, is_common() o own_weapons() / common_weapons().
+func arsenal(character_id: String) -> Array:
+	return own_weapons(character_id) + common_weapons()
 
 
 ## Fusiones (armas "evolved") que puede conseguir un personaje: las suyas y las comunes.
@@ -115,7 +116,7 @@ func fusions_for(character_id: String) -> Array:
 func ultra_requires(character_id: String) -> int:
 	for w in weapons.values():
 		if w.get("ultra", false) and str(w.get("owner", "")) == character_id:
-			return int(w.get("requires", arsenal(character_id).size()))
+			return int(w.get("requires", own_weapons(character_id).size()))
 	return 0
 
 
@@ -191,9 +192,9 @@ func _validate() -> void:
 		elif str(weapons[str(c["start_weapon"])].get("owner", "")) != id:
 			errors.append("%s: el arma inicial '%s' no es suya (debe llevar \"owner\": \"%s\")" % [where, c["start_weapon"], id])
 		var need := ultra_requires(id)
-		if need > int(progression.get("max_weapons", 4)) or need > arsenal(id).size():
+		if need > int(progression.get("max_weapons", 4)) or need > own_weapons(id).size():
 			errors.append("%s: su ultra pide %d armas específicas al máximo, pero tiene %d y caben %d (progression.max_weapons)" % [
-				where, need, arsenal(id).size(), int(progression.get("max_weapons", 4))])
+				where, need, own_weapons(id).size(), int(progression.get("max_weapons", 4))])
 		for s in c.get("stats", {}):
 			if not stats.has(s):
 				errors.append("%s: estadística desconocida '%s'" % [where, s])
