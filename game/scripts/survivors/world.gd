@@ -12,6 +12,10 @@ signal leveled_up
 signal died
 signal won
 signal announced(text: String)
+## Se ha cogido una urna: queda una en pending_chests hasta que se llame a open_chest().
+signal chest_opened
+## Se ha recogido un objeto del mapa (id de data/pickups).
+signal picked(id: String)
 
 const CELL := 32.0
 const GRID_W := 40  # 1280 px de ancho
@@ -22,6 +26,8 @@ const SPAWN_MIN := 380.0
 const SPAWN_MAX := 440.0
 const MAX_NUMBERS := 48
 const GEM_SPEED := 240.0
+## Media pantalla (640x360) + margen: lo que alcanza la moción de censura.
+const SCREEN_HALF := Vector2(330, 190)
 
 var db: GameData
 var rng := RandomNumberGenerator.new()
@@ -53,6 +59,16 @@ var kills := 0
 var votes := 0
 var damage_dealt: Dictionary = {}  # id de arma -> daño total
 var killer := ""
+# --- Efectos de objetos del mapa
+var freeze_t := 0.0  # jornada de reflexión: enemigos quietos y sin daño
+var shield_t := 0.0  # aforamiento: el jugador no recibe daño
+var flash_t := 0.0  # destello de pantalla (moción), solo visual
+var pending_chests := 0
+var pickups_taken: Dictionary = {}  # id -> veces recogido
+## Ganchos de la urna (p. ej., fusiones de armas): cada Callable recibe el
+## mundo y devuelve {} o una recompensa ya aplicada ({"type", "id", "name",
+## "desc", "icon"}). La primera que devuelva algo va la primera en la urna.
+var chest_hooks: Array[Callable] = []
 
 # --- Enemigos (estructura de arrays; índices compactos 0..e_count-1)
 var etypes: Array[Dictionary] = []
@@ -65,6 +81,10 @@ var e_rad := PackedFloat32Array()
 var e_flash := PackedFloat32Array()
 var e_type := PackedInt32Array()
 var e_uid := PackedInt32Array()
+var e_elite := PackedByteArray()
+var e_maxhp := PackedFloat32Array()
+var type_breakable := PackedByteArray()  # por tipo: 1 si es rompible
+var breakables_alive := 0
 var _uid := 0
 var _dead_any := false
 var _frame := 0
@@ -78,7 +98,9 @@ var _grid_origin := Vector2.ZERO
 var shots: Array[Shot] = []
 var _shot_pool: Array[Shot] = []
 
-# --- Papeletas y objetos del suelo. kind 0 = votos, 1 = café (cura)
+# --- Papeletas y objetos del suelo. kind 0 = votos; kind k >= 1 = ptypes[k - 1]
+var ptypes: Array[Dictionary] = []
+var ptype_kind: Dictionary = {}  # id de objeto -> kind
 var g_count := 0
 var g_pos := PackedVector2Array()
 var g_val := PackedInt32Array()
@@ -123,7 +145,13 @@ func setup(data: GameData, character_id: String, stage_id: String, seed_value :=
 			"hp": float(d["hp"]), "speed": float(d["speed"]), "damage": float(d["damage"]),
 			"radius": float(d["radius"]), "xp": int(d["xp"]), "scale": float(d.get("scale", 1)),
 			"kb_resist": clampf(float(d.get("knockback_resist", 0)), 0.0, 1.0),
+			"breakable": bool(d.get("breakable", false)), "boss": bool(d.get("boss", false)),
+			"drops": d.get("drops", {}), "drop_table": d.get("drop_table", []),
 		})
+		type_breakable.append(1 if d.get("breakable", false) else 0)
+	for p in db.pickup_list():
+		ptypes.append(p)
+		ptype_kind[str(p["id"])] = ptypes.size()
 	_cell_head.resize(GRID_W * GRID_H)
 	_cell_head.fill(-1)
 	n_pos.resize(MAX_NUMBERS)
@@ -148,6 +176,9 @@ func step(dt: float, move: Vector2) -> void:
 		return
 	time += dt
 	_frame += 1
+	freeze_t = maxf(0.0, freeze_t - dt)
+	shield_t = maxf(0.0, shield_t - dt)
+	flash_t = maxf(0.0, flash_t - dt)
 	_update_player(dt, move)
 	director.update(dt)
 	for w in weapons:
@@ -305,7 +336,8 @@ func apply_choice(c: Dictionary) -> void:
 # Enemigos
 # ---------------------------------------------------------------------------
 
-func spawn_enemy(type_id: String, pos: Vector2, hp_mult := 1.0) -> int:
+## `elite`: más vida, más grande y suelta lo de progression.elite.drops.
+func spawn_enemy(type_id: String, pos: Vector2, hp_mult := 1.0, elite := false) -> int:
 	if e_count >= MAX_ENEMIES or not etype_idx.has(type_id):
 		return -1
 	var t: int = etype_idx[type_id]
@@ -320,10 +352,21 @@ func spawn_enemy(type_id: String, pos: Vector2, hp_mult := 1.0) -> int:
 		e_flash.resize(cap)
 		e_type.resize(cap)
 		e_uid.resize(cap)
+		e_elite.resize(cap)
+		e_maxhp.resize(cap)
+	var el: Dictionary = db.progression.get("elite", {})
+	if type_breakable[t] == 1:
+		hp_mult = 1.0
+		elite = false
+		breakables_alive += 1
+	if elite:
+		hp_mult *= float(el.get("hp_mult", 5.0))
 	e_pos[i] = pos
 	e_kb[i] = Vector2.ZERO
 	e_hp[i] = float(etypes[t]["hp"]) * hp_mult
-	e_rad[i] = float(etypes[t]["radius"])
+	e_rad[i] = float(etypes[t]["radius"]) * (float(el.get("scale", 1.5)) if elite else 1.0)
+	e_maxhp[i] = e_hp[i]
+	e_elite[i] = 1 if elite else 0
 	e_flash[i] = 0.0
 	e_type[i] = t
 	_uid += 1
@@ -340,6 +383,7 @@ func spawn_point(min_r := SPAWN_MIN, max_r := SPAWN_MAX, dir_bias := Vector2.ZER
 	return ppos + Vector2.RIGHT.rotated(a) * rng.randf_range(min_r, max_r)
 
 
+## `weapon_id` vacío: el daño no se apunta a ningún arma (p. ej., la moción).
 func damage_enemy(i: int, amount: float, weapon_id: String, kb := Vector2.ZERO) -> void:
 	if i < 0 or i >= e_count or e_hp[i] <= 0.0:
 		return
@@ -347,15 +391,57 @@ func damage_enemy(i: int, amount: float, weapon_id: String, kb := Vector2.ZERO) 
 	e_hp[i] -= amount
 	e_flash[i] = 0.1
 	e_kb[i] += kb * (1.0 - float(t["kb_resist"]))
-	damage_dealt[weapon_id] = float(damage_dealt.get(weapon_id, 0.0)) + amount
+	if weapon_id != "":
+		damage_dealt[weapon_id] = float(damage_dealt.get(weapon_id, 0.0)) + amount
 	_add_number(e_pos[i] + Vector2(rng.randf_range(-4, 4), -10), amount)
 	if e_hp[i] <= 0.0:
-		kills += 1
 		_dead_any = true
-		drop_gem(e_pos[i], int(t["xp"]), 0)
-		var heal: Dictionary = db.progression.get("heal_pickup", {})
-		if rng.randf() < float(heal.get("drop_chance", 0.0)):
-			drop_gem(e_pos[i] + Vector2(6, 0), int(heal.get("heal", 20)), 1)
+		_on_death(i)
+
+
+## Lo que suelta un enemigo al caer: sus votos, las bajas al azar de
+## progression.kill_drops, sus "drops", los de élite y, si es rompible, una
+## tirada de su "drop_table". Los rompibles no cuentan como bajas.
+func _on_death(i: int) -> void:
+	var t: Dictionary = etypes[e_type[i]]
+	var p := e_pos[i]
+	if int(t["xp"]) > 0:
+		drop_gem(p, int(t["xp"]), 0)
+	if t["breakable"]:
+		breakables_alive -= 1
+		_drop_from_table(p, t["drop_table"])
+	else:
+		kills += 1
+		for d in db.progression.get("kill_drops", []):
+			if rng.randf() < float(d.get("chance", 0.0)):
+				drop_pickup(str(d["pickup"]), p + Vector2(6, 0))
+	var n := 0
+	for id in t["drops"]:
+		if rng.randf() < float(t["drops"][id]):
+			n += 1
+			drop_pickup(id, p + Vector2(-6 * n, 4))
+	if e_elite[i] == 1:
+		var el: Dictionary = db.progression.get("elite", {}).get("drops", {})
+		for id in el:
+			if rng.randf() < float(el[id]):
+				n += 1
+				drop_pickup(id, p + Vector2(-6 * n, 4))
+
+
+## Una tirada por peso: [{"pickup": id, "weight": w} | {"votes": n, "weight": w}].
+func _drop_from_table(p: Vector2, table: Array) -> void:
+	var total := 0.0
+	for d in table:
+		total += float(d.get("weight", 1))
+	var r := rng.randf() * total
+	for d in table:
+		r -= float(d.get("weight", 1))
+		if r <= 0.0:
+			if d.has("pickup"):
+				drop_pickup(str(d["pickup"]), p)
+			else:
+				drop_gem(p, int(d.get("votes", 1)), 0)
+			return
 
 
 func _update_enemies(dt: float) -> void:
@@ -363,8 +449,17 @@ func _update_enemies(dt: float) -> void:
 	var contact_type := -1
 	var parity := _frame & 1
 	var despawn2 := DESPAWN_DIST * DESPAWN_DIST
+	var frozen := freeze_t > 0.0
 	for i in e_count:
 		if e_hp[i] <= 0.0:
+			continue
+		if frozen or type_breakable[e_type[i]] == 1:
+			e_flash[i] = maxf(0.0, e_flash[i] - dt)
+			if not frozen and ppos.distance_squared_to(e_pos[i]) > despawn2:
+				# rompible lejano: desaparece sin soltar nada (el director pone otro)
+				e_hp[i] = 0.0
+				_dead_any = true
+				breakables_alive -= 1
 			continue
 		var t: Dictionary = etypes[e_type[i]]
 		var p := e_pos[i]
@@ -407,7 +502,7 @@ func _update_enemies(dt: float) -> void:
 		if pl < r + 1.0 and float(t["damage"]) > contact:
 			contact = float(t["damage"])
 			contact_type = e_type[i]
-	if contact > 0.0 and invuln <= 0.0:
+	if contact > 0.0 and invuln <= 0.0 and shield_t <= 0.0:
 		var dmg := maxf(1.0, contact - float(stats["armor"]))
 		if not god:
 			hp -= dmg
@@ -431,6 +526,8 @@ func _compact_enemies() -> void:
 				e_flash[j] = e_flash[i]
 				e_type[j] = e_type[i]
 				e_uid[j] = e_uid[i]
+				e_elite[j] = e_elite[i]
+				e_maxhp[j] = e_maxhp[i]
 			j += 1
 	e_count = j
 
@@ -482,13 +579,13 @@ func enemies_in_circle(p: Vector2, r: float) -> PackedInt32Array:
 	return out
 
 
-## Los `n` enemigos vivos más cercanos a `p` dentro de `max_dist` (del más cercano al más lejano).
+## Los `n` enemigos vivos (sin contar rompibles) más cercanos a `p` dentro de `max_dist` (del más cercano al más lejano).
 func nearest_enemies(p: Vector2, n: int, max_dist: float) -> PackedInt32Array:
 	var best_i := PackedInt32Array()
 	var best_d := PackedFloat32Array()
 	var lim := max_dist * max_dist
 	for i in e_count:
-		if e_hp[i] <= 0.0:
+		if e_hp[i] <= 0.0 or type_breakable[e_type[i]] == 1:  # las armas no apuntan a los rompibles
 			continue
 		var d := p.distance_squared_to(e_pos[i])
 		if d > lim:
@@ -548,8 +645,143 @@ func _update_shots(dt: float) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Papeletas (votos = experiencia) y café (cura)
+# Papeletas (votos = experiencia) y objetos del mapa (data/pickups)
 # ---------------------------------------------------------------------------
+
+## Suelta el objeto `id` si no se pasa de su "limit" en el suelo. Devuelve si lo ha soltado.
+func drop_pickup(id: String, pos: Vector2) -> bool:
+	if not ptype_kind.has(id):
+		return false
+	var k: int = ptype_kind[id]
+	var lim := int(ptypes[k - 1].get("limit", 0))
+	if lim > 0:
+		var n := 0
+		for i in g_count:
+			if g_kind[i] == k:
+				n += 1
+		if n >= lim:
+			return false
+	drop_gem(pos, 0, k)
+	return true
+
+
+## Cantidad de objetos `id` en el suelo.
+func pickups_on_floor(id: String) -> int:
+	var k: int = ptype_kind.get(id, -1)
+	var n := 0
+	for i in g_count:
+		if g_kind[i] == k:
+			n += 1
+	return n
+
+
+## Aplica el efecto de un objeto del mapa (ver data/README.md, «Objetos del mapa»).
+func collect_pickup(id: String) -> void:
+	var p: Dictionary = ptypes[int(ptype_kind[id]) - 1]
+	pickups_taken[id] = int(pickups_taken.get(id, 0)) + 1
+	match str(p["effect"]):
+		"heal":
+			hp = minf(float(stats["max_hp"]), hp + float(p.get("amount", 0)))
+		"votes":
+			add_xp(int(p.get("amount", 0)) + int(ceil(float(p.get("pct_next", 0.0)) * xp_next)))
+		"level":
+			for n in int(p.get("amount", 1)):
+				add_xp(maxi(1, int(ceil((xp_next - xp) / maxf(0.01, float(stats["growth"]))))))
+		"magnet":
+			for i in g_count:
+				if g_kind[i] == 0:
+					g_mag[i] = 2
+		"nuke":
+			nuke(float(p.get("boss_pct", 0.2)))
+		"freeze":
+			freeze_t = maxf(freeze_t, float(p.get("duration", 8)))
+		"invuln":
+			shield_t = maxf(shield_t, float(p.get("duration", 10)))
+		"chest":
+			pending_chests += 1
+			chest_opened.emit()
+	if p.has("announce"):
+		announced.emit(str(p["announce"]))
+	picked.emit(id)
+
+
+## Moción de censura: tumba a los enemigos en pantalla (sus votos caen al suelo);
+## los jefes solo pierden `boss_pct` de su vida máxima. Los rompibles no se tocan.
+func nuke(boss_pct: float) -> void:
+	flash_t = 0.3
+	for i in e_count:
+		if e_hp[i] <= 0.0 or type_breakable[e_type[i]] == 1:
+			continue
+		var d := (e_pos[i] - ppos).abs()
+		if d.x > SCREEN_HALF.x or d.y > SCREEN_HALF.y:
+			continue
+		if etypes[e_type[i]]["boss"]:
+			damage_enemy(i, e_maxhp[i] * boss_pct, "")
+		else:
+			e_hp[i] = 0.0
+			_dead_any = true
+			_on_death(i)
+
+
+## Abre una urna pendiente: primero los chest_hooks, luego mejoras al azar de
+## armas y pasivas que ya tienes (1, 3 o 5 según progression.chest.rolls). Si
+## no queda nada que mejorar, aplica los objetos de chest.fallback.
+## Devuelve {"count": n, "items": [{type, id, name, desc, icon, level}]}.
+func open_chest() -> Dictionary:
+	pending_chests = maxi(0, pending_chests - 1)
+	var cfg: Dictionary = db.progression.get("chest", {})
+	var n := 1
+	var rolls: Array = cfg.get("rolls", [])
+	var total := 0.0
+	for r in rolls:
+		total += float(r.get("weight", 1))
+	var pick := rng.randf() * total
+	for r in rolls:
+		pick -= float(r.get("weight", 1))
+		if pick <= 0.0:
+			n = int(r.get("count", 1))
+			break
+	var items: Array = []
+	for hook in chest_hooks:
+		var got = hook.call(self)
+		if got is Dictionary and not got.is_empty():
+			items.append(got)
+			break
+	while items.size() < n:
+		var pool := _owned_upgrades()
+		if pool.is_empty():
+			break
+		var c: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+		if c["type"] == "weapon":
+			add_weapon(str(c["id"]))
+		else:
+			add_passive(str(c["id"]))
+		items.append(c)
+	if items.is_empty():
+		for id in cfg.get("fallback", []):
+			if ptype_kind.has(id):
+				var p: Dictionary = ptypes[int(ptype_kind[id]) - 1]
+				collect_pickup(id)
+				items.append({"type": "pickup", "id": id, "name": str(p["name"]), "desc": str(p["description"]),
+					"icon": str(p["sprite"]), "level": 0})
+	return {"count": n, "items": items}
+
+
+## Mejoras posibles de armas y pasivas que ya llevas (sin las que están al máximo).
+func _owned_upgrades() -> Array:
+	var out: Array = []
+	for wp in weapons:
+		if wp.level < wp.max_level():
+			out.append({"type": "weapon", "id": wp.id, "level": wp.level + 1, "name": str(wp.def["name"]),
+				"desc": str(wp.def["levels"][wp.level - 1].get("desc", "Mejora")), "icon": str(wp.def.get("icon", ""))})
+	for pid in passives:
+		var lv := int(passives[pid])
+		if lv < db.passive_max_level(pid):
+			var d: Dictionary = db.passives[pid]
+			out.append({"type": "passive", "id": pid, "level": lv + 1, "name": str(d["name"]),
+				"desc": str(d["description"]), "icon": str(d.get("icon", ""))})
+	return out
+
 
 func drop_gem(pos: Vector2, value: int, kind: int) -> void:
 	if kind == 0 and g_count >= int(db.progression.get("max_gems", 300)):
@@ -584,20 +816,23 @@ func _update_gems(dt: float) -> void:
 		var d2 := to.length_squared()
 		if g_mag[i] == 0 and d2 < pr2:
 			g_mag[i] = 1
-		if g_mag[i] == 1:
+		if g_mag[i] >= 1:  # 1 = atraída; 2 = atraída por el folleto (más rápida)
 			var d := sqrt(d2)
 			if d < 8.0:
-				if g_kind[i] == 0:
-					add_xp(g_val[i])
-				else:
-					hp = minf(float(stats["max_hp"]), hp + g_val[i])
+				var kind := g_kind[i]
+				var val := g_val[i]
 				g_count -= 1
 				g_pos[i] = g_pos[g_count]
 				g_val[i] = g_val[g_count]
 				g_kind[i] = g_kind[g_count]
 				g_mag[i] = g_mag[g_count]
+				# después de quitarla: el efecto puede soltar o mover papeletas
+				if kind == 0:
+					add_xp(val)
+				else:
+					collect_pickup(str(ptypes[kind - 1]["id"]))
 				continue
-			g_pos[i] += to / d * minf(d, GEM_SPEED * dt)
+			g_pos[i] += to / d * minf(d, GEM_SPEED * (3.0 if g_mag[i] == 2 else 1.0) * dt)
 		i += 1
 
 
@@ -617,5 +852,5 @@ func result() -> Dictionary:
 		"character": str(character["id"]), "stage": str(stage["id"]), "victory": victory,
 		"time": time, "level": level, "kills": kills, "votes": votes, "damage": dmg,
 		"weapons": weapons.map(func(w): return [w.id, w.level]),
-		"passives": passives.duplicate(), "killer": killer,
+		"passives": passives.duplicate(), "killer": killer, "pickups": pickups_taken.duplicate(),
 	}

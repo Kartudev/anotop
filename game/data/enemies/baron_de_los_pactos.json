@@ -10,5 +10,7 @@
   "damage": 12,
   "radius": 13,
   "xp": 25,
-  "knockback_resist": 0.9
+  "knockback_resist": 0.9,
+  "boss": true,
+  "drops": {"urna": 1}
 }

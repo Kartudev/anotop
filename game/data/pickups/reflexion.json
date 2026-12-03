@@ -1,0 +1,11 @@
+{
+  "order": 6,
+  "id": "reflexion",
+  "name": "Jornada de reflexión",
+  "description": "Nadie puede hacer campaña: los rivales se quedan quietos y no hacen daño.",
+  "sprite": "res://assets/sprites/pickups/reflexion.png",
+  "effect": "freeze",
+  "duration": 8,
+  "limit": 2,
+  "announce": "Jornada de reflexión: prohibido hacer campaña"
+}

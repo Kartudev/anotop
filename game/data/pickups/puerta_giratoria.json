@@ -1,0 +1,11 @@
+{
+  "order": 8,
+  "id": "puerta_giratoria",
+  "name": "Puerta giratoria",
+  "description": "Un cargo cómodo al salir: subes un nivel.",
+  "sprite": "res://assets/sprites/pickups/puerta_giratoria.png",
+  "effect": "level",
+  "amount": 1,
+  "limit": 1,
+  "announce": "Puerta giratoria: ¡subes de nivel!"
+}

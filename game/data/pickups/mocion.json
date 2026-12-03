@@ -1,0 +1,11 @@
+{
+  "order": 5,
+  "id": "mocion",
+  "name": "Moción de censura",
+  "description": "Tumba a todos los rivales en pantalla. Los jefes pierden un 20 % de su vida.",
+  "sprite": "res://assets/sprites/pickups/mocion.png",
+  "effect": "nuke",
+  "boss_pct": 0.2,
+  "limit": 2,
+  "announce": "¡Moción de censura aprobada!"
+}

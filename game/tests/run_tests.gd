@@ -1,7 +1,8 @@
 extends SceneTree
 ## Tests headless:  godot --headless --path game --script res://tests/run_tests.gd
 ## Validan los datos, las armas, la subida de nivel, la muerte, una partida
-## simulada de cada personaje y el rendimiento con cientos de enemigos.
+## simulada de cada personaje, los objetos del mapa (efectos, rompibles, élites
+## y urnas) y el rendimiento con cientos de enemigos.
 ## Sale con código 1 si algo falla.
 
 var fails := 0
@@ -21,6 +22,12 @@ func _initialize() -> void:
 	test_gems_and_merge()
 	test_contact_damage_and_death()
 	test_waves_and_events()
+	test_pickup_data()
+	test_pickup_effects()
+	test_nuke()
+	test_freeze_and_shield()
+	test_breakables()
+	test_elites_and_chests()
 	for ch in db.character_list():
 		test_simulated_run(str(ch["id"]))
 	test_performance()
@@ -262,8 +269,8 @@ func test_simulated_run(char_id: String) -> void:
 			w.apply_choice(w.build_choices()[0])
 		if w.over:
 			break
-	print("  %s: %.0f s, nivel %d, %d bajas, %d votos (%d papeletas en el suelo), vida %.0f, %d enemigos vivos (%d ms)" % [
-		char_id, w.time, w.level, w.kills, w.votes, w.g_count, w.hp, w.e_count, Time.get_ticks_msec() - t0])
+	print("  %s: %.0f s, nivel %d, %d bajas, %d votos (%d papeletas en el suelo), vida %.0f, %d enemigos vivos, objetos %s (%d ms)" % [
+		char_id, w.time, w.level, w.kills, w.votes, w.g_count, w.hp, w.e_count, w.pickups_taken, Time.get_ticks_msec() - t0])
 	check(w.kills > 60, "%s mata enemigos en una partida simulada" % char_id)
 	check(w.level >= 5, "%s sube varios niveles" % char_id)
 	check(w.time >= 120.0, "%s aguanta al menos 2 minutos" % char_id)
@@ -286,3 +293,250 @@ func test_performance() -> void:
 	print("  rendimiento: %.2f ms por tick con %d enemigos y %d disparos" % [ms, w.e_count, w.shots.size()])
 	check(w.e_count >= 450, "los enemigos siguen ahí (%d)" % w.e_count)
 	check(ms < 8.0, "un tick con 500 enemigos tarda menos de 8 ms en escritorio (%.2f)" % ms)
+
+
+
+# ---------------------------------------------------------------------------
+# Objetos del mapa
+# ---------------------------------------------------------------------------
+
+func step_n(w: World, n: int, move := Vector2.ZERO) -> void:
+	for i in n:
+		w.step(1.0 / 60.0, move)
+
+
+func test_pickup_data() -> void:
+	var effects := {}
+	for p in db.pickups.values():
+		effects[str(p["effect"])] = true
+	for eff in GameData.PICKUP_EFFECTS:
+		check(effects.has(eff), "hay un objeto con efecto '%s'" % eff)
+	check(not db.progression.has("heal_pickup"), "el café ya no va en progression.heal_pickup")
+	var bad := GameData.new()
+	bad.stats = db.stats
+	bad.characters = db.characters
+	bad.weapons = db.weapons
+	bad.passives = db.passives
+	bad.stages = db.stages
+	bad.progression = db.progression.duplicate(true)
+	bad.progression["kill_drops"] = [{"pickup": "nope", "chance": 1}]
+	bad.enemies = db.enemies.duplicate(true)
+	bad.enemies["troll"]["drop_table"] = [{"weight": 1}]
+	bad.pickups = {"x": {"id": "x", "name": "X", "description": "", "sprite": "", "effect": "teleport"},
+		"y": {"id": "y", "name": "Y", "description": "", "sprite": "", "effect": "freeze"}}
+	bad._validate()
+	check(bad.errors.size() >= 4, "la validación detecta efecto, duración, objeto y tirada erróneos (%d)" % bad.errors.size())
+
+
+## Suelta un objeto encima del jugador y deja que lo recoja.
+func grab(w: World, id: String) -> void:
+	check(w.drop_pickup(id, w.ppos + Vector2(2, 0)), "se puede soltar %s" % id)
+	step_n(w, 3)
+
+
+func test_pickup_effects() -> void:
+	var w := new_world()
+	quiet(w)
+	w.weapons.clear()
+	w.hp = 10.0
+	grab(w, "cafe")
+	check(absf(w.hp - 35.0) < 0.5, "el café cura 25 (%.1f)" % w.hp)
+	grab(w, "tortilla")
+	check(absf(w.hp - 85.0) < 0.5, "la tortilla cura 50 (%.1f)" % w.hp)
+	var v0 := w.votes
+	var need := w.xp_next
+	grab(w, "sobre")
+	check(w.votes - v0 == int(ceil(0.25 * need)), "el sobre da un 25 %% del siguiente nivel (%d)" % (w.votes - v0))
+	var lv := w.level
+	grab(w, "puerta_giratoria")
+	check(w.level == lv + 1 and w.pending_levels >= 1, "la puerta giratoria sube un nivel")
+	# folleto: las papeletas lejanas acaban llegando
+	for i in 20:
+		w.drop_gem(Vector2(600, 0).rotated(i * 0.3), 1, 0)
+	v0 = w.votes
+	grab(w, "folleto")
+	step_n(w, 60 * 3)
+	check(w.votes - v0 == 20, "el folleto atrae todas las papeletas (%d de 20)" % (w.votes - v0))
+	check(int(w.pickups_taken.get("folleto", 0)) == 1, "se cuentan los objetos recogidos")
+	# tope en el suelo
+	var w2 := new_world()
+	quiet(w2)
+	for i in 4:
+		w2.drop_pickup("folleto", Vector2(900, 900))
+	check(w2.pickups_on_floor("folleto") == 2, "no hay más de 2 folletos en el suelo")
+	for i in 3:
+		w2.drop_pickup("cafe", Vector2(900, 900))
+	check(w2.pickups_on_floor("cafe") == 3, "el café no tiene tope")
+
+
+func test_nuke() -> void:
+	var w := new_world()
+	quiet(w)
+	w.god = true
+	w.weapons.clear()
+	for i in 10:
+		w.spawn_enemy("tertuliano", Vector2(60 + i * 10, 40))
+	w.spawn_enemy("troll", Vector2(600, 0))  # fuera de pantalla
+	var b := w.spawn_enemy("baron_de_los_pactos", Vector2(-120, 0))
+	var bmax := w.e_maxhp[b]
+	var anns := []
+	w.announced.connect(func(t): anns.append(t))
+	grab(w, "mocion")
+	check(w.kills == 10, "la moción tumba a los 10 de la pantalla (%d)" % w.kills)
+	var boss_ok := false
+	var far_ok := false
+	for i in w.e_count:
+		var id: String = w.etypes[w.e_type[i]]["id"]
+		if id == "baron_de_los_pactos":
+			boss_ok = is_equal_approx(w.e_hp[i], bmax * 0.8)
+		if id == "troll":
+			far_ok = w.e_hp[i] > 0.0
+	check(boss_ok, "el jefe solo pierde un 20 % de vida")
+	check(far_ok, "lo de fuera de pantalla no se toca")
+	check(not anns.is_empty() and "Moción" in str(anns[0]), "la moción se anuncia")
+	check(not w.damage_dealt.has(""), "la moción no se apunta como daño de un arma")
+
+
+func test_freeze_and_shield() -> void:
+	var w := new_world("sanvago_abrahamscal")
+	quiet(w)
+	w.weapons.clear()
+	var e := w.spawn_enemy("cacique", Vector2(100, 0))
+	grab(w, "reflexion")
+	var p0 := w.e_pos[0]
+	step_n(w, 60)
+	check(w.e_pos[0] == p0, "con la jornada de reflexión los enemigos no se mueven")
+	w.e_pos[0] = w.ppos + Vector2(3, 0)
+	var hp0 := w.hp
+	step_n(w, 30)
+	check(w.hp == hp0, "congelados no hacen daño")
+	step_n(w, 60 * 8)
+	check(w.freeze_t == 0.0 and w.e_pos[0] != w.ppos + Vector2(3, 0), "la congelación se acaba y vuelven a moverse")
+	var w2 := new_world("sanvago_abrahamscal")
+	quiet(w2)
+	w2.weapons.clear()
+	grab(w2, "aforamiento")
+	w2.spawn_enemy("cacique", w2.ppos + Vector2(3, 0))
+	hp0 = w2.hp
+	step_n(w2, 60 * 5)
+	check(w2.hp == hp0, "aforado no recibe daño")
+	step_n(w2, 60 * 6)
+	check(w2.hp < hp0, "al acabar el aforamiento vuelve a recibir daño")
+
+
+func test_breakables() -> void:
+	var w := new_world("perro_farsez", 3)
+	w.director.waves = []
+	w.director.events = []
+	w.weapons.clear()
+	step_n(w, 60 * 30)
+	var br: Dictionary = w.stage["breakables"]
+	check(w.breakables_alive == int(br["max"]), "el director mantiene %d sacas (%d)" % [int(br["max"]), w.breakables_alive])
+	check(w.kills == 0, "las sacas no cuentan como bajas")
+	var hp0 := w.hp
+	var i0 := 0
+	var p0 := w.e_pos[i0]
+	w.ppos = p0 + Vector2(4, 0)
+	step_n(w, 60)
+	check(w.e_pos[i0] == p0 and w.hp == hp0, "la saca ni se mueve ni hace daño")
+	check(w.nearest_enemies(w.ppos, 1, 1000.0).is_empty(), "las armas no apuntan a las sacas")
+	# una saca no cuenta para el max_alive de las oleadas
+	w.director.waves = [{"from": 0, "to": 9999, "interval": 0.1, "count": 1, "max_alive": 1, "enemies": {"troll": 1}}]
+	step_n(w, 30)
+	check(w.e_count - w.breakables_alive == 1, "las sacas no ocupan sitio en max_alive")
+	# romperlas siempre suelta algo, con las proporciones de drop_table
+	var w2 := new_world("perro_farsez", 11)
+	quiet(w2)
+	w2.director.breakables = {}
+	var votes := 0
+	var items := 0
+	var n := 2000
+	var lost := 0
+	for k in n:
+		var g0 := w2.g_count
+		var i := w2.spawn_enemy("saca_de_correos", Vector2(2000, 2000))
+		w2.damage_enemy(i, 5.0, "")
+		w2._compact_enemies()
+		if w2.g_count > g0:
+			if w2.g_kind[w2.g_count - 1] == 0:
+				votes += 1
+			else:
+				items += 1
+		else:
+			lost += 1
+		# vaciar el suelo para que los topes no influyan
+		w2.g_count = 0
+	check(w2.breakables_alive == 0 and w2.kills == 0, "romper sacas no suma bajas")
+	check(lost == 0 and votes + items == n, "cada saca suelta algo (%d de %d)" % [votes + items, n])
+	check(absf(votes / float(n) - 0.35) < 0.04, "un 35 %% son papeletas (%.2f)" % (votes / float(n)))
+	# lejos del jugador desaparecen sin soltar nada
+	var w3 := new_world()
+	quiet(w3)
+	w3.director.breakables = {}
+	w3.spawn_enemy("saca_de_correos", Vector2(900, 0))
+	step_n(w3, 2)
+	check(w3.breakables_alive == 0 and w3.g_count == 0, "una saca lejana desaparece sin soltar nada")
+
+
+func test_elites_and_chests() -> void:
+	var w := new_world("perro_farsez", 5)
+	quiet(w)
+	w.director.breakables = {}
+	var e := w.spawn_enemy("cacique", Vector2(50, 0), 1.0, true)
+	var el: Dictionary = db.progression["elite"]
+	check(is_equal_approx(w.e_hp[e], float(db.enemies["cacique"]["hp"]) * float(el["hp_mult"])), "el élite tiene más vida")
+	check(w.e_rad[e] > float(db.enemies["cacique"]["radius"]), "el élite es más grande")
+	w.damage_enemy(e, 99999.0, "")
+	check(w.pickups_on_floor("urna") == 1, "el élite suelta una urna")
+	var b := w.spawn_enemy("baron_de_los_pactos", Vector2(-50, 0))
+	w.damage_enemy(b, 99999.0, "")
+	check(w.pickups_on_floor("urna") == 2, "el jefe suelta una urna")
+	w._compact_enemies()
+	var got := [0]
+	w.chest_opened.connect(func(): got[0] += 1)
+	w.ppos = Vector2(50, 0)
+	step_n(w, 120, Vector2(-1, 0))
+	check(got[0] == 2 and w.pending_chests == 2, "coger urnas las deja pendientes y avisa (%d)" % got[0])
+	w.add_weapon("zasca")
+	w.add_passive("argumentario")
+	var levels0 := _levels(w)
+	var res := w.open_chest()
+	check(int(res["count"]) in [1, 3, 5], "la urna da 1, 3 o 5 mejoras")
+	check(res["items"].size() == int(res["count"]), "la urna da tantas mejoras como dice el recuento")
+	check(_levels(w) == levels0 + int(res["count"]), "las mejoras se aplican (%d -> %d)" % [levels0, _levels(w)])
+	for it in res["items"]:
+		check(str(it["type"]) in ["weapon", "passive"] and it.has("name") and it.has("icon"), "la mejora de la urna tiene tipo, nombre e icono")
+	check(w.pending_chests == 1, "abrir consume una urna pendiente")
+	# las proporciones de 1/3/5
+	var counts := {1: 0, 3: 0, 5: 0}
+	var w2 := new_world("perro_farsez", 9)
+	for i in 1000:
+		w2.pending_chests = 1
+		w2.weapons.clear()
+		w2.passives.clear()
+		w2.add_weapon("rueda_de_prensa")
+		counts[int(w2.open_chest()["count"])] += 1
+	check(counts[1] > 680 and counts[1] < 820 and counts[5] < 90, "la urna sigue los pesos 75/20/5 (%s)" % counts)
+	# los ganchos van primero
+	var w3 := new_world()
+	w3.chest_hooks.append(func(_w): return {"type": "fusion", "id": "x", "name": "Fusión", "desc": "", "icon": ""})
+	var r3 := w3.open_chest()
+	check(str(r3["items"][0]["type"]) == "fusion", "un chest_hook va el primero en la urna")
+	# todo al máximo: consolación
+	var w4 := new_world()
+	w4.weapons.clear()
+	w4.passives.clear()
+	w4.hp = 10.0
+	var v0 := w4.votes
+	var r4 := w4.open_chest()
+	check(r4["items"].size() == db.progression["chest"]["fallback"].size() and w4.hp > 10.0 and w4.votes > v0,
+		"sin nada que mejorar la urna da tortilla y sobre")
+
+
+func _levels(w: World) -> int:
+	var n := 0
+	for wp in w.weapons:
+		n += wp.level
+	for pid in w.passives:
+		n += int(w.passives[pid])
+	return n

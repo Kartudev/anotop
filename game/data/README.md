@@ -15,7 +15,8 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
 | `weapons/` | Armas. |
 | `passives/` | Mejoras pasivas. |
 | `enemies/` | Enemigos. |
-| `stages/` | Fases (mapas): suelo, decorado, oleadas y eventos. |
+| `stages/` | Fases (mapas): suelo, decorado, rompibles, oleadas y eventos. |
+| `pickups/` | Objetos del mapa: café, tortilla, folleto, moción, urna... |
 
 ## Estadísticas (`stats.json`)
 
@@ -98,7 +99,17 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
 }
 ```
 
-`damage` es por golpe (tras cada golpe el jugador es invulnerable `progression.invulnerability` s). `xp` = votos que suelta (la papeleta cambia de color a partir de 5 y 25). `scale` agranda el sprite (los jefes usan 2); `radius` es el círculo de colisión en px. `knockback_resist` de 0 a 1. `portrait` sale en «Te tumbó».
+`damage` es por golpe (tras cada golpe el jugador es invulnerable `progression.invulnerability` s). `xp` = votos que suelta (la papeleta cambia de color a partir de 5 y 25; 0 = nada). `scale` agranda el sprite (los jefes usan 2); `radius` es el círculo de colisión en px. `knockback_resist` de 0 a 1. `portrait` sale en «Te tumbó».
+
+Claves opcionales:
+
+- `"boss": true`: jefe. La moción de censura solo le quita una parte de la vida.
+- `"drops": {"urna": 1}`: objetos que suelta al caer, cada uno con su probabilidad (0–1), aparte de `progression.kill_drops`.
+- `"breakable": true`: **rompible** del escenario (la saca del voto por correo). No se mueve, no hace daño, no cuenta como baja ni para `max_alive`, las armas `nearest` no le apuntan y su vida no crece con el tiempo. Si se queda a más de 700 px, desaparece sin soltar nada. Al romperse hace una tirada de `drop_table`, una lista por peso con entradas `{"pickup": "<id>", "weight": w}` o `{"votes": n, "weight": w}`:
+
+```json
+"drop_table": [{"votes": 5, "weight": 35}, {"pickup": "cafe", "weight": 20}, {"pickup": "mocion", "weight": 4}]
+```
 
 ## Fase (`stages/<id>.json`)
 
@@ -114,10 +125,12 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
   "props": [{"sprite": "res://assets/stage/calles/farola.png", "weight": 3}],
   "props_per_chunk": 1.6,
   "hp_growth_per_minute": 0.15,
+  "breakables": {"enemy": "saca_de_correos", "max": 4, "interval": 4, "min_dist": 340, "max_dist": 460},
   "waves": [
     {"from": 0, "to": 60, "interval": 1.2, "count": 2, "max_alive": 20, "enemies": {"troll": 3, "tertuliano": 1}}
   ],
   "events": [
+    {"time": 150, "enemy": "cacique", "count": 1, "pattern": "edge", "elite": true, "announce": "¡Un cacique élite!"},
     {"time": 240, "enemy": "baron_de_los_pactos", "count": 1, "pattern": "edge", "announce": "¡Aparece el Barón de los Pactos!"}
   ]
 }
@@ -126,10 +139,59 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
 - Sobrevivir `duration` segundos = victoria.
 - `ground` es un mosaico que encaja consigo mismo (64x64). `props` se reparten al azar (por peso) en trozos de 256 px, siempre igual para el mismo trozo.
 - `waves`: mientras `from <= t < to`, cada `interval` s aparecen `count` enemigos elegidos por peso de `enemies`, si hay menos de `max_alive` vivos en total. Pueden solaparse.
-- `events`: en `time` aparecen `count` enemigos de golpe, en corro alrededor del jugador (`ring`) o en grupo por un borde (`edge`); `announce` se muestra en pantalla.
+- `events`: en `time` aparecen `count` enemigos de golpe, en corro alrededor del jugador (`ring`) o en grupo por un borde (`edge`); `announce` se muestra en pantalla. Con `"elite": true` salen como **élites** (ver `progression.elite`): más vida, más grandes, aro dorado y una urna seguro.
+- `breakables` (opcional): mantiene hasta `max` rompibles (`enemy`, que debe tener `"breakable": true`) a entre `min_dist` y `max_dist` px del jugador, fuera de pantalla y por delante si te mueves. Pone uno cada `interval` s mientras falten.
 - La vida de todos los enemigos se multiplica por `1 + hp_growth_per_minute × minutos`.
 - Ahora solo se juega la primera fase (por `order`). Las de los actos 2 y 3 (*Campaña*, *La Moncloa*) pueden añadirse aquí; falta una pantalla para elegir fase.
 
 ## Progresión (`progression.json`)
 
-Votos para pasar del nivel L al siguiente: `xp_first + xp_step·(L−1) + xp_quad·(L−1)²`. `choices` = mejoras ofrecidas; `max_weapons`/`max_passives` = huecos; `max_gems` = papeletas en el suelo antes de fusionarse; `gem_tiers` = sprite según valor; `heal_pickup` = café que cura (probabilidad por baja); `fallback_rewards` = qué se ofrece cuando ya no queda nada por mejorar (`heal` o `votes`).
+Votos para pasar del nivel L al siguiente: `xp_first + xp_step·(L−1) + xp_quad·(L−1)²`. `choices` = mejoras ofrecidas; `max_weapons`/`max_passives` = huecos; `max_gems` = papeletas en el suelo antes de fusionarse; `gem_tiers` = sprite según valor; `fallback_rewards` = qué se ofrece cuando ya no queda nada por mejorar (`heal` o `votes`).
+
+Objetos del mapa:
+
+```json
+"kill_drops": [{"pickup": "cafe", "chance": 0.012}, {"pickup": "folleto", "chance": 0.001}],
+"elite": {"hp_mult": 5, "scale": 1.5, "drops": {"urna": 1}},
+"chest": {
+  "rolls": [{"count": 1, "weight": 75}, {"count": 3, "weight": 20}, {"count": 5, "weight": 5}],
+  "fallback": ["tortilla", "sobre"]
+}
+```
+
+- `kill_drops`: cada baja (no los rompibles) tira cada entrada con su probabilidad.
+- `elite`: multiplicador de vida, escala (sprite y radio) y objetos que suelta un élite.
+- `chest`: la urna da `count` mejoras, elegido por peso. Solo sube armas y pasivas que ya llevas; si no queda nada que mejorar, aplica los objetos de `fallback`.
+
+## Objeto del mapa (`pickups/<id>.json`)
+
+```json
+{
+  "order": 5,
+  "id": "mocion",
+  "name": "Moción de censura",
+  "description": "Tumba a todos los rivales en pantalla. Los jefes pierden un 20 % de su vida.",
+  "sprite": "res://assets/sprites/pickups/mocion.png",
+  "effect": "nuke",
+  "boss_pct": 0.2,
+  "limit": 2,
+  "announce": "¡Moción de censura aprobada!"
+}
+```
+
+Se recogen como las papeletas (radio `pickup`). Los sueltan las bajas (`progression.kill_drops`), los enemigos (`drops`), los élites, los rompibles (`drop_table`) y las urnas (`chest.fallback`). Claves comunes: `limit` = máximo de ese objeto en el suelo a la vez (0 o sin poner = sin tope); `announce` = aviso en pantalla al cogerlo; `pointer: true` = flecha en el borde de la pantalla si queda fuera (la urna).
+
+| `effect` | Qué hace | Claves |
+|---|---|---|
+| `heal` | Cura | `amount` |
+| `votes` | Da votos | `amount` fijos y/o `pct_next` (fracción de lo que pide el nivel actual) |
+| `level` | Sube niveles enteros | `amount` |
+| `magnet` | Todas las papeletas del mapa vuelan hacia ti (el triple de rápido) | — |
+| `nuke` | Tumba a los enemigos en pantalla (sus votos caen); a los jefes les quita `boss_pct` de la vida máxima; no toca rompibles | `boss_pct` |
+| `freeze` | Enemigos quietos y sin hacer daño; tus armas siguen pegando | `duration` (s) |
+| `invuln` | No recibes daño | `duration` (s) |
+| `chest` | Urna: pausa y abre el escrutinio (`World.open_chest`) | — |
+
+Los efectos con duración salen arriba a la derecha con los segundos que quedan. Un efecto nuevo se añade en `World.collect_pickup()` y en `GameData.PICKUP_EFFECTS`.
+
+**Ganchos de la urna:** `World.chest_hooks` es una lista de `Callable(world)`. Cada una devuelve `{}` o una recompensa que ya ha aplicado (`{"type", "id", "name", "desc", "icon"}`). La primera que da algo va la primera en la urna y cuenta como una de sus mejoras (pensado para fusiones de armas).

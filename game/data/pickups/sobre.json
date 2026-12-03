@@ -1,0 +1,9 @@
+{
+  "order": 3,
+  "id": "sobre",
+  "name": "Sobre en B",
+  "description": "Votos: un 25 % de lo que te falta para subir de nivel.",
+  "sprite": "res://assets/sprites/pickups/sobre.png",
+  "effect": "votes",
+  "pct_next": 0.25
+}

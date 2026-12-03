@@ -1,0 +1,9 @@
+{
+  "order": 1,
+  "id": "cafe",
+  "name": "Café",
+  "description": "El café de la sede. Cura 25.",
+  "sprite": "res://assets/sprites/pickups/cafe.png",
+  "effect": "heal",
+  "amount": 25
+}

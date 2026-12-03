@@ -1,0 +1,9 @@
+{
+  "order": 9,
+  "id": "urna",
+  "name": "Urna del escrutinio",
+  "description": "Al abrirla, el recuento te da 1, 3 o 5 mejoras de lo que ya llevas.",
+  "sprite": "res://assets/sprites/pickups/urna_dorada.png",
+  "effect": "chest",
+  "pointer": true
+}

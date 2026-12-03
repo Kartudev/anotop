@@ -1,6 +1,6 @@
 # Anotop (juego)
 
-Survivors-like (estilo *Vampire Survivors*) satírico sobre la política española: **sin nombres reales**, solo arquetipos y apodos. Eliges candidato, te mueves por la calle y tus armas disparan solas contra oleadas de trolls, tertulianos y caciques; recoges papeletas (votos = experiencia) y al subir de nivel eliges 1 de 3 mejoras. Aguanta los 10 minutos de la fase para ganar.
+Survivors-like (estilo *Vampire Survivors*) satírico sobre la política española: **sin nombres reales**, solo arquetipos y apodos. Eliges candidato, te mueves por la calle y tus armas disparan solas contra oleadas de trolls, tertulianos y caciques; recoges papeletas (votos = experiencia) y al subir de nivel eliges 1 de 3 mejoras. Por el mapa hay objetos: rompe las sacas del voto por correo y coge cafés, folletos de propaganda (imán), mociones de censura (limpian la pantalla), jornadas de reflexión (congelan), aforamientos (invencible), sobres en B, puertas giratorias y las urnas doradas que sueltan jefes y élites (escrutinio: 1, 3 o 5 mejoras). Aguanta los 10 minutos de la fase para ganar.
 
 > El deckbuilder anterior (v0.3.1) sigue en el historial de git (`main` hasta el commit 65f524e). En local hay una copia en `A:\Otros\Anotop-deckbuilder-archivo\` y la etiqueta local `archivo-deckbuilder`.
 
@@ -22,15 +22,15 @@ Las acciones se registran por código en `scripts/core/controls.gd` (no en el ed
 
 | Carpeta | Contenido |
 |---|---|
-| `data/` | **Todo el contenido**: personajes, armas, pasivas, enemigos, fases, estadísticas y progresión. Formato en [`data/README.md`](data/README.md). |
+| `data/` | **Todo el contenido**: personajes, armas, pasivas, enemigos, fases, objetos del mapa, estadísticas y progresión. Formato en [`data/README.md`](data/README.md). |
 | `scripts/core/` | `GameData` (carga y valida el JSON), autoloads `Database` y `Session` (elección y resultado de la partida, navegación), `Controls`. |
-| `scripts/survivors/` | El motor: `World` (simulación), `Weapon` (tipos de disparo), `WaveDirector` (oleadas y eventos), `WorldView` (dibujo). |
-| `scripts/ui/` | Autoload `UI` (tema, transiciones, helpers), `Hud`, `LevelUpPanel`, `PausePanel`, `TouchJoystick`, `TipBox` y las pantallas en `screens/`. |
+| `scripts/survivors/` | El motor: `World` (simulación), `Weapon` (tipos de disparo), `WaveDirector` (oleadas, eventos, élites y rompibles), `WorldView` (dibujo). |
+| `scripts/ui/` | Autoload `UI` (tema, transiciones, helpers), `Hud`, `LevelUpPanel`, `ChestPanel` (escrutinio de las urnas), `PausePanel`, `TouchJoystick`, `TipBox` y las pantallas en `screens/`. |
 | `scenes/` | Una escena mínima por pantalla: `menu`, `character_select`, `game`, `game_over`. |
 | `assets/` | Arte generado por `tools/art/` (retratos, sprites de campo, armas, papeletas, decorado de fases, iconos, fuente). |
 | `tests/` | Tests headless (no se exportan). |
 
-Flujo: menú → selección de candidato → partida (pausa, subidas de nivel) → fin de partida (estadísticas) → otra vez / cambiar / menú.
+Flujo: menú → selección de candidato → partida (pausa, urnas, subidas de nivel) → fin de partida (estadísticas) → otra vez / cambiar / menú.
 
 ## Motor y rendimiento
 
@@ -41,6 +41,8 @@ Pensado para cientos de enemigos en navegador (single-thread, GDScript):
 - La separación entre enemigos es aproximada: la mitad de ellos por tick y como mucho 6 vecinos. Los enemigos que se alejan más de 700 px reaparecen por delante; tope de 600 vivos.
 - **Dibujo inmediato**: `WorldView._draw()` pinta suelo en mosaico (una llamada con `tile`), decorado por trozos deterministas, papeletas, enemigos (solo los visibles), jugador, disparos y números.
 - Medido: ~1 ms por tick con 500 enemigos en escritorio (test de rendimiento); en el export Web, 60 FPS estables en el primer minuto de partida.
+
+Los objetos del mapa van en los mismos arrays que las papeletas (`g_kind` 0 = votos; `k` ≥ 1 = `data/pickups` en orden). Los rompibles y los élites son enemigos con una marca, así que las armas les pegan sin código aparte. Si hay una urna y una subida de nivel a la vez, la pantalla de juego abre antes la urna.
 
 `World` no depende de la UI: los tests crean un `World`, llaman a `setup()` y avanzan con `step(dt, dirección)`.
 
@@ -75,7 +77,7 @@ godot --path game -- --start=perro_farsez --time=240 --autopick --god
 godot --headless --path game --script res://tests/run_tests.gd
 ```
 
-Validan los datos (y que la validación detecta datos rotos), la curva de nivel, los niveles de las armas, que cada tipo de arma mata, las elecciones al subir de nivel (sin repetir, topes de armas/pasivas, consolación), las pasivas, papeletas y su fusión, daño por contacto, invulnerabilidad y muerte, oleadas y eventos, una partida simulada de 3 minutos con cada personaje (un bot sencillo) y el rendimiento con 500 enemigos. Salen con código 1 si algo falla.
+Validan los datos (y que la validación detecta datos rotos), la curva de nivel, los niveles de las armas, que cada tipo de arma mata, las elecciones al subir de nivel (sin repetir, topes de armas/pasivas, consolación), las pasivas, papeletas y su fusión, daño por contacto, invulnerabilidad y muerte, oleadas y eventos, los objetos del mapa (cada efecto, topes en el suelo, moción con jefes y fuera de pantalla, congelación, aforamiento, sacas y sus proporciones, élites, urnas con sus pesos 1/3/5, ganchos y consolación), una partida simulada de 3 minutos con cada personaje (un bot sencillo) y el rendimiento con 500 enemigos. Salen con código 1 si algo falla.
 
 ## Arte
 
@@ -85,7 +87,7 @@ Todo el arte es pixel art generado por script (Pillow):
 python tools/art/generate.py
 ```
 
-`generate.py` escribe retratos (48x48), fondos de menú (320x180), iconos (9x9), el título y la fuente; al final llama a `survivors.py`, que genera los sprites de campo (tira de 2 fotogramas de 16x24 mirando a la derecha), proyectiles, papeletas, iconos de pasivas y el suelo y decorado de la fase.
+`generate.py` escribe retratos (48x48), fondos de menú (320x180), iconos (9x9), el título y la fuente; al final llama a `survivors.py`, que genera los sprites de campo (tira de 2 fotogramas de 16x24 mirando a la derecha), proyectiles, papeletas, iconos de pasivas y el suelo y decorado de la fase, y a `objetos.py` (objetos del mapa, urna dorada y la saca rompible).
 
 ## Exportar a Web (single-thread)
 

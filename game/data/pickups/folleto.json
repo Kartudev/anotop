@@ -1,0 +1,10 @@
+{
+  "order": 4,
+  "id": "folleto",
+  "name": "Folleto de propaganda",
+  "description": "Buzoneo: todas las papeletas del mapa vuelan hacia ti.",
+  "sprite": "res://assets/sprites/pickups/folleto.png",
+  "effect": "magnet",
+  "limit": 2,
+  "announce": "¡Buzoneo! Todas las papeletas vienen a ti"
+}

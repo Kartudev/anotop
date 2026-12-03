@@ -7,7 +7,8 @@ extends RefCounted
 ##   res://data/weapons/*.json      armas (tipo de disparo + niveles)
 ##   res://data/passives/*.json     mejoras pasivas
 ##   res://data/enemies/*.json      enemigos
-##   res://data/stages/*.json       fases: suelo, decorado, oleadas y eventos
+##   res://data/stages/*.json       fases: suelo, decorado, rompibles, oleadas y eventos
+##   res://data/pickups/*.json      objetos del mapa (café, folleto, moción, urna...)
 ## Los archivos que empiezan por "_" se ignoran (plantillas, borradores).
 
 const DATA := "res://data"
@@ -15,6 +16,8 @@ const WEAPON_KINDS := ["nearest", "facing", "random", "orbit", "aura"]
 ## Claves de nivel de arma que se suman a "base" (desc es solo texto).
 const WEAPON_KEYS := ["damage", "cooldown", "amount", "speed", "pierce", "duration", "area", "knockback",
 	"spread", "radius", "rot_speed", "hit_interval"]
+## Efectos de los objetos del mapa (data/pickups). Ver data/README.md.
+const PICKUP_EFFECTS := ["heal", "votes", "level", "magnet", "nuke", "freeze", "invuln", "chest"]
 
 var stats: Dictionary = {}
 var progression: Dictionary = {}
@@ -23,6 +26,7 @@ var weapons: Dictionary = {}
 var passives: Dictionary = {}
 var enemies: Dictionary = {}
 var stages: Dictionary = {}
+var pickups: Dictionary = {}
 var errors: PackedStringArray = []
 var warnings: PackedStringArray = []
 
@@ -38,6 +42,7 @@ func load_all() -> GameData:
 	passives = _read_dir_by_id(DATA + "/passives")
 	enemies = _read_dir_by_id(DATA + "/enemies")
 	stages = _read_dir_by_id(DATA + "/stages")
+	pickups = _read_dir_by_id(DATA + "/pickups")
 	_validate()
 	for w in warnings:
 		push_warning("[GameData] " + w)
@@ -52,6 +57,10 @@ func character_list() -> Array:
 
 func stage_list() -> Array:
 	return _ordered(stages)
+
+
+func pickup_list() -> Array:
+	return _ordered(pickups)
 
 
 ## Estadísticas iniciales de un personaje: valores por defecto + los suyos.
@@ -175,6 +184,61 @@ func _validate() -> void:
 				errors.append("%s: patrón de evento desconocido '%s'" % [where, ev.get("pattern", "")])
 	if stages.is_empty():
 		errors.append("no hay ninguna fase en data/stages/")
+	_validate_pickups()
+
+
+## Objetos del mapa y todo lo que los suelta (bajas, enemigos, élites, urnas, rompibles).
+func _validate_pickups() -> void:
+	for id in pickups:
+		var p: Dictionary = pickups[id]
+		var where := "objeto %s" % id
+		_need(p, ["name", "description", "sprite", "effect"], where)
+		_check_res(where, str(p.get("sprite", "")))
+		var eff := str(p.get("effect", ""))
+		if not eff in PICKUP_EFFECTS:
+			errors.append("%s: effect '%s' no es uno de %s" % [where, eff, PICKUP_EFFECTS])
+		if eff in ["heal", "level"] and float(p.get("amount", 0)) <= 0:
+			errors.append("%s: '%s' necesita 'amount' > 0" % [where, eff])
+		if eff in ["freeze", "invuln"] and float(p.get("duration", 0)) <= 0:
+			errors.append("%s: '%s' necesita 'duration' > 0" % [where, eff])
+		if eff == "votes" and float(p.get("amount", 0)) <= 0 and float(p.get("pct_next", 0)) <= 0:
+			errors.append("%s: 'votes' necesita 'amount' o 'pct_next'" % where)
+	for d in progression.get("kill_drops", []):
+		_check_pickup("progression.json kill_drops", str(d.get("pickup", "")))
+	for id in progression.get("elite", {}).get("drops", {}):
+		_check_pickup("progression.json elite.drops", id)
+	var chest: Dictionary = progression.get("chest", {})
+	for r in chest.get("rolls", []):
+		if int(r.get("count", 0)) <= 0 or float(r.get("weight", 0)) <= 0:
+			errors.append("progression.json chest.rolls: cada tirada necesita 'count' y 'weight' > 0")
+	for id in chest.get("fallback", []):
+		_check_pickup("progression.json chest.fallback", str(id))
+	for id in enemies:
+		var e: Dictionary = enemies[id]
+		var where := "enemigo %s" % id
+		for pid in e.get("drops", {}):
+			_check_pickup(where + " drops", pid)
+		for d in e.get("drop_table", []):
+			if d.has("pickup"):
+				_check_pickup(where + " drop_table", str(d["pickup"]))
+			elif not d.has("votes"):
+				errors.append("%s drop_table: cada entrada lleva 'pickup' o 'votes'" % where)
+	for id in stages:
+		var br: Dictionary = stages[id].get("breakables", {})
+		if br.is_empty():
+			continue
+		var eid := str(br.get("enemy", ""))
+		if not enemies.has(eid):
+			errors.append("fase %s: rompible desconocido '%s'" % [id, eid])
+		elif not enemies[eid].get("breakable", false):
+			errors.append("fase %s: '%s' no tiene \"breakable\": true" % [id, eid])
+		if float(br.get("interval", 0)) <= 0:
+			errors.append("fase %s: breakables.interval debe ser > 0" % id)
+
+
+func _check_pickup(where: String, id: String) -> void:
+	if not pickups.has(id):
+		errors.append("%s: objeto desconocido '%s'" % [where, id])
 
 
 func _need(d: Dictionary, keys: Array, where: String) -> void:

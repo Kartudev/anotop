@@ -17,6 +17,7 @@
   ],
   "props_per_chunk": 1.6,
   "hp_growth_per_minute": 0.15,
+  "breakables": {"enemy": "saca_de_correos", "max": 4, "interval": 4, "min_dist": 340, "max_dist": 460},
   "waves": [
     {"from": 0,   "to": 60,  "interval": 1.2,  "count": 2, "max_alive": 20,  "enemies": {"troll": 3, "tertuliano": 1}},
     {"from": 45,  "to": 150, "interval": 1.0,  "count": 3, "max_alive": 50,  "enemies": {"tertuliano": 3, "troll": 1}},
@@ -27,9 +28,14 @@
   ],
   "events": [
     {"time": 90,  "enemy": "troll", "count": 24, "pattern": "ring", "announce": "¡Ataque de bots!"},
+    {"time": 150, "enemy": "cacique", "count": 1, "pattern": "edge", "elite": true, "announce": "¡Un cacique élite! Guarda una urna"},
     {"time": 180, "enemy": "cacique", "count": 10, "pattern": "ring", "announce": "Llegan los caciques"},
     {"time": 240, "enemy": "baron_de_los_pactos", "count": 1, "pattern": "edge", "announce": "¡Aparece el Barón de los Pactos!"},
+    {"time": 300, "enemy": "tertuliano", "count": 1, "pattern": "edge", "elite": true, "announce": "¡Un tertuliano élite! Guarda una urna"},
     {"time": 360, "enemy": "troll", "count": 40, "pattern": "ring", "announce": "¡Tendencia en redes!"},
-    {"time": 480, "enemy": "baron_de_los_pactos", "count": 2, "pattern": "edge", "announce": "¡Pacto de barones!"}
+    {"time": 420, "enemy": "cacique", "count": 1, "pattern": "edge", "elite": true, "announce": "¡Otro cacique élite!"},
+    {"time": 480, "enemy": "baron_de_los_pactos", "count": 2, "pattern": "edge", "announce": "¡Pacto de barones!"},
+    {"time": 540, "enemy": "tertuliano", "count": 1, "pattern": "edge", "elite": true, "announce": "¡Élites a la desesperada!"},
+    {"time": 540, "enemy": "cacique", "count": 1, "pattern": "edge", "elite": true}
   ]
 }

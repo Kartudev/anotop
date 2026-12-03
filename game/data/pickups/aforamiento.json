@@ -1,0 +1,11 @@
+{
+  "order": 7,
+  "id": "aforamiento",
+  "name": "Aforamiento",
+  "description": "Inmunidad parlamentaria: nadie te puede tocar durante un rato.",
+  "sprite": "res://assets/sprites/pickups/aforamiento.png",
+  "effect": "invuln",
+  "duration": 10,
+  "limit": 2,
+  "announce": "¡Aforado! Eres intocable"
+}

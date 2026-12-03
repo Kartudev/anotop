@@ -2,7 +2,8 @@ class_name Hud
 extends Control
 ## Marcador de la partida: barra de votos (experiencia) y nivel arriba, reloj
 ## en el centro, bajas y votos a la derecha, armas y pasivas con su nivel a la
-## izquierda, avisos de eventos y botón de pausa (para táctil).
+## izquierda, efectos activos de objetos (jornada de reflexión, aforamiento) a la
+## derecha, avisos de eventos y botón de pausa (para táctil).
 
 signal pause_pressed
 
@@ -18,6 +19,7 @@ var _announce_t := 0.0
 var _hint: Label
 var _build_sig := ""
 var _last := {}
+var _effects: Array = []  # [[efecto, HBoxContainer, Label]]
 
 
 func setup(world: World) -> Hud:
@@ -55,6 +57,27 @@ func setup(world: World) -> Hud:
 	_passive_row.position = Vector2(UI.S2, 44)
 	_passive_row.add_theme_constant_override("separation", 2)
 	add_child(_passive_row)
+	# efectos con duración: un icono y los segundos que quedan, solo mientras duran
+	var fx := VBoxContainer.new()
+	fx.position = Vector2(640 - 64, 26)
+	fx.add_theme_constant_override("separation", 2)
+	add_child(fx)
+	for eff in ["freeze", "invuln"]:
+		for p in w.ptypes:
+			if str(p["effect"]) == eff:
+				var row := HBoxContainer.new()
+				row.custom_minimum_size = Vector2(56, 0)
+				row.alignment = BoxContainer.ALIGNMENT_END
+				row.add_theme_constant_override("separation", 3)
+				var l := UI.shadow_label("", false, UI.C_GOLD if eff == "invuln" else UI.C_BLOCK)
+				row.add_child(l)
+				row.add_child(UI.image(str(p["sprite"]), 1))
+				row.tooltip_text = "%s
+%s" % [p["name"], p["description"]]
+				row.visible = false
+				fx.add_child(row)
+				_effects.append([eff, row, l])
+				break
 	_announce = UI.shadow_label("", true, UI.C_GOLD)
 	_announce.position = Vector2(0, 72)
 	_announce.size = Vector2(640, 24)
@@ -86,6 +109,11 @@ func _process(delta: float) -> void:
 		_announce_t -= delta
 		_announce.modulate.a = clampf(_announce_t, 0.0, 1.0)
 	_hint.modulate.a = clampf(8.0 - w.time, 0.0, 1.0)
+	for e in _effects:
+		var t_left: float = w.freeze_t if e[0] == "freeze" else w.shield_t
+		e[1].visible = t_left > 0.0
+		if t_left > 0.0:
+			_set_text(e[2], "%d s" % int(ceil(t_left)))
 	var sig := str(w.weapons.map(func(x): return "%s%d" % [x.id, x.level])) + str(w.passives)
 	if sig != _build_sig:
 		_build_sig = sig

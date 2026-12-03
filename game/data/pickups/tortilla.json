@@ -1,0 +1,9 @@
+{
+  "order": 2,
+  "id": "tortilla",
+  "name": "Pincho de tortilla",
+  "description": "El catering del mitin. Cura 50.",
+  "sprite": "res://assets/sprites/pickups/tortilla.png",
+  "effect": "heal",
+  "amount": 50
+}

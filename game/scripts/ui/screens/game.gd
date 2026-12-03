@@ -1,7 +1,8 @@
 extends Node
 ## Pantalla de juego: monta el mundo (simulación + dibujo + cámara) y la capa de
-## UI (marcador, subida de nivel, pausa, joystick táctil) y gestiona la pausa,
-## las subidas de nivel y el final de la partida.
+## UI (marcador, subida de nivel, escrutinio de urnas, pausa, joystick táctil) y
+## gestiona la pausa, las ventanas que paran el juego (urnas antes que niveles)
+## y el final de la partida.
 
 var world: World
 var view: WorldView
@@ -9,6 +10,7 @@ var cam: Camera2D
 var hud: Hud
 var level_panel: LevelUpPanel
 var pause_panel: PausePanel
+var chest_panel: ChestPanel
 var _ending := false
 
 
@@ -42,17 +44,21 @@ func _ready() -> void:
 	layer.add_child(hud)
 	level_panel = LevelUpPanel.new()
 	layer.add_child(level_panel)
+	chest_panel = ChestPanel.new()
+	layer.add_child(chest_panel)
 	pause_panel = PausePanel.new().setup(world)
 	layer.add_child(pause_panel)
 
 	# los Control bajo un CanvasLayer no heredan el tema de la ventana
-	for c: Control in [joy, hud, level_panel, pause_panel]:
+	for c: Control in [joy, hud, level_panel, chest_panel, pause_panel]:
 		c.theme = UI.theme
 	hud.pause_pressed.connect(_toggle_pause)
 	pause_panel.resume.connect(_toggle_pause)
 	pause_panel.quit.connect(func(): _finish(0.0))
 	level_panel.chosen.connect(_on_chosen)
-	world.leveled_up.connect(func(): _open_level_up.call_deferred())
+	world.leveled_up.connect(func(): _next_modal.call_deferred())
+	world.chest_opened.connect(func(): _next_modal.call_deferred())
+	chest_panel.closed.connect(_next_modal)
 	world.died.connect(func(): _finish(1.0))
 	world.won.connect(func(): _finish(1.0))
 	world.announced.connect(hud.announce)
@@ -65,13 +71,17 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause") and not level_panel.visible and not _ending:
+	if event.is_action_pressed("pause") and not _modal_open() and not _ending:
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
 
 
+func _modal_open() -> bool:
+	return level_panel.visible or chest_panel.visible
+
+
 func _toggle_pause() -> void:
-	if level_panel.visible or _ending:
+	if _modal_open() or _ending:
 		return
 	if pause_panel.visible:
 		pause_panel.hide()
@@ -83,13 +93,34 @@ func _toggle_pause() -> void:
 		pause_panel.open()
 
 
-func _open_level_up() -> void:
-	if world.pending_levels <= 0 or level_panel.visible or world.over:
+## Abre lo siguiente que esté pendiente (urnas y luego subidas de nivel) o
+## reanuda el juego si no queda nada.
+func _next_modal() -> void:
+	if _modal_open() or world.over or _ending:
 		return
+	if world.pending_chests > 0:
+		_open_chest()
+	elif world.pending_levels > 0:
+		_open_level_up()
+	elif not pause_panel.visible:
+		get_tree().paused = false
+
+
+func _open_chest() -> void:
+	var res := world.open_chest()
+	if Session.dev_autopick:
+		_next_modal.call_deferred()
+		return
+	pause_panel.hide()
+	get_tree().paused = true
+	chest_panel.open(res)
+
+
+func _open_level_up() -> void:
 	var choices := world.build_choices()
 	if Session.dev_autopick:
 		world.apply_choice(choices[0])
-		_open_level_up.call_deferred()
+		_next_modal.call_deferred()
 		return
 	pause_panel.hide()
 	get_tree().paused = true
@@ -101,7 +132,7 @@ func _on_chosen(choice: Dictionary) -> void:
 	if world.pending_levels > 0:
 		level_panel.open(world.level - world.pending_levels + 1, world.build_choices())
 	else:
-		get_tree().paused = false
+		_next_modal()
 
 
 ## Fin de la partida (muerte, victoria o abandono): guarda el resultado y pasa

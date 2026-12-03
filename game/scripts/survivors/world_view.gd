@@ -2,7 +2,9 @@ class_name WorldView
 extends Node2D
 ## Dibuja el mundo con llamadas draw_* (sin un nodo por entidad): suelo en
 ## mosaico infinito, decorado por trozos deterministas, papeletas, auras,
-## enemigos, jugador, disparos y números de daño.
+## enemigos, jugador, disparos y números de daño. También los objetos del mapa,
+## los efectos (congelación, aforamiento, destello de la moción) y una flecha en
+## el borde hacia los objetos con "pointer" (las urnas) que quedan fuera.
 
 const CHUNK := 256.0
 const VIEW_HALF := Vector2(336, 196)  # media pantalla (640x360) + margen
@@ -14,7 +16,8 @@ var _prop_total := 0.0
 var _chunks: Dictionary = {}  # Vector2i -> Array[[Texture2D, Vector2]]
 var _etex: Array[Texture2D] = []
 var _gem_tiers: Array = []  # [[min, tex]]
-var _cafe: Texture2D
+var _ptex: Array[Texture2D] = []  # textura por kind - 1 (data/pickups)
+var _pointer: PackedByteArray = []  # por kind - 1: 1 si lleva flecha fuera de pantalla
 var _player_tex: Texture2D
 var _shot_tex: Dictionary = {}
 var _font: Font
@@ -34,8 +37,9 @@ func setup(world: World) -> void:
 	for g in w.db.progression.get("gem_tiers", []):
 		_gem_tiers.append([int(g["min"]), load(str(g["sprite"]))])
 	_gem_tiers.sort_custom(func(a, b): return a[0] > b[0])
-	var heal: Dictionary = w.db.progression.get("heal_pickup", {})
-	_cafe = load(str(heal.get("sprite", ""))) if heal.has("sprite") else null
+	for p in w.ptypes:
+		_ptex.append(load(str(p["sprite"])))
+		_pointer.append(1 if p.get("pointer", false) else 0)
 	_player_tex = load(str(w.character["sprite"]))
 	_font = UI.font
 
@@ -56,6 +60,9 @@ func _draw() -> void:
 	_draw_player()
 	_draw_shots()
 	_draw_numbers()
+	_draw_pointers()
+	if w.flash_t > 0.0:
+		draw_rect(view.grow(8), Color(1, 1, 1, clampf(w.flash_t * 2.5, 0.0, 0.75)))
 
 
 func _draw_ground(view: Rect2) -> void:
@@ -105,15 +112,21 @@ func _draw_gems(view: Rect2) -> void:
 		var p := w.g_pos[i]
 		if not view.has_point(p):
 			continue
-		var tex: Texture2D = _cafe
-		if w.g_kind[i] == 0:
-			tex = _gem_tiers[_gem_tiers.size() - 1][1]
+		var k := w.g_kind[i]
+		if k == 0:
+			var tex: Texture2D = _gem_tiers[_gem_tiers.size() - 1][1]
 			for g in _gem_tiers:
 				if w.g_val[i] >= g[0]:
 					tex = g[1]
 					break
-		if tex:
 			draw_texture(tex, (p - tex.get_size() * 0.5).floor())
+		else:
+			# objetos: sombra y un leve vaivén para que se distingan de las papeletas
+			var tex := _ptex[k - 1]
+			var sz := tex.get_size()
+			var bob := roundf(sin(w.time * 4.0 + i) * 1.5)
+			draw_rect(Rect2((p + Vector2(-sz.x * 0.35, sz.y * 0.5)).floor(), Vector2(sz.x * 0.7, 2)), Color(0, 0, 0, 0.3))
+			draw_texture(tex, (p - sz * 0.5 + Vector2(0, bob - 2)).floor())
 
 
 func _draw_auras() -> void:
@@ -146,15 +159,28 @@ func _draw_enemies(view: Rect2) -> void:
 		var t := w.e_type[i]
 		var tex := _etex[t]
 		var sc := float(w.etypes[t]["scale"])
+		var elite := w.e_elite[i] == 1
+		if elite:
+			sc *= float(w.db.progression.get("elite", {}).get("scale", 1.5))
+			# aro dorado bajo los pies
+			var pulse := 0.5 + 0.3 * sin(w.time * 6.0)
+			draw_arc(p + Vector2(0, 4), w.e_rad[i] + 2.0, 0.0, TAU, 20, Color(UI.C_GOLD, pulse), 2.0)
 		var fw := tex.get_width() * 0.5
 		var fh := float(tex.get_height())
 		var frame := (int(w.time * 6.0) + w.e_uid[i]) & 1
 		var sz := Vector2(fw, fh) * sc
 		var dst := Rect2((p - Vector2(sz.x * 0.5, sz.y - 6.0 * sc)).floor(), sz)
-		if w.ppos.x < p.x:  # mira hacia el jugador (el sprite mira a la derecha)
+		if w.ppos.x < p.x and w.type_breakable[t] == 0:  # mira hacia el jugador (el sprite mira a la derecha)
 			# Ancho negativo = volteo en el sitio: Godot dibuja en la misma x.
 			dst.size.x = -sz.x
-		var mod := Color(4, 4, 4) if w.e_flash[i] > 0.0 else Color.WHITE
+		var mod := Color.WHITE
+		if w.e_flash[i] > 0.0:
+			mod = Color(4, 4, 4)
+		elif w.freeze_t > 0.0 and w.type_breakable[t] == 0:
+			mod = Color(0.6, 0.8, 1.4)
+			frame = 0
+		elif elite:
+			mod = Color(1.25, 1.1, 0.7)
 		draw_texture_rect_region(tex, dst, Rect2(frame * fw, 0, fw, fh), mod)
 
 
@@ -171,6 +197,10 @@ func _draw_player() -> void:
 	var mod := Color.WHITE
 	if w.hurt_flash > 0.0:
 		mod = Color(1.0, 0.4, 0.4)
+	elif w.shield_t > 0.0:
+		# aforado: brillo dorado (parpadea en los últimos 2 s)
+		if w.shield_t > 2.0 or int(w.time * 8.0) % 2 == 0:
+			mod = Color(1.5, 1.3, 0.6)
 	elif w.invuln > 0.0 and int(w.time * 20.0) % 2 == 0:
 		mod = Color(1, 1, 1, 0.5)
 	draw_texture_rect_region(_player_tex, dst, Rect2(frame * fw, 0, fw, fh), mod)
@@ -210,3 +240,27 @@ func _draw_numbers() -> void:
 		var p := w.n_pos[i].floor()
 		draw_string(_font, p + Vector2(1, 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT_SIZE, Color(UI.C_BORDER, a))
 		draw_string(_font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT_SIZE, Color(1, 1, 1, a))
+
+
+## Flecha en el borde de la pantalla hacia los objetos con "pointer" que no se ven.
+func _draw_pointers() -> void:
+	var half := Vector2(320, 180)
+	var inner := Rect2(w.ppos - half + Vector2(14, 14), half * 2.0 - Vector2(28, 28))
+	for i in w.g_count:
+		var k := w.g_kind[i]
+		if k == 0 or _pointer[k - 1] == 0:
+			continue
+		var p := w.g_pos[i]
+		var d := p - w.ppos
+		if absf(d.x) < half.x - 4.0 and absf(d.y) < half.y - 4.0:
+			continue
+		var s := minf((inner.size.x * 0.5) / maxf(0.001, absf(d.x)), (inner.size.y * 0.5) / maxf(0.001, absf(d.y)))
+		var q := (w.ppos + d * s).floor()
+		var dir := d.normalized()
+		var tip := q + dir * 9.0
+		var side := dir.orthogonal() * 4.0
+		draw_colored_polygon(PackedVector2Array([tip, q + dir * 4.0 + side, q + dir * 4.0 - side]), UI.C_GOLD)
+		var tex := _ptex[k - 1]
+		draw_set_transform(q, 0.0, Vector2(0.75, 0.75))
+		draw_texture(tex, -tex.get_size() * 0.5)
+		draw_set_transform(Vector2.ZERO)

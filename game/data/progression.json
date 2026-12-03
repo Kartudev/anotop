@@ -14,7 +14,15 @@
     {"min": 5,  "sprite": "res://assets/sprites/pickups/voto_5.png"},
     {"min": 1,  "sprite": "res://assets/sprites/pickups/voto_1.png"}
   ],
-  "heal_pickup": {"sprite": "res://assets/sprites/pickups/cafe.png", "heal": 25, "drop_chance": 0.012},
+  "kill_drops": [
+    {"pickup": "cafe", "chance": 0.012},
+    {"pickup": "folleto", "chance": 0.001}
+  ],
+  "elite": {"hp_mult": 5, "scale": 1.5, "drops": {"urna": 1}},
+  "chest": {
+    "rolls": [{"count": 1, "weight": 75}, {"count": 3, "weight": 20}, {"count": 5, "weight": 5}],
+    "fallback": ["tortilla", "sobre"]
+  },
   "fallback_rewards": [
     {"type": "heal", "amount": 30, "name": "Café con leche", "description": "Recuperas 30 de vida.", "icon": "res://assets/sprites/pickups/cafe.png"},
     {"type": "votes", "amount": 0, "name": "Encuesta favorable", "description": "Te subes la moral. No hace nada más.", "icon": "res://assets/sprites/pickups/voto_25.png"}
