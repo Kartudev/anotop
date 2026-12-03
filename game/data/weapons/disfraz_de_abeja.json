@@ -1,18 +1,18 @@
 {
   "id": "disfraz_de_abeja",
   "name": "Disfraz de abeja",
-  "description": "Abejas de su etapa de activista disfrazada: zumban alrededor y pican al que se acerca.",
+  "description": "Abejas de su etapa de activista disfrazada: persiguen al rival más cercano y le pican.",
   "owner": "fumada_colgau",
   "order": 7,
   "icon": "res://assets/sprites/weapons/abeja.png",
   "sprite": "res://assets/sprites/weapons/abeja.png",
-  "kind": "orbit",
-  "base": {"damage": 9, "cooldown": 2.2, "duration": 3.0, "amount": 2, "radius": 34, "rot_speed": 220, "area": 1.0, "hit_interval": 0.5, "knockback": 25},
+  "kind": "pet",
+  "base": {"damage": 7, "cooldown": 1.0, "amount": 2, "speed": 130, "range": 150, "radius": 8, "hit_interval": 0.45, "area": 1.0, "knockback": 10},
   "levels": [
     {"amount": 1, "desc": "+1 abeja"},
-    {"damage": 5, "desc": "+5 daño"},
-    {"duration": 1.0, "radius": 8, "desc": "Zumban más rato y más amplio"},
+    {"damage": 3, "desc": "+3 daño"},
+    {"speed": 25, "desc": "Vuelan más rápido"},
     {"amount": 1, "desc": "+1 abeja"},
-    {"cooldown": -1.0, "damage": 5, "desc": "Enjambre continuo: casi sin descanso, +5 daño"}
+    {"hit_interval": -0.12, "damage": 3, "desc": "Pican más a menudo, +3 daño"}
   ]
 }

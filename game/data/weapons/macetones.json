@@ -1,18 +1,18 @@
 {
   "id": "macetones",
   "name": "Macetones",
-  "description": "Siembras macetones y bloques de hormigón en la calle. Al que se los come, le revientan.",
+  "description": "Siembras macetones y bloques en la calle: el que choca se lleva un golpe. Y ahí se quedan.",
   "owner": "fumada_colgau",
   "order": 3,
   "icon": "res://assets/sprites/weapons/maceton.png",
   "sprite": "res://assets/sprites/weapons/maceton.png",
   "kind": "mine",
-  "base": {"damage": 12, "cooldown": 2.0, "amount": 1, "radius": 22, "trigger": 10, "duration": 10, "max_active": 4, "knockback": 40},
+  "base": {"damage": 10, "cooldown": 2.6, "amount": 1, "radius": 22, "trigger": 12, "duration": 14, "tick": 0.8, "persist": 1, "max_active": 4, "knockback": 90},
   "levels": [
-    {"amount": 1, "max_active": 2, "desc": "+1 macetón"},
-    {"damage": 6, "desc": "+6 daño"},
-    {"radius": 6, "desc": "Revientan más amplio"},
-    {"amount": 1, "max_active": 2, "desc": "+1 macetón"},
-    {"cooldown": -0.5, "damage": 6, "desc": "Más rápido, +6 daño"}
+    {"damage": 5, "desc": "+5 daño"},
+    {"max_active": 2, "desc": "+2 macetones a la vez"},
+    {"duration": 4, "desc": "Duran 4 s más"},
+    {"radius": 6, "damage": 3, "desc": "Más grandes, +3 daño"},
+    {"cooldown": -0.8, "tick": -0.2, "desc": "Más a menudo y se rehacen antes"}
   ]
 }

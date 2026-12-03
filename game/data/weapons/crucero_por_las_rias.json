@@ -4,10 +4,10 @@
   "description": "Fusión: seis yates en dos anillos que no amarran nunca.",
   "owner": "almendro_trunez_frijol",
   "order": 11,
+  "evolved": true,
   "icon": "res://assets/sprites/weapons/yate_oro.png",
   "sprite": "res://assets/sprites/weapons/yate_oro.png",
   "kind": "orbit",
-  "evolved": true,
   "base": {"damage": 28, "cooldown": 1.0, "duration": 1.0, "amount": 6, "rings": 2, "permanent": 1, "radius": 38, "rot_speed": 220, "area": 1.2, "hit_interval": 0.4, "knockback": 40},
   "levels": []
 }

@@ -1,15 +1,15 @@
 {
   "id": "falcon_presidencial",
   "name": "Falcon presidencial",
-  "description": "ULTRA: el avión oficial cruza la pantalla y suelta una alfombra de explosiones a su paso. Viaje institucional.",
+  "description": "ULTRA: el avión oficial cruza la pantalla soltando una alfombra de bombas. Viaje institucional.",
   "owner": "perro_farsez",
   "order": 30,
+  "ultra": true,
+  "requires": 4,
   "icon": "res://assets/sprites/weapons/falcon.png",
   "sprite": "res://assets/sprites/weapons/falcon.png",
   "zone_sprite": "res://assets/sprites/weapons/paquete.png",
   "kind": "line",
-  "ultra": true,
-  "requires": 4,
   "base": {"damage": 55, "cooldown": 2.2, "amount": 2, "speed": 380, "area": 2.0, "knockback": 60, "spread": 70, "bombs": 12, "radius": 36, "delay": 0.15},
   "levels": []
 }

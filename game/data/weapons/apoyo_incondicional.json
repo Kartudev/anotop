@@ -1,18 +1,18 @@
 {
   "id": "apoyo_incondicional",
   "name": "Apoyo incondicional",
-  "description": "Le da la razón al Gobierno israelí antes de que hable, haga lo que haga. Un aura sin matices: daña a todo el que se acerca y lo aparta.",
+  "description": "Le da la razón haga lo que haga: daña al que se acerca y te sostiene con cada golpe.",
   "owner": "sanvago_abrahamscal",
   "order": 6,
   "icon": "res://assets/sprites/weapons/apoyo.png",
   "sprite": "",
   "kind": "aura",
   "colors": ["#3a6ab0", "#e8e8f0"],
-  "base": {"damage": 6, "cooldown": 0.65, "radius": 34, "area": 1.0, "knockback": 40},
+  "base": {"damage": 6, "cooldown": 0.65, "radius": 34, "leech": 0.3, "area": 1.0, "knockback": 40},
   "levels": [
     {"radius": 8, "desc": "Más amplia"},
     {"damage": 3, "desc": "+3 daño"},
-    {"knockback": 30, "desc": "Aparta más fuerte"},
+    {"leech": 0.2, "desc": "Te sostiene más"},
     {"radius": 10, "damage": 2, "desc": "Más amplia, +2 daño"},
     {"cooldown": -0.2, "damage": 3, "desc": "Sin un solo matiz: más a menudo, +3 daño"}
   ]

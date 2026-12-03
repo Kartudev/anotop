@@ -1,0 +1,12 @@
+{
+  "id": "reenviado_muchas_veces",
+  "name": "Reenviado muchas veces",
+  "description": "Fusión: cada bulo que estalla marca a los de alrededor, y esos a los suyos.",
+  "order": 64,
+  "evolved": true,
+  "icon": "res://assets/sprites/weapons/reenviado.png",
+  "sprite": "",
+  "kind": "mark",
+  "base": {"damage": 26, "cooldown": 1.8, "amount": 3, "delay": 1.2, "radius": 34, "range": 220, "contagion": 1, "max_active": 40, "knockback": 30},
+  "levels": []
+}

@@ -1,20 +1,20 @@
 {
   "id": "superilla",
   "name": "Superilla",
-  "description": "Pintas lunares de colores en el asfalto: el que los pisa se atasca y le pican.",
+  "description": "Pintas lunares de colores por donde pasas: el que los pisa se atasca y le pican.",
   "owner": "fumada_colgau",
   "order": 2,
   "icon": "res://assets/sprites/weapons/superilla.png",
   "sprite": "",
-  "kind": "puddle",
+  "kind": "trail",
   "colors": ["#f2c23060", "#4a8ae0"],
-  "base": {"damage": 4, "cooldown": 2.2, "amount": 1, "radius": 22, "duration": 3.0, "tick": 0.4, "slow": 0.3, "max_active": 6},
+  "base": {"damage": 5, "cooldown": 1.0, "radius": 14, "duration": 2.5, "tick": 0.4, "slow": 0.3, "gap": 14, "max_active": 18, "area": 1.0},
   "levels": [
-    {"amount": 1, "desc": "+1 charco"},
-    {"radius": 6, "desc": "Charcos más grandes"},
+    {"duration": 0.8, "desc": "La pintura dura más"},
     {"damage": 3, "desc": "+3 daño"},
-    {"duration": 1.5, "desc": "Duran más"},
-    {"amount": 1, "damage": 3, "desc": "+1 charco, +3 daño"}
+    {"radius": 3, "max_active": 4, "desc": "Lunares más grandes"},
+    {"slow": 0.1, "damage": 2, "desc": "Se atascan más, +2 daño"},
+    {"tick": -0.1, "damage": 3, "desc": "Pican más a menudo, +3 daño"}
   ],
   "evolution": {"with": "macetones", "into": "zona_de_bajas_emisiones"}
 }

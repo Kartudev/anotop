@@ -4,11 +4,11 @@
   "description": "ULTRA: una muralla de caballería barre la pantalla de lado a lado una y otra vez.",
   "owner": "sanvago_abrahamscal",
   "order": 30,
+  "ultra": true,
+  "requires": 4,
   "icon": "res://assets/sprites/weapons/caballero.png",
   "sprite": "res://assets/sprites/weapons/caballero.png",
   "kind": "line",
-  "ultra": true,
-  "requires": 4,
   "base": {"damage": 100, "cooldown": 2.4, "amount": 11, "speed": 260, "area": 2.0, "knockback": 220, "wall": 1, "wall_gap": 34, "aim": 1},
   "levels": []
 }

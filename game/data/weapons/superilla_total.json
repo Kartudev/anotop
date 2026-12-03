@@ -1,15 +1,15 @@
 {
   "id": "superilla_total",
   "name": "Superilla total",
-  "description": "ULTRA: toda la pantalla es una superilla. Los rivales van a paso de peatón y reciben sin parar.",
+  "description": "ULTRA: la pantalla es un damero de superillas que se encienden por turnos. Paso de peatón.",
   "owner": "fumada_colgau",
   "order": 30,
+  "ultra": true,
+  "requires": 4,
   "icon": "res://assets/sprites/weapons/superilla_total.png",
   "sprite": "",
   "kind": "screen",
   "style": "superilla",
-  "ultra": true,
-  "requires": 4,
-  "base": {"damage": 20, "cooldown": 0.5, "slow": 0.6, "slow_time": 0.8, "knockback": 0},
+  "base": {"damage": 40, "cooldown": 0.45, "slow": 0.6, "slow_time": 0.8, "grid": 1, "knockback": 0},
   "levels": []
 }

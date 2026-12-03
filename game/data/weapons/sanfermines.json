@@ -1,13 +1,13 @@
 {
   "id": "sanfermines",
   "name": "Sanfermines",
-  "description": "Fusión: toros que rebotan, y cada rival que cae suelta otro toro. El chiringuito de la fiesta no lo cierra nadie.",
+  "description": "Fusión: toros que rebotan, y cada rival que cae suelta otro toro. El chiringuito, abierto.",
   "owner": "sanvago_abrahamscal",
   "order": 13,
+  "evolved": true,
   "icon": "res://assets/sprites/weapons/toro_oro.png",
   "sprite": "res://assets/sprites/weapons/toro_oro.png",
   "kind": "random",
-  "evolved": true,
   "base": {"damage": 22, "cooldown": 0.9, "amount": 5, "speed": 150, "pierce": 3, "duration": 2.4, "bounces": 3, "bounce_range": 100, "split": 1, "max_active": 40, "area": 1.0, "knockback": 20},
   "levels": []
 }

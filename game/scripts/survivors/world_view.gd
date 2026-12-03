@@ -165,6 +165,10 @@ func _draw_auras() -> void:
 				draw_line(w.ppos, w.ppos + Vector2.RIGHT.rotated(a) * reach, Color(UI.C_PAPER, 0.35), 3.0)
 		elif wp.kind == "screen":
 			_draw_screen_weapon(wp)
+		elif wp.kind == "beam":
+			_draw_beam(wp)
+		elif wp.kind == "barrier":
+			_draw_barrier(wp)
 		elif wp.kind == "orbit":
 			var tex: Texture2D = _shot(wp)
 			if tex:
@@ -175,20 +179,67 @@ func _draw_auras() -> void:
 				draw_set_transform(Vector2.ZERO)
 
 
-## Ultra que golpea toda la pantalla: "superilla" pinta el suelo de lunares de
-## colores (urbanismo táctico); "flash" deja el marco de una foto.
+## Láser: haz grueso del color del arma con el centro blanco.
+func _draw_beam(wp: Weapon) -> void:
+	if wp.beam_dirs.is_empty():
+		return
+	var bc := _colors_of(wp, Color(0.6, 0.85, 1.0), Color.WHITE)
+	var reach := wp.g("range", 130.0) * wp.area(w)
+	var width := wp.g("width", 5.0) * wp.area(w)
+	var flick := 0.8 + 0.2 * sin(w.time * 40.0)
+	for d in wp.beam_dirs:
+		var a := w.ppos + d * 6.0
+		var b := w.ppos + d * reach
+		draw_line(a, b, Color(bc[0], 0.35 * flick), width * 2.0)
+		draw_line(a, b, Color(bc[0], 0.9), maxf(2.0, width))
+		draw_line(a, b, Color(bc[1], 0.95), maxf(1.0, width * 0.35))
+		draw_circle(b, width * 0.8, Color(bc[1], 0.6 * flick))
+
+
+## Barrera: un bloque por carga girando a tu alrededor (destello al parar un golpe).
+func _draw_barrier(wp: Weapon) -> void:
+	var tex := _shot(wp)
+	var bc := _colors_of(wp, Color(0.8, 0.5, 0.3), Color(1, 0.9, 0.7))
+	var n := maxi(0, wp.charges)
+	for k in n:
+		var q := w.ppos + Vector2.RIGHT.rotated(w.time * 1.2 + TAU * k / maxf(1.0, n)) * 15.0
+		if tex:
+			draw_set_transform(q, 0.0, Vector2(0.8, 0.8))
+			draw_texture(tex, -tex.get_size() * 0.5)
+			draw_set_transform(Vector2.ZERO)
+		else:
+			# brazos entrelazados: eslabones del color del arma
+			draw_arc(q, 3.5, 0.0, TAU, 10, bc[0], 2.0)
+	if n > 0:
+		draw_arc(w.ppos, 15.0, 0.0, TAU, 32, Color(bc[1], 0.25), 1.0)
+	if wp.pulse > 0.0:
+		draw_arc(w.ppos, wp.radius(w) * (1.2 - wp.pulse), 0.0, TAU, 32, Color(bc[1], wp.pulse * 3.0), 2.0)
+
+
+## Ultra que golpea toda la pantalla: "superilla" pinta el suelo de un damero de
+## lunares que se encienden por turnos (urbanismo táctico); "flash" deja el
+## marco de una foto.
 func _draw_screen_weapon(wp: Weapon) -> void:
 	var half := Vector2(320, 180)
 	match str(wp.def.get("style", "")):
 		"superilla":
 			var cols := [Color("f2c230"), Color("4a8ae0"), Color("50c050"), Color("e05a8a")]
-			var step := 48.0
-			var o := (w.ppos - half).snapped(Vector2(step, step))
-			var a := 0.16 + wp.pulse * 0.5
-			for y in range(-1, 9):
-				for x in range(-1, 15):
-					var q := o + Vector2(x, y) * step + Vector2(24, 24) * float((x + y) & 1)
-					draw_circle(q, 7.0, Color(cols[(x * 3 + y) & 3], a))
+			var step := Weapon.GRID_CELL
+			var c0 := ((w.ppos - half) / step).floor()
+			var a := 0.1 + wp.pulse * 0.6
+			for y in range(0, 9):
+				for x in range(0, 15):
+					var cx := int(c0.x) + x
+					var cy := int(c0.y) + y
+					var lit := ((cx + cy) & 1) == wp.parity
+					var q := Vector2(cx, cy) * step
+					var col: Color = cols[(cx * 3 + cy) & 3]
+					if lit:
+						# casilla que acaba de pegar: pintada y con lunar
+						draw_rect(Rect2(q + Vector2(3, 3), Vector2(step - 6, step - 6)), Color(col, a * 0.5))
+						draw_circle(q + Vector2(step, step) * 0.5, 7.0, Color(col, 0.3 + a))
+					else:
+						draw_circle(q + Vector2(step, step) * 0.5, 4.0, Color(col, 0.14))
 			# bloques de hormigón pintados en las esquinas de la superilla
 			for k in 4:
 				var c: Vector2 = w.ppos + Vector2(1 if k & 1 else -1, 1 if k & 2 else -1) * (half - Vector2(30, 24))
@@ -255,6 +306,58 @@ func _draw_zones(view: Rect2) -> void:
 				if tex:
 					var p: Vector2 = z.pos - Vector2(0, 120.0 * (1.0 - k))
 					draw_texture(tex, (p - tex.get_size() * 0.5).floor())
+			World.Z_TRAIL:
+				# lunares pintados en el asfalto (colores del arma, alternando)
+				var fade := clampf(z.life / 0.5, 0.0, 1.0)
+				var pc := _colors_of(z.weapon, Color("f2c23060"), Color("4a8ae0"))
+				var col: Color = pc[0] if (int(z.pos.x + z.pos.y) & 16) == 0 else pc[1]
+				draw_circle(z.pos, z.radius * 0.85, Color(col, col.a * fade if col.a < 1.0 else 0.55 * fade))
+				draw_arc(z.pos, z.radius * 0.85, 0.0, TAU, 16, Color(1, 1, 1, 0.25 * fade), 1.0)
+			World.Z_TURRET:
+				var tex := _ztex(z.weapon)
+				var fade := clampf(z.life / 0.4, 0.0, 1.0)
+				if z.weapon.g("heal") > 0.0:
+					draw_arc(z.pos, z.radius, 0.0, TAU, 32, Color(0.5, 1, 0.5, 0.35 * fade), 1.0)
+				if tex:
+					draw_texture(tex, (z.pos - tex.get_size() * 0.5).floor(), Color(1, 1, 1, fade))
+			World.Z_PET:
+				var tex := _shot(z.weapon)
+				if tex:
+					var bob := sin(w.time * 12.0 + z.seed * 5.0) * 1.5
+					var sx := -1.0 if z.vel.x < -0.05 else 1.0
+					draw_set_transform(z.pos + Vector2(0, bob), 0.0, Vector2(sx, 1.0))
+					draw_texture(tex, -tex.get_size() * 0.5)
+					draw_set_transform(Vector2.ZERO)
+			World.Z_VORTEX:
+				# remolino: espirales que giran hacia dentro
+				var vc := _colors_of(z.weapon, Color(0.25, 0.2, 0.4), Color(0.8, 0.7, 1.0))
+				var fade := clampf(z.life / 0.4, 0.0, 1.0) * clampf((z.life0 - z.life) / 0.3, 0.0, 1.0)
+				draw_circle(z.pos, z.radius * 0.95, Color(0, 0, 0, 0.18 * fade))
+				for k in 4:
+					var a0 := -w.time * 4.0 + TAU * k / 4.0
+					var pts := PackedVector2Array()
+					for j in 9:
+						var f := j / 8.0
+						pts.append(z.pos + Vector2.RIGHT.rotated(a0 + f * 2.4) * z.radius * (1.0 - f * 0.85))
+					draw_polyline(pts, Color(vc[k & 1], 0.7 * fade), 2.0)
+				draw_circle(z.pos, 5.0, Color(vc[0], fade))
+				var tex := _shot(z.weapon)
+				if tex:
+					draw_texture(tex, (z.pos - tex.get_size() * 0.5).floor(), Color(1, 1, 1, fade))
+			World.Z_DECOY:
+				# el señuelo, con un aro discontinuo hasta donde atrae
+				var fade := clampf(z.life / 0.4, 0.0, 1.0)
+				var segs := 20
+				for k in segs:
+					if k % 2 == 0:
+						var a0 := TAU * k / segs + w.time * 0.5
+						draw_arc(z.pos, z.trigger, a0, a0 + TAU / segs, 3, Color(UI.C_GOLD, 0.25 * fade), 1.0)
+				var tex := _shot(z.weapon)
+				if tex:
+					var sc := 1.0 + 0.08 * sin(w.time * 8.0)
+					draw_set_transform(z.pos, 0.0, Vector2(sc, sc))
+					draw_texture(tex, -tex.get_size() * 0.5, Color(1, 1, 1, fade))
+					draw_set_transform(Vector2.ZERO)
 			World.Z_NOVA:
 				# cinta a rayas (roja y blanca salvo que el arma diga "colors")
 				var r := z.r_now
@@ -310,6 +413,7 @@ func _draw_enemies(view: Rect2) -> void:
 	var anim := int(w.time * 6.0)
 	var frozen := w.freeze_t > 0.0
 	var px := w.ppos.x
+	var marks := w.marks_active > 0
 	var n := 0
 	for i in w.e_count:
 		var p := w.e_pos[i]
@@ -342,6 +446,16 @@ func _draw_enemies(view: Rect2) -> void:
 		elif elite:
 			mod = Color(1.25, 1.1, 0.7)
 		draw_texture_rect_region(tex, dst, Rect2(frame * fw, 0, fw, fh), mod)
+		if marks and w.e_mark[i] > 0.0:
+			# marcado: diana roja que parpadea más deprisa al acercarse el estallido
+			var blink := w.e_mark[i] > 0.5 or int(w.time * 16.0) % 2 == 0
+			if blink:
+				var c := (p - Vector2(0, fh * sc * 0.5)).floor()
+				draw_arc(c, 6.0, 0.0, TAU, 12, Color(1, 0.2, 0.2, 0.9), 1.0)
+				draw_line(c - Vector2(8, 0), c - Vector2(3, 0), Color(1, 0.2, 0.2, 0.9), 1.0)
+				draw_line(c + Vector2(3, 0), c + Vector2(8, 0), Color(1, 0.2, 0.2, 0.9), 1.0)
+				draw_line(c - Vector2(0, 8), c - Vector2(0, 3), Color(1, 0.2, 0.2, 0.9), 1.0)
+				draw_line(c + Vector2(0, 3), c + Vector2(0, 8), Color(1, 0.2, 0.2, 0.9), 1.0)
 	drawn_enemies = n
 
 
@@ -397,7 +511,7 @@ func _draw_shots() -> void:
 		if tex == null:
 			draw_circle(s.pos, s.radius, UI.C_GOLD)
 			continue
-		var spin := s.weapon.kind == "random" or s.returns or s.weapon.g("bounces") > 0.0
+		var spin := s.weapon.kind == "random" or s.returns or s.walls or s.weapon.g("bounces") > 0.0
 		var rot := s.vel.angle() if not spin else w.time * 12.0
 		if s.weapon.kind == "line" and s.vel.x < -0.01:
 			# los que van hacia la izquierda, en espejo (no boca abajo)

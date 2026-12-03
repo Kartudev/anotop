@@ -7,7 +7,12 @@ extends RefCounted
 ## claves de datos: bounces (rebota), returns (bumerán), split (se multiplica al
 ## matar), back (también dispara hacia atrás). Ver data/README.md.
 ## "line" cruza la pantalla en línea recta (trenes, caballería, el avión que
-## bombardea); "screen" golpea a todo lo que hay en pantalla.
+## bombardea); "screen" golpea a todo lo que hay en pantalla. "beam" es un láser
+## (que barre, apunta o va y viene), "turret" planta torretas, "pet" suelta
+## aliados que persiguen, "vortex" un agujero que atrae, "mark" marca y detona,
+## "trail" deja rastro al andar, "decoy" un señuelo que atrae a los rivales y
+## "barrier" cargas que paran golpes. Regla: no hay dos armas con la misma
+## mecánica (GameData.mechanic_signature).
 
 ## Ángulo (grados) dentro del cual las armas "facing"/"cone" corrigen la puntería.
 const AIM_CONE := 75.0
@@ -15,6 +20,8 @@ const AIM_CONE := 75.0
 const MAX_CHAIN := 24
 ## Distancia (px) desde el punto de paso a la que aparece un cuerpo "line": fuera de la pantalla.
 const LINE_REACH := 460.0
+## Lado de las casillas del damero de "screen" + "grid" (px).
+const GRID_CELL := 48.0
 
 var id := ""
 var def: Dictionary
@@ -35,6 +42,24 @@ var pulse := 0.0
 var live := 0
 ## nova: retrasos de los anillos que quedan por lanzar en esta descarga
 var _pending: Array[float] = []
+## bajas hechas por esta arma (kill_bonus: más daño por cada una)
+var kills := 0
+## barrier: cargas listas y tiempo hasta la siguiente
+var charges := -1
+var _recharge := 0.0
+## beam: direcciones de los haces activos (para dibujar) y su estado
+var beam_dirs: Array[Vector2] = []
+var _beam_ang: Array[float] = []
+var _beam_hit := 0.0
+var _beam_aim := 0.0
+var _phase := 0.0
+## random + spiral: giro acumulado · cone + alternate: lado del próximo golpe
+var _spin := 0.0
+var _side := 1.0
+## trail: dónde se dejó la última mancha
+var _last_drop := Vector2.INF
+## screen + grid: qué casillas del tablero tocan esta vez (0/1)
+var parity := 0
 
 
 func _init(d: Dictionary) -> void:
@@ -70,8 +95,11 @@ func g(key: String, default := 0.0) -> float:
 	return float(s.get(key, default))
 
 
+## Daño con la contundencia del jugador. Con "kill_bonus", cada baja de esta arma
+## suma ese daño (hasta "kill_cap").
 func damage(w) -> float:
-	return g("damage", 1.0) * float(w.stats["might"])
+	var bonus := minf(float(kills) * g("kill_bonus"), g("kill_cap", 999999.0))
+	return (g("damage", 1.0) + bonus) * float(w.stats["might"])
 
 
 func cooldown(w) -> float:
@@ -119,6 +147,22 @@ func update(dt: float, w) -> void:
 		"screen":
 			pulse = maxf(0.0, pulse - dt)
 			_tick(dt, w, _screen)
+		"beam":
+			_beam(dt, w)
+		"turret":
+			_tick(dt, w, _turret)
+		"pet":
+			_pet(w)
+		"vortex":
+			_tick(dt, w, _vortex)
+		"mark":
+			_tick(dt, w, _mark)
+		"trail":
+			_trail(w)
+		"decoy":
+			_tick(dt, w, _decoy)
+		"barrier":
+			_barrier(dt, w)
 
 
 func _tick(dt: float, w, f: Callable) -> void:
@@ -165,8 +209,14 @@ func _fire(w) -> void:
 				if g("back") > 0.0:
 					dirs.append(-aim.rotated(off))
 		"random":
-			for i in n:
-				dirs.append(Vector2.RIGHT.rotated(w.rng.randf() * TAU))
+			if g("spiral") > 0.0:
+				# en espiral: repartidos por igual y girando un poco en cada disparo
+				for i in n:
+					dirs.append(Vector2.RIGHT.rotated(_spin + TAU * i / n))
+				_spin = fmod(_spin + deg_to_rad(g("spiral")), TAU)
+			else:
+				for i in n:
+					dirs.append(Vector2.RIGHT.rotated(w.rng.randf() * TAU))
 	for d in dirs:
 		shoot(w, w.ppos, d)
 
@@ -214,6 +264,9 @@ func orbit_points(w, force := false) -> PackedVector2Array:
 		return out
 	var n := amount(w)
 	var r := radius(w)
+	if g("expand") > 0.0:
+		# se alejan y se acercan: el radio respira entre 0,45 y 1,2 veces
+		r *= 0.45 + 0.75 * (0.5 + 0.5 * sin(w.time * g("expand")))
 	var rings := 2 if g("rings") >= 2.0 and n >= 2 else 1
 	var inner := n if rings == 1 else int(ceil(n / 2.0))
 	for i in inner:
@@ -226,6 +279,12 @@ func orbit_points(w, force := false) -> PackedVector2Array:
 
 func _aura(dt: float, w) -> void:
 	pulse = maxf(0.0, pulse - dt)
+	if g("repel") > 0.0 and (w._frame & 1) == 0:
+		# nadie entra: los que cruzan el borde salen despedidos hacia fuera
+		for e in w.enemies_in_circle(w.ppos, radius(w) * 0.85):
+			if w.type_breakable[w.e_type[e]] == 0:
+				var out: Vector2 = w.e_pos[e] - w.ppos
+				w.e_kb[e] = (out.normalized() if out.length_squared() > 0.01 else Vector2.RIGHT) * g("repel")
 	_cd -= dt
 	if _cd > 0.0:
 		return
@@ -236,7 +295,9 @@ func _aura(dt: float, w) -> void:
 	var mute := g("muffle")
 	var hold := _cd + 0.1
 	var hit := false
+	var n_hit := 0
 	for e in w.enemies_in_circle(w.ppos, radius(w)):
+		n_hit += 1
 		w.damage_enemy(e, dmg, id, (w.e_pos[e] - w.ppos).normalized() * kb)
 		if slow > 0.0:
 			w.slow_enemy(e, slow, hold)
@@ -245,15 +306,34 @@ func _aura(dt: float, w) -> void:
 		hit = true
 	if hit:
 		pulse = 0.15
+	if g("leech") > 0.0 and n_hit > 0:
+		# cada rival tocado te devuelve vida (como mucho 5 por pulso)
+		w.heal(g("leech") * mini(n_hit, 5))
 
 
 ## Rayo encadenado: salta del más cercano al más cercano no tocado. Con
 ## "branch" 2, cada eslabón se divide en dos (árbol).
 func _chain(w) -> void:
+	if g("storm") > 0.0:
+		# tormenta: los rayos caen sobre rivales al azar de toda la pantalla y saltan desde ahí
+		var on: PackedInt32Array = w.enemies_on_screen()
+		if on.is_empty():
+			_cd = 0.15
+			return
+		for k in amount(w):
+			var e0: int = on[w.rng.randi_range(0, on.size() - 1)]
+			if w.e_hp[e0] > 0.0:
+				_chain_from(w, e0, w.e_pos[e0] - Vector2(0, 140))
+		return
 	var first: PackedInt32Array = w.nearest_enemies(w.ppos, 1, g("range", 140.0) * float(w.stats["area"]))
 	if first.is_empty():
 		_cd = 0.15
 		return
+	_chain_from(w, first[0], w.ppos)
+
+
+## Cadena que empieza en el enemigo `e0` (el rayo sale de `origin`).
+func _chain_from(w, e0: int, origin: Vector2) -> void:
 	var max_hits := mini(MAX_CHAIN, 1 + int(g("jumps", 3)))
 	var branch := maxi(1, int(g("branch", 1)))
 	var jump_r := g("jump_range", 70.0) * float(w.stats["area"])
@@ -263,10 +343,9 @@ func _chain(w) -> void:
 	var hit := {}
 	var segs := PackedVector2Array()
 	# cola: [índice, profundidad]
-	var queue: Array = [[first[0], 0]]
-	var e0: int = first[0]
+	var queue: Array = [[e0, 0]]
 	hit[w.e_uid[e0]] = true
-	segs.append(w.ppos)
+	segs.append(origin)
 	segs.append(w.e_pos[e0])
 	var count := 1
 	var head := 0
@@ -303,17 +382,26 @@ func _cone(w) -> void:
 	var reach := g("range", 70.0) * area(w)
 	var half := deg_to_rad(g("angle", 60.0)) * 0.5
 	var full := g("angle", 60.0) >= 360.0
-	var aim := _aim(w, reach)
+	var aims: Array[Vector2] = [_aim(w, reach)]
 	if full:
-		aim = Vector2.RIGHT.rotated(w.time * 6.0)
+		aims = [Vector2.RIGHT.rotated(w.time * 6.0)]
+	elif g("alternate") > 0.0:
+		# tajos en horizontal, un lado y luego el otro (con 2 o más, a los dos lados)
+		aims = [Vector2(_side, 0)]
+		if amount(w) >= 2:
+			aims.append(Vector2(-_side, 0))
+		_side = -_side
 	var dmg := damage(w)
 	var kb := g("knockback")
 	for e in w.enemies_in_circle(w.ppos, reach):
 		var to: Vector2 = w.e_pos[e] - w.ppos
-		if full or to.length_squared() < 1.0 or absf(aim.angle_to(to)) <= half:
-			w.damage_enemy(e, dmg, id, to.normalized() * kb)
-	var pts := PackedVector2Array([w.ppos, aim, Vector2(reach, half if not full else PI)])
-	w.add_fx(World.FX_CONE, pts, 0.18)
+		for aim in aims:
+			if full or to.length_squared() < 1.0 or absf(aim.angle_to(to)) <= half:
+				w.damage_enemy(e, dmg, id, to.normalized() * kb)
+				break
+	for aim in aims:
+		var pts := PackedVector2Array([w.ppos, aim, Vector2(reach, half if not full else PI)])
+		w.add_fx(World.FX_CONE, pts, 0.18)
 
 
 ## Un sitio cerca de un enemigo al azar a `reach` px o menos (o junto al jugador).
@@ -348,6 +436,10 @@ func _mine(w) -> void:
 		z.trigger = g("trigger", 10.0)
 		z.child = int(g("child"))
 		z.t = 0.4  # se arma en 0,4 s
+		if g("persist") > 0.0:
+			# no se gasta: tras cada golpe se rearma en "tick" s
+			z.persist = true
+			z.tick = g("tick", 0.8)
 
 
 ## Golpes desde el cielo: sombra de aviso y, tras "delay" s, daño en área.
@@ -362,6 +454,7 @@ func _strike(w) -> void:
 			p = w.e_pos[cand[w.rng.randi_range(0, cand.size() - 1)]]
 		var z = w.spawn_zone(self, World.Z_STRIKE, p, radius(w), g("delay", 0.6) + 0.25)
 		z.t = g("delay", 0.6)
+		z.child = int(g("cluster"))  # al caer se parte en trozos más pequeños
 
 
 ## Anillos que crecen desde el jugador; "amount" anillos separados "ring_delay" s.
@@ -387,8 +480,12 @@ func _nova(dt: float, w) -> void:
 
 func _ring(w) -> void:
 	var r := radius(w)
-	var z = w.spawn_zone(self, World.Z_NOVA, w.ppos, r, r / maxf(1.0, g("speed", 180.0)))
+	var remote := g("remote") > 0.0
+	# "remote": el anillo brota entre los rivales y se queda allí, no te sigue
+	var at: Vector2 = _target_spot(w, 220.0) if remote else w.ppos
+	var z = w.spawn_zone(self, World.Z_NOVA, at, r, r / maxf(1.0, g("speed", 180.0)))
 	z.r_now = 4.0
+	z.fixed = remote
 
 
 ## Cuerpos que cruzan la pantalla en línea recta y lo atraviesan todo (trenes,
@@ -471,7 +568,14 @@ func _screen(w) -> void:
 	var mute := g("muffle")
 	var dmg := damage(w)
 	var kb := g("knockback")
+	var grid := g("grid") > 0.0
+	parity = 1 - parity
 	for e in w.enemies_on_screen():
+		if grid:
+			# tablero de casillas de GRID_CELL px: cada vez, la mitad (como un damero que se alterna)
+			var c: Vector2 = (w.e_pos[e] / GRID_CELL).floor()
+			if (int(c.x) + int(c.y)) & 1 != parity:
+				continue
 		w.damage_enemy(e, dmg, id, (w.e_pos[e] - w.ppos).normalized() * kb)
 		if slow > 0.0:
 			w.slow_enemy(e, slow, hold)
@@ -480,3 +584,220 @@ func _screen(w) -> void:
 	pulse = 0.35
 	if str(def.get("style", "")) == "flash":
 		w.flash_t = maxf(w.flash_t, 0.12)
+
+
+# ---------------------------------------------------------------------------
+# Mecánicas nuevas: láser, torretas, aliados, agujero, marcas, rastro, señuelo
+# y barrera. Todo lo que queda en el suelo son zonas de World (spawn_zone).
+# ---------------------------------------------------------------------------
+
+## Láser: `amount` haces de `range` px y `width` px de grosor, activos
+## `duration` s y luego descansan `cooldown` s. Golpean cada `hit_interval` s.
+##   por defecto  barren girando a `rot_speed` grados/s (repartidos en círculo).
+##   aim 1        cada haz sigue a uno de los rivales más cercanos.
+##   swing g      van y vienen delante de ti, abriéndose g grados (un péndulo).
+func _beam(dt: float, w) -> void:
+	if active <= 0.0:
+		beam_dirs.clear()
+		_cd -= dt
+		if _cd <= 0.0:
+			active = g("duration", 2.0)
+			_beam_hit = 0.0
+			_beam_aim = 0.0
+		return
+	active -= dt
+	var n := amount(w)
+	var reach := g("range", 130.0) * area(w)
+	while _beam_ang.size() < n:
+		_beam_ang.append(w.facing.angle() + TAU * _beam_ang.size() / n)
+	_phase += deg_to_rad(g("rot_speed", 120.0)) * dt
+	if g("aim") > 0.0:
+		_beam_aim -= dt
+		if _beam_aim <= 0.0:
+			_beam_aim = 0.15
+			var t := _nearest_n(w, w.ppos, reach + 30.0, n)
+			for i in n:
+				var to: Vector2 = (w.e_pos[t[i % t.size()]] - w.ppos) if not t.is_empty() else w.facing
+				_beam_ang[i] = lerp_angle(_beam_ang[i], to.angle(), 0.6)
+	elif g("swing") > 0.0:
+		var half := deg_to_rad(g("swing")) * 0.5
+		var spread := deg_to_rad(g("spread", 30.0))
+		for i in n:
+			var off := (float(i) - float(n - 1) * 0.5) * spread
+			_beam_ang[i] = w.facing.angle() + off + sin(_phase) * half
+	else:
+		for i in n:
+			_beam_ang[i] = _phase + TAU * i / n
+	beam_dirs.clear()
+	for i in n:
+		beam_dirs.append(Vector2.RIGHT.rotated(_beam_ang[i]))
+	# cada tick (un haz rápido no se salta a nadie), pero cada enemigo recibe como
+	# mucho un golpe cada `hit_interval` s
+	var width := g("width", 5.0) * area(w)
+	var step := maxf(8.0, width * 1.6)
+	var interval := g("hit_interval", 0.15)
+	var now: float = w.time
+	var dmg := -1.0
+	var kb := g("knockback")
+	for d in beam_dirs:
+		var k := 0.5
+		while k * step < reach:
+			for e in w.enemies_in_circle(w.ppos + d * (k * step), width):
+				var uid: int = w.e_uid[e]
+				if float(_next_hit.get(uid, -1.0)) > now:
+					continue
+				_next_hit[uid] = now + interval
+				if dmg < 0.0:
+					dmg = damage(w)
+				w.damage_enemy(e, dmg, id, d * kb)
+			k += 1.0
+	if _next_hit.size() > 512:
+		_next_hit.clear()
+	if active <= 0.0:
+		_cd = cooldown(w)
+		beam_dirs.clear()
+
+
+## Hasta `n` enemigos (no rompibles) cerca de `p`, del más cercano al más lejano,
+## mirando solo las casillas de alrededor (barato aunque haya cientos).
+func _nearest_n(w, p: Vector2, reach: float, n: int) -> PackedInt32Array:
+	var best := PackedInt32Array()
+	var best_d := PackedFloat32Array()
+	for e in w.enemies_in_circle(p, reach):
+		if w.type_breakable[w.e_type[e]] == 1:
+			continue
+		var d: float = p.distance_squared_to(w.e_pos[e])
+		var k := best_d.size()
+		while k > 0 and best_d[k - 1] > d:
+			k -= 1
+		if k < n:
+			best_d.insert(k, d)
+			best.insert(k, e)
+			if best.size() > n:
+				best.resize(n)
+				best_d.resize(n)
+	return best
+
+
+## Torretas: planta `amount` a tu lado; duran `duration` s y disparan cada `rate` s
+## al rival más cercano a `range` px (los disparos admiten rebotes, explosión...).
+## "heal" h: mientras estés a menos de `radius` px de una, te cura h vida/s.
+func _turret(w) -> void:
+	for i in amount(w):
+		if live >= _cap():
+			return
+		var z = w.spawn_zone(self, World.Z_TURRET, w.ppos + Vector2.RIGHT.rotated(w.rng.randf() * TAU) * 14.0,
+			radius(w), g("duration", 6.0))
+		z.tick = g("rate", 0.8)
+		z.t = 0.2 + 0.15 * i
+
+
+## Aliados: mantiene `amount` vivos que persiguen al rival más cercano (a `range`
+## px de ti como mucho) a `speed` px/s y muerden cada `hit_interval` s.
+func _pet(w) -> void:
+	var n := amount(w)
+	for i in maxi(0, n - live):
+		var z = w.spawn_zone(self, World.Z_PET, w.ppos + Vector2.RIGHT.rotated(w.rng.randf() * TAU) * 10.0,
+			radius(w), 1.0e9)
+		z.seed = w.rng.randf() * TAU
+
+
+## Agujero: `amount` remolinos sobre los rivales que atraen a `pull` px/s a todo lo
+## que hay en `radius` y dañan cada `tick` s durante `duration` s. "explode" r:
+## al acabar estalla en r px (daño x `burst`, 4 por defecto).
+func _vortex(w) -> void:
+	for i in amount(w):
+		if live >= _cap():
+			return
+		var z = w.spawn_zone(self, World.Z_VORTEX, _target_spot(w, 220.0), radius(w), g("duration", 3.0))
+		z.tick = g("tick", 0.4)
+		z.pull = g("pull", 60.0)
+		z.explode = g("explode") * float(w.stats["area"])
+		z.burst = g("burst", 4.0)
+
+
+## Marcas: marca a `amount` rivales al azar a `range` px; a los `delay` s (o al
+## caer antes) estallan en `radius` px. "contagion": la explosión marca a los de
+## alrededor (reacción en cadena, como mucho `max_active` marcas a la vez).
+func _mark(w) -> void:
+	var cand: PackedInt32Array = w.enemies_in_circle(w.ppos, g("range", 200.0) * float(w.stats["area"]))
+	if cand.is_empty():
+		_cd = 0.2
+		return
+	var n := amount(w)
+	var tries := 0
+	while n > 0 and tries < n * 6:
+		tries += 1
+		var e: int = cand[w.rng.randi_range(0, cand.size() - 1)]
+		if w.type_breakable[w.e_type[e]] == 0 and w.mark_enemy(e, self, g("delay", 1.5)):
+			n -= 1
+
+
+## Rastro: mientras andas, deja una mancha cada `gap` px que daña cada `tick` s
+## durante `duration` s (y ralentiza con `slow`). Quieto no hace nada.
+func _trail(w) -> void:
+	if not w.moving:
+		return
+	var gap := g("gap", 14.0) * area(w)
+	if _last_drop != Vector2.INF and w.ppos.distance_squared_to(_last_drop) < gap * gap:
+		return
+	_last_drop = w.ppos
+	if live >= _cap():
+		return
+	var z = w.spawn_zone(self, World.Z_TRAIL, w.ppos, radius(w), g("duration", 2.5))
+	z.tick = g("tick", 0.4)
+	z.slow = g("slow")
+
+
+## Señuelo: `amount` señuelos cerca de ti durante `duration` s. Los rivales a menos
+## de `range` px van a por él y no a por ti; el que lo toca (`radius` px) recibe
+## daño cada `tick` s. "explode" r: al acabar estalla en r px (daño x `burst`).
+func _decoy(w) -> void:
+	for i in amount(w):
+		if live >= _cap():
+			return
+		var p: Vector2 = w.ppos + Vector2.RIGHT.rotated(w.rng.randf() * TAU) * w.rng.randf_range(50.0, 80.0)
+		var z = w.spawn_zone(self, World.Z_DECOY, p, radius(w), g("duration", 4.0))
+		z.tick = g("tick", 0.5)
+		z.trigger = g("range", 120.0) * area(w)
+		z.explode = g("explode") * float(w.stats["area"])
+		z.burst = g("burst", 4.0)
+
+
+## Barrera: hasta `amount` cargas; cada una para un golpe entero. Se recupera una
+## cada `cooldown` s. Al parar un golpe, empuja a todos a `radius` px con daño;
+## con "reflect" m, en vez de eso devuelve daño x m a los que te están tocando.
+func _barrier(dt: float, w) -> void:
+	pulse = maxf(0.0, pulse - dt)
+	var cap := amount(w)
+	if charges < 0:
+		charges = cap  # empieza con todas
+	if charges >= cap:
+		charges = cap
+		_recharge = cooldown(w)
+		return
+	_recharge -= dt
+	if _recharge <= 0.0:
+		charges += 1
+		_recharge = cooldown(w)
+
+
+## Lo llama World al recibir un golpe de `attacker` (índice de enemigo). Devuelve
+## true si una carga lo para.
+func block(w, attacker := -1) -> bool:
+	if charges <= 0:
+		return false
+	charges -= 1
+	pulse = 0.3
+	var dmg := damage(w)
+	if g("reflect") > 0.0:
+		# se lo devuelve al que pegaba y a los que están pegados a ti
+		var back: Array = [attacker] if attacker >= 0 else []
+		for e in w.enemies_in_circle(w.ppos, w.player_radius + 14.0):
+			if e != attacker:
+				back.append(e)
+		for e in back:
+			w.damage_enemy(e, dmg * g("reflect"), id, (w.e_pos[e] - w.ppos).normalized() * g("knockback"))
+	else:
+		w.blast(w.ppos, radius(w), dmg, id, g("knockback"))
+	return true

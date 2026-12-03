@@ -1,18 +1,19 @@
 {
   "id": "manual_de_resistencia",
   "name": "Manual de resistencia",
-  "description": "Ejemplares de tu libro que giran a tu alrededor y golpean al que se acerca.",
+  "description": "Montas una mesa de firmas: dispara ejemplares de tu libro a todo el que pasa.",
   "owner": "perro_farsez",
   "order": 4,
   "icon": "res://assets/sprites/weapons/libro.png",
   "sprite": "res://assets/sprites/weapons/libro.png",
-  "kind": "orbit",
-  "base": {"damage": 9, "cooldown": 2.5, "duration": 3.0, "amount": 2, "radius": 30, "rot_speed": 200, "area": 1.0, "hit_interval": 0.5, "knockback": 30},
+  "zone_sprite": "res://assets/sprites/weapons/mesa.png",
+  "kind": "turret",
+  "base": {"damage": 8, "cooldown": 4.5, "amount": 1, "duration": 6.0, "rate": 0.7, "range": 150, "speed": 220, "pierce": 1, "radius": 20, "max_active": 2, "area": 1.0, "knockback": 20},
   "levels": [
-    {"amount": 1, "desc": "+1 ejemplar"},
-    {"damage": 5, "desc": "+5 daño"},
-    {"duration": 1.0, "radius": 8, "desc": "Dura más y gira más amplio"},
-    {"amount": 1, "desc": "+1 ejemplar"},
-    {"cooldown": -1.0, "damage": 5, "desc": "Segunda edición: casi sin descanso, +5 daño"}
+    {"rate": -0.15, "desc": "Firma más deprisa"},
+    {"damage": 4, "desc": "+4 daño"},
+    {"amount": 1, "max_active": 1, "desc": "+1 mesa"},
+    {"duration": 2, "desc": "Más tiempo firmando"},
+    {"pierce": 1, "damage": 4, "desc": "Ejemplares que atraviesan, +4 daño"}
   ]
 }

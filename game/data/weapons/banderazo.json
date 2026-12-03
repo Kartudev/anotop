@@ -1,17 +1,17 @@
 {
   "id": "banderazo",
   "name": "Banderazo",
-  "description": "Banderas que ondean a tu alrededor y golpean al que se acerca. En los mítines, todos tienen una; la tuya, más grande.",
+  "description": "Ondeas la bandera a izquierda y derecha, como en todo mitin. Al que pilla, lo barre.",
   "order": 56,
   "icon": "res://assets/sprites/weapons/bandera.png",
-  "sprite": "res://assets/sprites/weapons/bandera.png",
-  "kind": "orbit",
-  "base": {"damage": 10, "cooldown": 2.5, "duration": 3.0, "amount": 2, "radius": 32, "rot_speed": 230, "area": 1.0, "hit_interval": 0.5, "knockback": 30},
+  "sprite": "",
+  "kind": "cone",
+  "base": {"damage": 12, "cooldown": 1.1, "amount": 1, "range": 62, "angle": 70, "alternate": 1, "area": 1.0, "knockback": 70},
   "levels": [
-    {"amount": 1, "desc": "+1 bandera"},
     {"damage": 5, "desc": "+5 daño"},
-    {"duration": 1.0, "radius": 8, "desc": "Ondean más tiempo y más amplio"},
-    {"amount": 1, "desc": "+1 bandera"},
-    {"cooldown": -1.0, "damage": 5, "desc": "Casi sin arriarlas, +5 daño"}
+    {"range": 12, "desc": "Bandera más larga"},
+    {"amount": 1, "desc": "A los dos lados a la vez"},
+    {"angle": 20, "desc": "Ondea más ancho"},
+    {"cooldown": -0.3, "damage": 5, "desc": "Más rápido, +5 daño"}
   ]
 }

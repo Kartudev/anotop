@@ -1,19 +1,19 @@
 {
   "id": "sentada",
   "name": "Sentada en el portal",
-  "description": "Brazos entrelazados a tu alrededor: el que entra en el portal se atasca y se le va la vida.",
+  "description": "Brazos entrelazados: paran cada golpe que te dan y se lo devuelven al que te lo dio.",
   "owner": "fumada_colgau",
   "order": 6,
   "icon": "res://assets/sprites/weapons/cadena_humana.png",
   "sprite": "",
-  "kind": "aura",
+  "kind": "barrier",
   "colors": ["#3aa050", "#c8f0c0"],
-  "base": {"damage": 4, "cooldown": 0.7, "radius": 40, "slow": 0.25, "area": 1.0, "knockback": 0},
+  "base": {"damage": 20, "cooldown": 6.0, "amount": 1, "reflect": 2, "radius": 30, "knockback": 120},
   "levels": [
-    {"slow": 0.1, "desc": "Se atascan más"},
-    {"damage": 3, "desc": "+3 daño"},
-    {"radius": 10, "desc": "La sentada ocupa más acera"},
-    {"slow": 0.1, "damage": 2, "desc": "Aún más atascados, +2 daño"},
-    {"cooldown": -0.25, "damage": 3, "desc": "Más a menudo, +3 daño"}
+    {"amount": 1, "desc": "+1 brazo"},
+    {"damage": 10, "desc": "+10 daño"},
+    {"cooldown": -1.2, "desc": "Se rehacen antes"},
+    {"reflect": 1, "desc": "Devuelven más"},
+    {"amount": 1, "desc": "+1 brazo"}
   ]
 }

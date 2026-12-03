@@ -20,6 +20,8 @@ func _initialize() -> void:
 	test_weapon_levels()
 	for wid in db.weapons:
 		test_weapon_kills(wid)
+	test_unique_mechanics()
+	test_new_mechanics()
 	test_bounce()
 	test_chain()
 	test_boomerang()
@@ -58,6 +60,7 @@ func _initialize() -> void:
 		test_simulated_run(str(ch["id"]))
 	test_performance()
 	test_performance_evolved()
+	test_performance_new_mechanics()
 	test_performance_cap()
 
 
@@ -175,12 +178,19 @@ func test_weapon_kills(wid: String) -> void:
 		pos = Vector2(6, 0)  # justo encima de donde caen los sobres
 	elif kind == "nova":
 		pos = Vector2(minf(60.0, w.weapons[0].radius(w) - 5.0), 0)
+	elif kind == "barrier":
+		pos = Vector2(8, 0)  # pegado al jugador: la barrera para su golpe y le devuelve
 	var ring: bool = kind in ["random", "orbit", "line"]
 	for k in 6:
 		w.spawn_enemy("troll", pos.rotated(TAU * k / 6.0) if ring else pos)
 	for i in 600:
-		w.step(1.0 / 60.0, Vector2.ZERO)
-		w.e_pos[0] = pos if w.e_count > 0 else Vector2.ZERO
+		# el rastro solo se deja andando: va y viene por encima del enemigo
+		var mv := Vector2(1.0 if (i / 20) % 2 == 0 else -1.0, 0) if kind == "trail" else Vector2.ZERO
+		w.step(1.0 / 60.0, mv)
+		if kind == "barrier" and w.weapons[0].charges == 0:
+			w.weapons[0].charges = 1  # sin esperar a que se recargue
+		if kind != "decoy":  # al señuelo tiene que poder ir andando
+			w.e_pos[0] = pos if w.e_count > 0 else Vector2.ZERO
 		if w.kills > 0:
 			break
 	check(w.kills > 0, "arma %s (%s) mata a un enemigo cercano" % [wid, kind])
@@ -210,9 +220,321 @@ func hit_count(w: World) -> int:
 	return n
 
 
+## REGLA PERMANENTE: no hay dos armas con la misma mecánica (comunes,
+## específicas, fusiones y ultras). "Misma mecánica" = mismo kind y mismos
+## interruptores de comportamiento (GameData.MECHANIC_FLAGS) activos a su nivel
+## máximo; los números (daño, recarga, cantidad, velocidad, radio...), los estados
+## secundarios (slow, muffle) y lo visual no cuentan. Si este test falla, el arma
+## nueva es un re-skin de otra: dale un kind o un comportamiento distinto.
+func test_unique_mechanics() -> void:
+	var seen := {}
+	var dups: Array = []
+	for id in db.weapons:
+		var sig := GameData.mechanic_signature(db.weapons[id])
+		if seen.has(sig):
+			dups.append("%s = %s (%s)" % [id, seen[sig], sig])
+		seen[sig] = id
+	check(dups.is_empty(), "ninguna arma repite la mecánica de otra %s" % [dups])
+	check(seen.size() == db.weapons.size(), "%d armas, %d mecánicas" % [db.weapons.size(), seen.size()])
+	# solo números distintos = misma mecánica
+	var z: Dictionary = db.weapons["zasca"].duplicate(true)
+	z["base"]["damage"] = 99
+	z["base"]["amount"] = 5
+	z["base"]["slow"] = 0.5
+	z["sprite"] = ""
+	check(GameData.mechanic_signature(z) == GameData.mechanic_signature(db.weapons["zasca"]),
+		"cambiar solo números, estados o el dibujo no cambia la mecánica")
+	# un interruptor que se gana al subir de nivel cuenta
+	var z2: Dictionary = db.weapons["zasca"].duplicate(true)
+	z2["levels"] = z2["levels"] + [{"homing": 90, "desc": "x"}]
+	check(GameData.mechanic_signature(z2) == "facing+homing", "un interruptor ganado en un nivel cuenta (%s)" % GameData.mechanic_signature(z2))
+	check(GameData.mechanic_signature({"kind": "cone", "base": {"angle": 360}}) == "cone+full", "angle 360 es el abanico en redondo")
+	check(GameData.mechanic_signature({"kind": "orbit", "base": {"rings": 1}}) == "orbit", "rings 1 no es doble anillo")
+	# la validación rechaza un re-skin
+	var bad := GameData.new()
+	bad.stats = db.stats
+	bad.passives = db.passives
+	bad.characters = db.characters
+	bad.progression = db.progression
+	bad.enemies = db.enemies
+	bad.stages = db.stages
+	bad.weapons = db.weapons.duplicate(true)
+	var copy: Dictionary = db.weapons["tasa_turistica"].duplicate(true)
+	copy["id"] = "tasa_de_basuras"
+	copy["name"] = "Tasa de basuras"
+	copy["base"]["damage"] = 30
+	copy.erase("evolution")
+	bad.weapons["tasa_de_basuras"] = copy
+	bad._validate()
+	check(" ".join(bad.errors).contains("misma mecánica (nearest+bounces)"), "la validación detecta un re-skin (%s)" % [bad.errors])
+
+
+## Un mundo de pruebas con enemigos que no se mueven nada.
+func frozen_world(wid: String, points: Array, hp := 1000.0) -> World:
+	var w := still_world(wid, points, hp)
+	w.type_speed.fill(0.0)
+	return w
+
+
+func run(w: World, secs: float, move := Vector2.ZERO) -> void:
+	for i in int(secs * 60.0):
+		w.step(1.0 / 60.0, move)
+
+
+func dmg_of(w: World, i: int) -> float:
+	return 1000.0 - w.e_hp[i]
+
+
+## Cada mecánica nueva hace lo que dice (una comprobación por interruptor o kind).
+func test_new_mechanics() -> void:
+	# teledirigido: dispara a la derecha y alcanza a uno que está fuera de la línea
+	var w := frozen_world("stop_desahucios", [Vector2(70, 45)])
+	w.weapons[0]._cd = 99.0
+	w.weapons[0].shoot(w, w.ppos, Vector2.RIGHT)
+	run(w, 1.5)
+	check(dmg_of(w, 0) > 0.0, "homing: la pancarta gira y alcanza al rival")
+	var w0 := frozen_world("carta_a_la_ciudadania", [Vector2(70, 45)])
+	w0.weapons[0]._cd = 99.0
+	w0.weapons[0].shoot(w0, w0.ppos, Vector2.RIGHT)
+	run(w0, 1.5)
+	check(dmg_of(w0, 0) <= 0.0, "sin homing, el disparo recto no le da")
+	# se divide al dar
+	w = frozen_world("bulo", [Vector2(40, 0), Vector2(75, -18), Vector2(75, 18), Vector2(80, 0)])
+	run(w, 1.2)
+	var hit := 0
+	for i in 4:
+		if dmg_of(w, i) > 0.0:
+			hit += 1
+	check(hit >= 3, "fork: el bulo se reenvía y alcanza a varios (%d)" % hit)
+	# se para y sale lanzado
+	w = frozen_world("cinco_dias_de_reflexion", [Vector2(150, 0)])
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	var stopped := false
+	for i in 50:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		for sh in w.shots:
+			if sh.vel.length() < 20.0:
+				stopped = true
+	run(w, 1.5)
+	check(stopped and dmg_of(w, 0) > 0.0, "pause: las cartas se paran a reflexionar y luego llegan")
+	# estalla al dar: salpica a los de al lado
+	w = frozen_world("toma_de_posesion", [Vector2(60, 0), Vector2(60, 22), Vector2(60, -22)])
+	w.weapons[0].s["amount"] = 1.0
+	run(w, 0.6)
+	check(dmg_of(w, 1) > 0.0 and dmg_of(w, 2) > 0.0, "explode: el cohete salpica a los de al lado")
+	# crece al avanzar
+	w = frozen_world("gorras_de_importacion", [])
+	w.weapons[0].shoot(w, w.ppos, Vector2.RIGHT)
+	var a0: float = w.shots[0].area
+	run(w, 0.5)
+	check(not w.shots.is_empty() and w.shots[0].area > a0 * 1.3, "grow: la gorra crece según avanza")
+	# rebota en los bordes de la pantalla
+	w = frozen_world("colchon_nuevo", [])
+	w.weapons[0]._cd = 99.0
+	w.weapons[0].shoot(w, w.ppos, Vector2.RIGHT)
+	run(w, 3.0)
+	check(not w.shots.is_empty() and absf(w.shots[0].pos.x) < World.SCREEN_HALF.x + 10.0, "walls: el colchón rebota y sigue en pantalla")
+	# en espiral: cada ráfaga gira
+	w = frozen_world("gaviotas", [])
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	var d1: Vector2 = w.shots[0].vel.normalized()
+	w.shots.clear()
+	w.weapons[0]._cd = 0.0
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	var d2: Vector2 = w.shots[0].vel.normalized()
+	check(absf(rad_to_deg(d1.angle_to(d2)) - 25.0) < 1.0, "spiral: las gaviotas giran 25° por ráfaga")
+	# órbita que se aleja y se acerca
+	w = frozen_world("geometria_variable", [])
+	w.weapons[0].active = 5.0
+	var radii := []
+	for t in [0.0, 0.7, 1.4]:
+		w.time = t
+		radii.append((w.weapons[0].orbit_points(w)[0] - w.ppos).length())
+	check(absf(radii[0] - radii[1]) > 5.0 or absf(radii[1] - radii[2]) > 5.0, "expand: los apoyos se alejan y se acercan %s" % [radii])
+	# crece con las bajas
+	w = frozen_world("nomina_publica", [])
+	var dmg0: float = w.weapons[0].damage(w)
+	w.weapons[0].kills = 100
+	check(w.weapons[0].damage(w) > dmg0 + 4.0, "kill_bonus: con cada baja cobras más")
+	w.weapons[0].kills = 100000
+	check(w.weapons[0].damage(w) <= (w.weapons[0].g("damage") + w.weapons[0].g("kill_cap")) * float(w.stats["might"]) + 0.01, "kill_bonus tiene tope")
+	var wk := frozen_world("nomina_publica", [Vector2(30, 0)], 1.0)
+	wk.weapons[0].active = 3.0
+	run(wk, 1.0)
+	check(wk.weapons[0].kills >= 1, "las bajas se apuntan al arma que las hace")
+	# aura que cura
+	w = frozen_world("apoyo_incondicional", [Vector2(20, 0), Vector2(-20, 0)])
+	w.hp = 10.0
+	w.stats["regen"] = 0.0
+	run(w, 1.0)
+	check(w.hp > 10.5, "leech: el apoyo incondicional te sostiene (%.1f)" % w.hp)
+	# aura que no deja entrar
+	w = frozen_world("zona_de_bajas_emisiones", [Vector2(30, 0)])
+	run(w, 0.5)
+	check(w.e_pos[0].length() > 45.0, "repel: el que entra en la ZBE sale despedido (%.0f px)" % w.e_pos[0].length())
+	# a un lado y al otro
+	w = frozen_world("banderazo", [Vector2(40, 0), Vector2(-40, 0)])
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	var right_first := dmg_of(w, 0) > 0.0 and dmg_of(w, 1) <= 0.0
+	run(w, 1.2)
+	check(right_first and dmg_of(w, 1) > 0.0, "alternate: la bandera barre un lado y luego el otro")
+	# rayos que caen al azar en la pantalla, lejos del alcance normal
+	w = frozen_world("encuesta_de_cocina", [Vector2(260, 140)])
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check(dmg_of(w, 0) > 0.0, "storm: la encuesta llama a uno lejano de la pantalla")
+	# en racimo
+	w = frozen_world("covadonga", [Vector2(60, 0)])
+	w.weapons[0].s["amount"] = 1.0
+	run(w, 0.65)
+	check(w.zones.size() >= 4, "cluster: la peña se parte en pedruscos (%d zonas)" % w.zones.size())
+	# descarrila
+	w = frozen_world("caos_ferroviario", [])
+	w.weapons[0].s["crash"] = 0.0
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	var v0: Vector2 = w.shots[0].vel
+	var sh0 = w.shots[0]
+	run(w, 1.8)
+	check(sh0.turned and absf(v0.angle_to(sh0.vel)) > 0.5, "derail: el tren cambia de vía a mitad de camino")
+	# minas que no se gastan
+	w = frozen_world("macetones", [])
+	run(w, 0.5)
+	var mz = w.zones[0]
+	w.spawn_enemy("tertuliano", mz.pos + Vector2(4, 0), 100.0)
+	w.type_speed.fill(0.0)
+	var booms := 0
+	for i in 150:
+		var was: bool = mz.done
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		w.e_pos[0] = mz.pos + Vector2(4, 0)
+		if w.fx.size() > 0 and w.fx[w.fx.size() - 1].t > w.fx[w.fx.size() - 1].t0 - 0.02:
+			booms += 1
+	check(booms >= 2 and w.zones.has(mz), "persist: el macetón golpea varias veces y ahí se queda (%d)" % booms)
+	# anillo que brota entre los rivales
+	w = frozen_world("marea_violeta", [Vector2(150, 60)])
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check(not w.zones.is_empty() and w.zones[0].pos.distance_to(w.ppos) > 100.0, "remote: la ola brota entre los rivales")
+	run(w, 1.0, Vector2(1, 0))
+	check(w.zones.is_empty() or w.zones[0].pos.distance_to(Vector2(150, 60)) < 5.0, "remote: y no te sigue")
+	# damero: cada vez, la mitad de las casillas
+	w = frozen_world("superilla_total", [Vector2(24, 24), Vector2(72, 24)])
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check((dmg_of(w, 0) > 0.0) != (dmg_of(w, 1) > 0.0), "grid: el damero golpea solo una de dos casillas vecinas")
+	run(w, 0.5)
+	check(dmg_of(w, 0) > 0.0 and dmg_of(w, 1) > 0.0, "grid: y la siguiente vez, la otra")
+	# láser que barre, que apunta y que va y viene
+	w = frozen_world("puertas_giratorias", [Vector2(50, 0), Vector2(0, 50), Vector2(-50, 0), Vector2(0, -50)])
+	run(w, 2.0)
+	hit = 0
+	for i in 4:
+		if dmg_of(w, i) > 0.0:
+			hit += 1
+	check(hit == 4, "beam: las puertas giratorias barren a todos los de alrededor (%d)" % hit)
+	w = frozen_world("motosierra", [Vector2(-50, 0)])
+	run(w, 0.6)
+	check(dmg_of(w, 0) > 0.0, "beam + aim: la motosierra va a por el de detrás")
+	w = frozen_world("ni_si_ni_no", [Vector2(70, 40), Vector2(70, -40), Vector2(-70, 0)])
+	run(w, 2.0)
+	check(dmg_of(w, 0) > 0.0 and dmg_of(w, 1) > 0.0 and dmg_of(w, 2) <= 0.0, "beam + swing: va y viene por delante y no toca detrás")
+	# torreta
+	w = frozen_world("manual_de_resistencia", [Vector2(110, 0)])
+	run(w, 1.5)
+	check(w.zones.size() >= 1 and w.zones[0].mode == World.Z_TURRET, "turret: monta la mesa de firmas")
+	check(dmg_of(w, 0) > 0.0, "turret: la mesa dispara al que pasa")
+	w = frozen_world("obra_social", [])
+	w.hp = 10.0
+	w.stats["regen"] = 0.0
+	run(w, 1.0)
+	check(w.hp > 11.0, "turret + heal: el local de obra social te cura cerca (%.1f)" % w.hp)
+	# aliados que persiguen
+	w = frozen_world("disfraz_de_abeja", [Vector2(110, 0)])
+	run(w, 2.0)
+	check(dmg_of(w, 0) > 0.0, "pet: las abejas van a por el rival y le pican")
+	check(w.weapons[0].live == int(w.weapons[0].amount(w)), "pet: siempre hay tantas abejas como su cantidad")
+	# agujero que atrae
+	w = frozen_world("comision_de_investigacion", [Vector2(80, 0), Vector2(110, 10)])
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	var c: Vector2 = w.zones[0].pos
+	var far := 0 if w.e_pos[0].distance_to(c) > w.e_pos[1].distance_to(c) else 1
+	var d0 := w.e_pos[far].distance_to(c)
+	run(w, 1.0)
+	check(w.e_pos[far].distance_to(c) < d0 - 10.0, "vortex: la comisión se los traga hacia el centro (%.0f -> %.0f)" % [d0, w.e_pos[far].distance_to(c)])
+	w = frozen_world("internacional_patriota", [Vector2(80, 0)])
+	run(w, 2.0)
+	var before := dmg_of(w, 0)
+	run(w, 1.0)
+	check(dmg_of(w, 0) - before > w.weapons[0].damage(w) * 3.0, "vortex + explode: al acabar la cumbre, ¡pum!")
+	# marca y detona
+	w = frozen_world("escrache", [Vector2(60, 0)])
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check(w.e_mark[0] > 0.0 and w.marks_active == 1, "mark: el escrache señala al rival")
+	check(dmg_of(w, 0) <= 0.0, "mark: al principio no le hace nada")
+	run(w, 1.6)
+	check(dmg_of(w, 0) > 0.0 and w.marks_active == 0, "mark: a los pocos segundos estalla")
+	w = frozen_world("escrache", [Vector2(60, 0), Vector2(70, 0)], 5.0)
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	var marked := 0 if w.e_mark[0] > 0.0 else 1
+	w.damage_enemy(marked, 999.0, "")
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check(w.kills >= 2, "mark: si el marcado cae antes, estalla ya y se lleva al de al lado (%d bajas)" % w.kills)
+	w = frozen_world("reenviado_muchas_veces", [Vector2(60, 0), Vector2(85, 0), Vector2(110, 0), Vector2(135, 0), Vector2(160, 0)])
+	w.weapons[0].s["amount"] = 1.0
+	w.weapons[0].s["range"] = 70.0
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	var spread := 0
+	for i in 150:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+	for i in 5:
+		if dmg_of(w, i) > 0.0:
+			spread += 1
+	check(spread >= 4, "contagion: la marca se contagia por la fila (%d de 5)" % spread)
+	# rastro al andar
+	w = frozen_world("superilla", [])
+	run(w, 1.0)
+	check(w.zones.is_empty(), "trail: quieto no pinta")
+	run(w, 1.0, Vector2(1, 0))
+	check(w.zones.size() >= 3, "trail: andando deja lunares (%d)" % w.zones.size())
+	# señuelo: los rivales van a por él
+	w = still_world("cortina_de_humo", [])
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	var lure: Vector2 = w.zones[0].pos
+	w.spawn_enemy("troll", lure + (lure - w.ppos).normalized() * 40.0)
+	var gap0 := w.e_pos[0].distance_to(lure)
+	run(w, 0.5)
+	check(w.e_pos[0].distance_to(lure) < gap0 - 10.0 and w.e_pos[0].distance_to(w.ppos) > 30.0, "decoy: el rival va a por la cortina y no a por ti")
+	w = frozen_world("cierre_de_chiringuitos", [])
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	w.spawn_enemy("tertuliano", w.zones[0].pos + Vector2(20, 0), 1000.0 / float(w.etypes[w.etype_idx["tertuliano"]]["hp"]))
+	w.type_speed.fill(0.0)
+	run(w, 3.2)
+	check(dmg_of(w, 0) >= w.weapons[0].damage(w) * 4.0, "decoy + explode: al cerrar el chiringuito, estalla")
+	# barrera
+	w = new_world()
+	quiet(w)
+	w.weapons.clear()
+	w.add_weapon("levantar_un_muro")
+	w.spawn_enemy("cacique", Vector2(7, 0))
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	var hp_full := float(w.stats["max_hp"])
+	check(w.hp >= hp_full - 0.01 and w.weapons[0].charges == 0, "barrier: el muro para el primer golpe entero")
+	check(w.e_pos[0].length() > 7.5 or w.e_kb[0].length() > 50.0, "barrier: y aparta al que pegaba")
+	w.invuln = 0.0
+	w.e_pos[0] = Vector2(7, 0)
+	w.e_kb[0] = Vector2.ZERO
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check(w.hp < hp_full, "barrier: sin cargas, el golpe entra")
+	w = new_world()
+	quiet(w)
+	w.weapons.clear()
+	w.add_weapon("sentada")
+	w.spawn_enemy("cacique", Vector2(7, 0))
+	var chp := w.e_hp[0]
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check(w.e_hp[0] < chp and w.hp >= float(w.stats["max_hp"]) - 0.01, "barrier + reflect: la sentada para el golpe y se lo devuelve")
+
+
 ## La pelota rebota y toca a varios enemigos en fila.
 func test_bounce() -> void:
-	var w := still_world("planeadora", [Vector2(40, 0), Vector2(90, 0), Vector2(140, 0), Vector2(190, 0)])
+	var w := still_world("tasa_turistica", [Vector2(40, 0), Vector2(90, 0), Vector2(140, 0), Vector2(190, 0)])
 	var hp0 := w.e_hp.duplicate()
 	for i in 120:
 		w.step(1.0 / 60.0, Vector2.ZERO)
@@ -220,7 +542,7 @@ func test_bounce() -> void:
 	for i in 4:
 		if w.e_hp[i] < hp0[i]:
 			touched += 1
-	check(touched >= 3, "la planeadora rebota entre varios enemigos (%d tocados)" % touched)
+	check(touched >= 3, "la tasa turística rebota entre varios enemigos (%d tocados)" % touched)
 
 
 ## El rayo salta a los enemigos cercanos entre sí y no a uno lejano; la fusión se ramifica.
@@ -308,7 +630,7 @@ func test_mine_and_puddle_slow() -> void:
 
 ## El muro golpea una vez a cada uno al crecer; «Resistir es vencer» protege.
 func test_nova_and_shield() -> void:
-	var w := still_world("levantar_un_muro", [Vector2(50, 0), Vector2(-70, 0)])
+	var w := still_world("si_se_puede", [Vector2(50, 0), Vector2(-70, 0)])
 	var hp0 := w.e_hp.duplicate()
 	for i in 60:
 		w.step(1.0 / 60.0, Vector2.ZERO)
@@ -389,22 +711,20 @@ func test_arsenals() -> void:
 		check(ars.size() >= 7, "%s tiene al menos 7 armas específicas (%d)" % [cid, ars.size()])
 		check(ars.has(str(ch["start_weapon"])), "%s empieza con un arma específica suya" % cid)
 		var shapes := {}
+		var kinds := {}
 		var fusions := 0
 		for id in ars:
 			var d: Dictionary = db.weapons[id]
 			check(not GameData.is_common(d), "%s: %s no es común" % [cid, id])
-			var shape := str(d["kind"])
-			if d["base"].get("bounces", 0) > 0:
-				shape += "+rebote"
-			if d["base"].get("returns", 0) > 0:
-				shape += "+bumerán"
-			shapes[shape] = true
+			shapes[GameData.mechanic_signature(d)] = true
+			kinds[str(d["kind"])] = true
 			var evo: Dictionary = d.get("evolution", {})
 			if not evo.is_empty():
 				fusions += 1
 				check(str(db.weapons[str(evo["with"])].get("owner", "")) == cid, "%s: la compañera de %s es suya" % [cid, id])
 				check(str(db.weapons[str(evo["into"])].get("owner", "")) == cid, "%s: la fusión de %s es suya" % [cid, id])
-		check(shapes.size() == ars.size(), "%s: sus %d armas disparan de formas distintas (%s)" % [cid, ars.size(), shapes.keys()])
+		check(shapes.size() == ars.size(), "%s: sus %d armas tienen mecánicas distintas (%s)" % [cid, ars.size(), shapes.keys()])
+		check(kinds.size() >= 6, "%s: sus armas usan al menos 6 tipos de disparo distintos (%d)" % [cid, kinds.size()])
 		check(fusions == 3, "%s tiene 3 fusiones (%d)" % [cid, fusions])
 		var w := new_world(cid)
 		check(w.ultra_id() != "", "%s tiene ultra fusión" % cid)
@@ -1277,6 +1597,36 @@ func test_performance_evolved() -> void:
 	print("  rendimiento fusiones: %.2f ms por tick con %d enemigos, %d disparos, %d zonas" % [ms, w.e_count, w.shots.size(), w.zones.size()])
 	check(w.zones.size() <= World.MAX_ZONES, "las zonas respetan su tope")
 	check(ms < 12.0, "un tick con 14 fusiones y 600 enemigos tarda menos de 12 ms en escritorio (%.2f)" % ms)
+
+
+## Las mecánicas nuevas juntas (láseres, torretas, aliados, agujeros, marcas en
+## cadena, rastro, señuelos, barrera...) al máximo con 900 enemigos.
+func test_performance_new_mechanics() -> void:
+	var w := new_world("fumada_colgau", 13)
+	quiet(w)
+	w.god = true
+	w.weapons.clear()
+	for id in ["puertas_giratorias", "motosierra", "ni_si_ni_no", "obra_social", "disfraz_de_abeja",
+			"comision_de_investigacion", "internacional_patriota", "reenviado_muchas_veces", "superilla",
+			"cortina_de_humo", "zona_de_bajas_emisiones", "consejo_de_administracion", "cinco_dias_de_reflexion",
+			"bulo", "encuesta_de_cocina", "covadonga", "marea_violeta", "superilla_total", "sentada"]:
+		var wp := w.add_weapon(id)
+		for k in 8:
+			wp.level_up()
+	for i in 900:
+		w.spawn_enemy(["troll", "tertuliano", "cacique"][i % 3], Vector2.RIGHT.rotated(i * 0.7) * (40.0 + i * 0.35), 400.0)
+	for i in 600:
+		w.step(1.0 / 60.0, Vector2(1, 0).rotated(i * 0.01))
+	var t0 := Time.get_ticks_usec()
+	var n := 180
+	for i in n:
+		w.step(1.0 / 60.0, Vector2(1, 0).rotated(i * 0.01))
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / n
+	print("  rendimiento mecánicas nuevas: %.2f ms por tick con %d enemigos, %d disparos, %d zonas, %d marcas" % [
+		ms, w.e_count, w.shots.size(), w.zones.size(), w.marks_active])
+	check(w.zones.size() <= World.MAX_ZONES, "las zonas respetan su tope con las mecánicas nuevas")
+	check(w.marks_active <= 64, "las marcas en cadena tienen tope (%d)" % w.marks_active)
+	check(ms < 12.0, "un tick con 19 armas nuevas al máximo y cientos de enemigos tarda menos de 12 ms (%.2f)" % ms)
 
 
 # ---------------------------------------------------------------------------

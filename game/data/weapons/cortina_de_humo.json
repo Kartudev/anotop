@@ -1,18 +1,18 @@
 {
   "id": "cortina_de_humo",
   "name": "Cortina de humo",
-  "description": "Una polémica nueva para tapar la de ayer: un aura que daña poco a poco a todo el que se acerca.",
+  "description": "Una polémica nueva para tapar la de ayer: los rivales van a por ella y no a por ti.",
   "order": 54,
   "icon": "res://assets/sprites/weapons/humo.png",
-  "sprite": "",
-  "kind": "aura",
+  "sprite": "res://assets/sprites/weapons/humo.png",
+  "kind": "decoy",
   "colors": ["#8a8a90", "#d0d0d8"],
-  "base": {"damage": 5, "cooldown": 0.6, "radius": 34, "area": 1.0, "knockback": 10},
+  "base": {"damage": 4, "cooldown": 6.0, "amount": 1, "duration": 4.0, "radius": 16, "range": 110, "tick": 0.5, "max_active": 2, "area": 1.0, "knockback": 10},
   "levels": [
-    {"radius": 8, "desc": "Polémica más amplia"},
+    {"duration": 1, "desc": "La polémica dura 1 s más"},
     {"damage": 3, "desc": "+3 daño"},
-    {"cooldown": -0.15, "desc": "Una polémica nueva más a menudo"},
-    {"radius": 10, "damage": 2, "desc": "Más amplia, +2 daño"},
-    {"damage": 4, "desc": "+4 daño"}
+    {"range": 30, "desc": "Atrae desde más lejos"},
+    {"amount": 1, "max_active": 1, "desc": "+1 cortina"},
+    {"cooldown": -1.5, "desc": "Una polémica más a menudo"}
   ]
 }

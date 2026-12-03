@@ -1,0 +1,18 @@
+{
+  "id": "colchon_nuevo",
+  "name": "Colchón nuevo",
+  "description": "Lo primero al llegar, cambiar el colchón. Sale hacia donde miras y rebota en los bordes.",
+  "owner": "perro_farsez",
+  "order": 8,
+  "icon": "res://assets/sprites/weapons/colchon.png",
+  "sprite": "res://assets/sprites/weapons/colchon.png",
+  "kind": "facing",
+  "base": {"damage": 14, "cooldown": 2.6, "amount": 1, "speed": 200, "pierce": 99, "duration": 3.5, "walls": 1, "max_active": 4, "area": 1.1, "knockback": 40, "spread": 20},
+  "levels": [
+    {"damage": 6, "desc": "+6 daño"},
+    {"duration": 1, "desc": "Rebota 1 s más"},
+    {"amount": 1, "max_active": 2, "desc": "+1 colchón"},
+    {"area": 0.3, "desc": "De matrimonio"},
+    {"cooldown": -0.6, "damage": 4, "desc": "Más a menudo, +4 daño"}
+  ]
+}

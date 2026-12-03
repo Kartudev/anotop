@@ -1,18 +1,18 @@
 {
   "id": "nomina_publica",
   "name": "Nómina pública",
-  "description": "Nóminas que giran a tu alrededor. Distintos cargos y fundaciones, siempre el mismo pagador: lo público. Cotizado fuera de la política: nada.",
+  "description": "Nóminas que giran a tu alrededor; con cada rival que cae, cobras más. Cotizado fuera: nada.",
   "owner": "sanvago_abrahamscal",
   "order": 7,
   "icon": "res://assets/sprites/weapons/nomina.png",
   "sprite": "res://assets/sprites/weapons/nomina.png",
   "kind": "orbit",
-  "base": {"damage": 9, "cooldown": 2.4, "duration": 3.0, "amount": 2, "radius": 30, "rot_speed": 210, "area": 1.0, "hit_interval": 0.5, "knockback": 25},
+  "base": {"damage": 8, "cooldown": 2.4, "duration": 3.0, "amount": 2, "radius": 30, "rot_speed": 210, "area": 1.0, "hit_interval": 0.5, "knockback": 25, "kill_bonus": 0.05, "kill_cap": 20},
   "levels": [
     {"amount": 1, "desc": "+1 cargo"},
-    {"damage": 5, "desc": "+5 daño"},
+    {"kill_bonus": 0.03, "desc": "Más plus por cada baja"},
     {"duration": 1.0, "radius": 8, "desc": "Contrato más largo y más amplio"},
     {"amount": 1, "desc": "+1 cargo"},
-    {"cooldown": -1.0, "damage": 5, "desc": "Encadena cargos sin descanso, +5 daño"}
+    {"cooldown": -1.0, "kill_cap": 10, "desc": "Encadena cargos sin descanso; el plus llega más alto"}
   ]
 }

@@ -1,18 +1,18 @@
 {
   "id": "geometria_variable",
   "name": "Geometría variable",
-  "description": "Una descarga que salta de un rival a otro, sean del color que sean. Hoy con unos, mañana con los de enfrente.",
+  "description": "Tus apoyos giran a tu alrededor y se alejan o se acercan según convenga.",
   "owner": "perro_farsez",
   "order": 7,
   "icon": "res://assets/sprites/weapons/geometria.png",
-  "sprite": "",
-  "kind": "chain",
-  "base": {"damage": 12, "cooldown": 1.5, "jumps": 4, "range": 140, "jump_range": 80, "falloff": 0.15, "knockback": 5},
+  "sprite": "res://assets/sprites/weapons/geometria.png",
+  "kind": "orbit",
+  "base": {"damage": 10, "cooldown": 2.4, "duration": 3.5, "amount": 2, "radius": 44, "expand": 2.0, "rot_speed": 200, "hit_interval": 0.5, "area": 1.0, "knockback": 30},
   "levels": [
-    {"jumps": 1, "desc": "Pacta con 1 más"},
+    {"amount": 1, "desc": "+1 apoyo"},
     {"damage": 5, "desc": "+5 daño"},
-    {"jump_range": 20, "desc": "Pacta con los de más lejos"},
-    {"jumps": 2, "desc": "Pacta con 2 más"},
-    {"cooldown": -0.4, "damage": 5, "falloff": -0.1, "desc": "Más a menudo, +5 daño, no pierde fuerza"}
+    {"duration": 1, "desc": "Más rato a tu lado"},
+    {"radius": 10, "desc": "Se alejan más"},
+    {"amount": 1, "damage": 3, "desc": "+1 apoyo, +3 daño"}
   ]
 }

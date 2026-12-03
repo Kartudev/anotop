@@ -1,0 +1,12 @@
+{
+  "id": "consejo_de_administracion",
+  "name": "Consejo de administración",
+  "description": "Fusión: sillones del consejo que giran sin descanso, se alejan y vuelven. Vitalicio.",
+  "order": 65,
+  "evolved": true,
+  "icon": "res://assets/sprites/weapons/sillon.png",
+  "sprite": "res://assets/sprites/weapons/sillon.png",
+  "kind": "orbit",
+  "base": {"damage": 22, "cooldown": 1.0, "duration": 1.0, "amount": 5, "permanent": 1, "expand": 2.2, "radius": 50, "rot_speed": 200, "hit_interval": 0.35, "area": 1.2, "knockback": 40},
+  "levels": []
+}

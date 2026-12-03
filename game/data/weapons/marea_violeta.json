@@ -1,14 +1,14 @@
 {
   "id": "marea_violeta",
   "name": "Marea violeta",
-  "description": "Fusión: cuatro gritos seguidos, en violeta, que crecen hasta media pantalla. Alcaldía feminista, todas a una.",
+  "description": "Fusión: cuatro olas violetas brotan entre los rivales y crecen hasta arrasar. Todas a una.",
   "owner": "fumada_colgau",
   "order": 13,
+  "evolved": true,
   "icon": "res://assets/sprites/weapons/marea_violeta.png",
   "sprite": "",
   "kind": "nova",
   "colors": ["#8a3ab0", "#f0c0f0"],
-  "evolved": true,
-  "base": {"damage": 36, "cooldown": 2.2, "amount": 4, "radius": 150, "speed": 220, "ring_delay": 0.3, "knockback": 110},
+  "base": {"damage": 36, "cooldown": 2.2, "amount": 4, "radius": 110, "speed": 200, "ring_delay": 0.35, "remote": 1, "knockback": 110},
   "levels": []
 }

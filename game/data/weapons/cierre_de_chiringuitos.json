@@ -1,18 +1,18 @@
 {
   "id": "cierre_de_chiringuitos",
   "name": "Cierre de chiringuitos",
-  "description": "Chiringuitos que caen del cielo sobre los rivales. Promete cerrarlos todos; los conoce bien por dentro.",
+  "description": "Abre un chiringuito de cebo: los rivales acuden en tropel y lo cierra con todos dentro.",
   "owner": "sanvago_abrahamscal",
   "order": 4,
   "icon": "res://assets/sprites/weapons/chiringuito.png",
   "sprite": "res://assets/sprites/weapons/chiringuito.png",
-  "kind": "strike",
-  "base": {"damage": 14, "cooldown": 2.5, "amount": 2, "radius": 20, "delay": 0.6, "knockback": 30},
+  "kind": "decoy",
+  "base": {"damage": 6, "cooldown": 5.5, "amount": 1, "duration": 3.0, "radius": 16, "range": 120, "tick": 0.5, "explode": 55, "burst": 5, "max_active": 2, "area": 1.0, "knockback": 30},
   "levels": [
-    {"amount": 1, "desc": "+1 chiringuito"},
-    {"damage": 6, "desc": "+6 daño"},
-    {"radius": 6, "desc": "Salpica más"},
-    {"amount": 2, "desc": "+2 chiringuitos"},
-    {"cooldown": -0.6, "damage": 6, "desc": "Más a menudo, +6 daño"}
+    {"explode": 10, "desc": "Cierre más sonado"},
+    {"damage": 3, "desc": "+3 daño"},
+    {"amount": 1, "max_active": 1, "desc": "+1 chiringuito"},
+    {"range": 30, "desc": "Atrae desde más lejos"},
+    {"cooldown": -1.5, "desc": "Abre (y cierra) más a menudo"}
   ]
 }

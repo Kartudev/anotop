@@ -4,11 +4,11 @@
   "description": "Fusión: tres muros seguidos y, mientras se levantan, nadie te toca.",
   "owner": "perro_farsez",
   "order": 13,
+  "evolved": true,
   "icon": "res://assets/sprites/weapons/muro_oro.png",
   "sprite": "",
   "kind": "nova",
   "colors": ["#f2c230", "#a04a2a"],
-  "evolved": true,
   "base": {"damage": 36, "cooldown": 2.2, "amount": 3, "radius": 130, "speed": 220, "ring_delay": 0.3, "knockback": 110, "shield": 1},
   "levels": []
 }

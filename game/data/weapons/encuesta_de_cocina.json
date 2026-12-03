@@ -1,0 +1,17 @@
+{
+  "id": "encuesta_de_cocina",
+  "name": "Encuesta de cocina",
+  "description": "Llamadas al azar por toda la pantalla: el que contesta se lleva la descarga y la pasa.",
+  "order": 59,
+  "icon": "res://assets/sprites/weapons/encuesta.png",
+  "sprite": "",
+  "kind": "chain",
+  "base": {"damage": 13, "cooldown": 1.8, "amount": 2, "storm": 1, "jumps": 2, "jump_range": 60, "falloff": 0.2, "knockback": 5},
+  "levels": [
+    {"amount": 1, "desc": "+1 llamada"},
+    {"damage": 5, "desc": "+5 daño"},
+    {"jumps": 1, "desc": "La pasa a uno más"},
+    {"amount": 1, "desc": "+1 llamada"},
+    {"cooldown": -0.5, "damage": 4, "desc": "Más a menudo, +4 daño"}
+  ]
+}

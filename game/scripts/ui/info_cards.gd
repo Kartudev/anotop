@@ -22,7 +22,7 @@ static func weapon(db: GameData, id: String, level: int, width: int, pstats: Dic
 		tags.append("Nv %d/%d" % [level, db.weapon_max_level(id)])
 	elif level == 0 and not InfoText.is_fusion(d):
 		tags.append("%d niveles" % db.weapon_max_level(id))
-	tags.append(str(InfoText.KIND_NAMES.get(str(d.get("kind", "")), d.get("kind", ""))))
+	tags.append(InfoText.mechanic_name(d))
 	tags.append("Común" if InfoText.is_common(d) else _owner_name(db, d))
 	v.add_child(_header(str(d.get("icon", "")), str(d.get("name", id)), " · ".join(tags), width,
 		Color("c890e0") if d.get("ultra", false) else UI.C_GOLD))

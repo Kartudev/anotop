@@ -92,6 +92,27 @@ MAREA = ["...kkk...", "..kgggk..", ".kggwggk.", "kgggggggk", "kgkgkgkgk", "kkkkk
 SUPERILLA_TOTAL = ["kkkkkkkkkkk", "kyy.bb.ggyk", "kyy.bb.gg.k", "k.........k", "kmm.yy.bbmk", "kmm.yy.bb.k",
                    "k.........k", "kgg.mm.yygk", "kgg.mm.yy.k", "kkkkkkkkkkk"]
 
+# --- Arsenal de mecánicas únicas (armas nuevas y las que cambiaron de mecánica)
+BULO = [".kkkkkkk.", "kwwwwwwwk", "kwwwrwwwk", "kwwwrwwwk", "kwwwwwwwk", "kwwwrwwwk", ".kkkkwkkk", "....kwk..",
+        "....kk..."]
+ENCUESTA = ["..kkkkk..", ".kbbbrrk.", "kbbbbrrrk", "kbbbbrrrk", "kbbbkkkkk", "kbbbyyyyk", ".kbbyyyk.", "..kkkkk.."]
+PUERTAS = ["..kkkkk..", ".kcckcck.", "kcccwccck", "kccckccck", "kkkkkkkkk", "kccckccck", "kcccwccck", ".kcckcck.",
+           "..kkkkk.."]
+REENVIADO = [".kk...kk...", ".kwk..kwk..", "..kwk..kwk.", "...kwk..kwk", "..kwk..kwk.", ".kwk..kwk..", ".kk...kk..."]
+SILLON = [".kkkkkkk.", "krrrrrrrk", "krRRRRRrk", "krRRRRRrk", "kkkkkkkkk", "krrrrrrrk", "kkkkkkkkk", ".kn...nk."]
+COLCHON = [".kkkkkkkkkkkk.", "kwbwwbwwbwwbwk", "kwwwwwwwwwwwwk", "kwbwwbwwbwwbwk", ".kkkkkkkkkkkk.",
+           ".kn........nk."]
+MONEDA = ["..kkkkk..", ".kbbbwwk.", "kbbbbwwwk", "kbbkbwkwk", "kbbbbwwwk", ".kbbbwwk.", "..kkkkk.."]
+NI_SI_NI_NO = ["..kkkkk..", ".kmmmwwk.", "kmmkmwwwk", "kmkmkwkwk", "kmmmmwkwk", ".kmmmwwk.", "..kkkkk.."]
+MOTOSIERRA = [".kkkk...........", "kooook.kkkkkkk..", "koooookksssssskk", "kooooooksSsSsSsk",
+              "koooookksssssskk", ".kkkkk..kkkkkkk."]
+COHETE = ["..kk.......", ".kyrkkkkk..", "kyrrwwwwwk.", "kyrrwbbwwwk", "kyrrwwwwwk.", ".kyrkkkkk..", "..kk......."]
+PENA = ["...kkkk...", "..ksssSk..", ".kssssSSk.", "kssSssSSSk", "ksssssSSSk", ".kkkkkkkk."]
+MESA = ["..kkkk......", ".krrrwk.....", ".krrrwk.....", "kkkkkkkkkkkk", "knnnnnnnnnnk", "kkkkkkkkkkkk",
+        ".kn......nk.", ".kn......nk.", ".kk......kk."]
+LOCAL = ["kkkkkkkkkkkk", "kgwgwgwgwgwk", "kkkkkkkkkkkk", ".kwwwwwwwwk.", ".kwccwwnnwk.", ".kwccwwnnwk.",
+         ".kwwwwwnnwk.", ".kkkkkkkkkk."]
+
 WEAPONS = {
     # Perro Farsez
     "carta": CARTA, "carta_oro": recolor(CARTA, GOLD | {"r": "r"}),
@@ -116,6 +137,10 @@ WEAPONS = {
     # Comunes (sin dueño): las que eran de alguien conservan su dibujo
     "humo": HUMO, "escrache": PUNO, "maleta": MALETA, "maleta_oro": recolor(MALETA, {"b": "y"}),
     "comision": COMISION,
+    # Arsenal de mecánicas únicas
+    "bulo": BULO, "encuesta": ENCUESTA, "puertas": PUERTAS, "reenviado": REENVIADO, "sillon": SILLON,
+    "colchon": COLCHON, "depende": MONEDA, "ni_si_ni_no": NI_SI_NI_NO, "motosierra": MOTOSIERRA,
+    "cohete": COHETE, "pena": PENA, "mesa": MESA, "local": LOCAL,
 }
 
 

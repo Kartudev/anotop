@@ -1,7 +1,7 @@
 {
   "id": "alta_velocidad",
   "name": "Alta velocidad",
-  "description": "Trenes que cruzan la pantalla en línea recta y arrollan a todo el que pilla la vía. A veces dos van por la misma vía de frente.",
+  "description": "Trenes que cruzan la pantalla y arrollan a todo el que pilla la vía. A veces, dos de frente.",
   "owner": "perro_farsez",
   "order": 2,
   "icon": "res://assets/sprites/weapons/tren.png",

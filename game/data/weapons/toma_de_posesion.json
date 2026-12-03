@@ -1,13 +1,13 @@
 {
   "id": "toma_de_posesion",
   "name": "Toma de posesión",
-  "description": "Fusión: invitado (de pie, al fondo) a la toma de posesión del amigo americano. Gorras gigantes a puñados que lo atraviesan todo.",
+  "description": "Fusión: fuegos artificiales de la toma de posesión del amigo americano. Estallan en los rivales.",
   "owner": "sanvago_abrahamscal",
   "order": 11,
-  "icon": "res://assets/sprites/weapons/gorra_oro.png",
-  "sprite": "res://assets/sprites/weapons/gorra_oro.png",
-  "kind": "facing",
   "evolved": true,
-  "base": {"damage": 30, "cooldown": 0.55, "amount": 4, "speed": 300, "pierce": 25, "duration": 0.9, "area": 1.8, "knockback": 80, "spread": 34},
+  "icon": "res://assets/sprites/weapons/cohete.png",
+  "sprite": "res://assets/sprites/weapons/cohete.png",
+  "kind": "nearest",
+  "base": {"damage": 28, "cooldown": 0.9, "amount": 4, "speed": 260, "pierce": 1, "duration": 1.6, "explode": 34, "area": 1.3, "knockback": 40, "spread": 18},
   "levels": []
 }

@@ -13,14 +13,53 @@ extends RefCounted
 
 const DATA := "res://data"
 const WEAPON_KINDS := ["nearest", "facing", "random", "orbit", "aura", "chain", "cone", "puddle", "mine",
-	"strike", "nova", "line", "screen"]
+	"strike", "nova", "line", "screen", "beam", "turret", "pet", "vortex", "mark", "trail", "decoy", "barrier"]
 ## Claves de nivel de arma que se suman a "base" (desc es solo texto). Ver data/README.md.
 const WEAPON_KEYS := ["damage", "cooldown", "amount", "speed", "pierce", "duration", "area", "knockback",
 	"spread", "radius", "rot_speed", "hit_interval",
 	"bounces", "bounce_range", "returns", "heal_on_return", "split", "back", "max_active",
 	"permanent", "rings", "slow", "muffle", "range", "jumps", "jump_range", "falloff", "branch", "angle",
-	"tick", "trigger", "child", "delay", "ring_delay", "shield",
-	"aim", "wall", "wall_gap", "crash", "crash_radius", "crash_damage", "bombs", "slow_time"]
+	"tick", "trigger", "child", "delay", "ring_delay", "shield", "burst",
+	"aim", "wall", "wall_gap", "crash", "crash_radius", "crash_damage", "bombs", "slow_time",
+	"homing", "fork", "pause", "explode", "grow", "walls", "spiral", "kill_bonus", "kill_cap",
+	"leech", "repel", "alternate", "storm", "cluster", "derail", "persist", "remote", "grid",
+	"expand", "swing", "width", "rate", "heal", "contagion", "pull", "reflect", "gap"]
+
+## REGLA: no hay dos armas con la misma mecánica. La mecánica de un arma es su
+## "kind" más los interruptores de comportamiento de MECHANIC_FLAGS que lleva
+## activos (distintos de 0) a su nivel máximo. Los números (daño, recarga,
+## cantidad, velocidad, radio, área, atraviesa, duración...), los estados
+## secundarios (slow, muffle) y lo visual (sprite, colors, style) NO cuentan:
+## dos armas que solo se diferencian en eso son la misma mecánica (un re-skin).
+## Ver mechanic_signature() y la validación.
+const PROJECTILE_FLAGS := ["bounces", "returns", "heal_on_return", "split", "homing", "fork", "pause",
+	"explode", "grow", "walls"]
+const MECHANIC_FLAGS := {
+	"nearest": PROJECTILE_FLAGS,
+	"facing": PROJECTILE_FLAGS + ["back"],
+	"random": PROJECTILE_FLAGS + ["spiral"],
+	"orbit": ["permanent", "rings", "expand"],
+	"aura": ["leech", "repel"],
+	"chain": ["branch", "storm"],
+	"cone": ["full", "alternate"],
+	"puddle": [],
+	"mine": ["child", "persist"],
+	"strike": ["cluster"],
+	"nova": ["shield", "remote"],
+	"line": ["crash", "aim", "wall", "bombs", "derail"],
+	"screen": ["grid"],
+	"beam": ["aim", "swing"],
+	"turret": PROJECTILE_FLAGS + ["heal"],
+	"pet": [],
+	"vortex": ["explode"],
+	"mark": ["contagion"],
+	"trail": [],
+	"decoy": ["explode"],
+	"barrier": ["reflect"],
+}
+## Interruptores que valen para cualquier kind.
+const ANY_FLAGS := ["kill_bonus"]
+
 ## Efectos de los objetos del mapa (data/pickups). Ver data/README.md.
 const PICKUP_EFFECTS := ["heal", "votes", "level", "magnet", "nuke", "freeze", "invuln", "chest"]
 
@@ -71,6 +110,37 @@ func pickup_list() -> Array:
 ## Arma común (de todos): sin "owner". Las fusiones de dos comunes también lo son.
 static func is_common(w: Dictionary) -> bool:
 	return str(w.get("owner", "")) == ""
+
+
+## Mecánica de un arma: "kind" + interruptores activos a su nivel máximo, p. ej.
+## "nearest+bounces" o "line+aim+wall". Es lo que no puede repetirse entre armas.
+## "rings" cuenta desde 2 y "angle" >= 360 cuenta como "full" (círculo completo).
+static func mechanic_signature(w: Dictionary) -> String:
+	var kind := str(w.get("kind", ""))
+	var v := {}
+	var base: Dictionary = w.get("base", {})
+	for k in base:
+		v[k] = float(base[k])
+	for lv in w.get("levels", []):
+		for k in lv:
+			if k != "desc":
+				v[k] = float(v.get(k, 0.0)) + float(lv[k])
+	var flags: Array = []
+	for f in MECHANIC_FLAGS.get(kind, []) + ANY_FLAGS:
+		var on := false
+		match f:
+			"full":
+				on = float(v.get("angle", 0.0)) >= 360.0
+			"rings":
+				on = float(v.get("rings", 0.0)) >= 2.0
+			"branch":
+				on = float(v.get("branch", 0.0)) >= 2.0
+			_:
+				on = absf(float(v.get(f, 0.0))) > 0.0001
+		if on:
+			flags.append(f)
+	flags.sort()
+	return "+".join([kind] + flags)
 
 
 ## Armas ESPECÍFICAS de un personaje ("owner" = su id), sin fusiones ni ultra,
@@ -171,6 +241,12 @@ func _ordered(d: Dictionary) -> Array:
 	return arr
 
 
+func _sorted_keys(d: Dictionary) -> Array:
+	var keys: Array = d.keys()
+	keys.sort()
+	return keys
+
+
 # ---------------------------------------------------------------------------
 # Validación: los errores impiden jugar con ese dato; los avisos no.
 # ---------------------------------------------------------------------------
@@ -251,6 +327,14 @@ func _validate() -> void:
 				errors.append("%s: la fusión '%s' debe llevar \"evolved\": true" % [where, into])
 			elif str(weapons[into].get("owner", "")) != owner:
 				errors.append("%s: la fusión '%s' es de otro personaje (o común/específica mezcladas)" % [where, into])
+	# una mecánica, un arma (ver MECHANIC_FLAGS)
+	var sigs := {}
+	for id in _sorted_keys(weapons):
+		var sig := mechanic_signature(weapons[id])
+		if sigs.has(sig):
+			errors.append("arma %s: misma mecánica (%s) que '%s'. Cada arma debe hacer algo distinto: cambia su kind o sus interruptores de comportamiento, no solo los números" % [id, sig, sigs[sig]])
+		else:
+			sigs[sig] = id
 	var targets := {}
 	for id in weapons:
 		var into := str(weapons[id].get("evolution", {}).get("into", ""))

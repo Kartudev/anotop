@@ -188,6 +188,7 @@ func _text(db: GameData, id: String, req: String, known: bool, kind: String, acc
 	top.custom_minimum_size.x = w
 	v.add_child(top)
 	v.add_child(UI.styled(req, "DimLabel", w))
+	v.add_child(UI.styled("Mecánica: " + InfoText.mechanic_name(d), "DimLabel", w))
 	var desc := str(d.get("description", ""))
 	for p in ["Fusión: ", "ULTRA: "]:
 		if desc.begins_with(p):

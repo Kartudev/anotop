@@ -1,0 +1,19 @@
+{
+  "id": "puertas_giratorias",
+  "name": "Puertas giratorias",
+  "description": "Dos puertas giratorias barren a tu alrededor: del escaño al consejo y vuelta.",
+  "order": 60,
+  "icon": "res://assets/sprites/weapons/puertas.png",
+  "sprite": "",
+  "kind": "beam",
+  "colors": ["#a0c8e0", "#ffffff"],
+  "base": {"damage": 7, "cooldown": 2.5, "duration": 2.5, "amount": 2, "range": 70, "width": 5, "rot_speed": 150, "hit_interval": 0.2, "area": 1.0, "knockback": 20},
+  "levels": [
+    {"damage": 3, "desc": "+3 daño"},
+    {"duration": 0.8, "desc": "Giran más rato"},
+    {"range": 15, "desc": "Puertas más anchas"},
+    {"amount": 1, "desc": "+1 hoja"},
+    {"cooldown": -0.7, "damage": 3, "desc": "Más a menudo, +3 daño"}
+  ],
+  "evolution": {"with": "banderazo", "into": "consejo_de_administracion"}
+}

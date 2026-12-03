@@ -1,7 +1,7 @@
 {
   "id": "no_me_consta",
   "name": "No me consta",
-  "description": "Un aura de no saber nada: daña poco a poco y los que entran pegan más flojo. No sabías a qué se dedicaban.",
+  "description": "Un aura de no saber nada: daña poco a poco y los que entran pegan más flojo. No te consta.",
   "order": 53,
   "icon": "res://assets/sprites/weapons/interrogante.png",
   "sprite": "",

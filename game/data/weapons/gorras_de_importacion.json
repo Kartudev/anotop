@@ -1,13 +1,13 @@
 {
   "id": "gorras_de_importacion",
   "name": "Gorras de importación",
-  "description": "Gorras rojas traídas de la última convención conservadora del otro lado del charco. Hacia donde miras, atraviesan a varios. «Make Spain great again».",
+  "description": "Gorras rojas de la convención de allí, hacia donde miras: crecen según avanzan. Great again.",
   "owner": "sanvago_abrahamscal",
   "order": 1,
   "icon": "res://assets/sprites/weapons/gorra.png",
   "sprite": "res://assets/sprites/weapons/gorra.png",
   "kind": "facing",
-  "base": {"damage": 12, "cooldown": 0.95, "amount": 1, "speed": 280, "pierce": 3, "duration": 0.75, "area": 1.0, "knockback": 35, "spread": 16},
+  "base": {"damage": 10, "cooldown": 1.0, "amount": 1, "speed": 230, "pierce": 3, "duration": 1.0, "grow": 1.2, "area": 0.9, "knockback": 35, "spread": 16},
   "levels": [
     {"amount": 1, "desc": "+1 gorra"},
     {"damage": 6, "desc": "+6 daño"},

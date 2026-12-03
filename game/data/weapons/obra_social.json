@@ -1,13 +1,14 @@
 {
   "id": "obra_social",
   "name": "Obra social",
-  "description": "Fusión: cuatro pancartas que lo atraviesan todo, ida y vuelta. Al volver te dan techo y te curan.",
+  "description": "Fusión: abres un local de obra social que dispara pancartas y te cura si estás cerca.",
   "owner": "fumada_colgau",
   "order": 11,
+  "evolved": true,
   "icon": "res://assets/sprites/weapons/pancarta_oro.png",
   "sprite": "res://assets/sprites/weapons/pancarta_oro.png",
-  "kind": "nearest",
-  "evolved": true,
-  "base": {"damage": 26, "cooldown": 0.8, "amount": 4, "speed": 240, "pierce": 12, "duration": 1.6, "returns": 1, "heal_on_return": 1, "area": 1.6, "knockback": 35, "spread": 40},
+  "zone_sprite": "res://assets/sprites/weapons/local.png",
+  "kind": "turret",
+  "base": {"damage": 20, "cooldown": 3.5, "amount": 1, "duration": 9.0, "rate": 0.35, "range": 170, "speed": 240, "pierce": 3, "radius": 46, "heal": 2.5, "max_active": 2, "area": 1.2, "knockback": 30},
   "levels": []
 }

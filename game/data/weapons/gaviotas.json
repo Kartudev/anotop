@@ -1,18 +1,18 @@
 {
   "id": "gaviotas",
   "name": "Gaviotas",
-  "description": "Las gaviotas del cartel electoral salen volando en todas direcciones y picotean a quien pillan.",
+  "description": "Las gaviotas del cartel salen volando en espiral a tu alrededor y picotean a quien pillan.",
   "owner": "almendro_trunez_frijol",
   "order": 7,
   "icon": "res://assets/sprites/weapons/gaviota.png",
   "sprite": "res://assets/sprites/weapons/gaviota.png",
   "kind": "random",
-  "base": {"damage": 8, "cooldown": 1.3, "amount": 2, "speed": 150, "pierce": 3, "duration": 2.2, "area": 1.0, "knockback": 15},
+  "base": {"damage": 8, "cooldown": 0.9, "amount": 3, "speed": 150, "pierce": 3, "duration": 2.0, "spiral": 25, "area": 1.0, "knockback": 15},
   "levels": [
     {"amount": 1, "desc": "+1 gaviota"},
     {"damage": 4, "desc": "+4 daño"},
-    {"amount": 2, "desc": "+2 gaviotas"},
-    {"cooldown": -0.35, "desc": "Vuelan más a menudo"},
-    {"damage": 6, "pierce": 3, "desc": "+6 daño, atraviesan a 3 más"}
+    {"pierce": 2, "desc": "Picotean a 2 más"},
+    {"amount": 1, "desc": "+1 gaviota"},
+    {"cooldown": -0.25, "damage": 3, "desc": "Más a menudo, +3 daño"}
   ]
 }

@@ -242,7 +242,7 @@ func _weapon_blurb(db: GameData, wid: String, is_start: bool, w: int) -> Control
 	top.add_theme_constant_override("separation", UI.S1)
 	top.add_child(UI.image(str(d.get("icon", "")), 1))
 	top.add_child(UI.label(str(d["name"]), false, UI.C_GOLD))
-	var tags: Array = [str(InfoText.KIND_NAMES.get(str(d.get("kind", "")), d.get("kind", "")))]
+	var tags: Array = [InfoText.mechanic_name(d)]
 	if is_start:
 		tags.push_front("Inicial")
 	if InfoText.is_common(d):

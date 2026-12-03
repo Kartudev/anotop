@@ -1,13 +1,13 @@
 {
   "id": "covadonga",
   "name": "Covadonga",
-  "description": "Fusión: cargas de cuatro caballos enormes, una tras otra, sin dudar ni un segundo. Desde aquí empieza todo.",
+  "description": "Fusión: peñas que caen del monte sobre los rivales y se parten en pedruscos. Aquí empieza todo.",
   "owner": "sanvago_abrahamscal",
   "order": 12,
-  "icon": "res://assets/sprites/weapons/caballo_oro.png",
-  "sprite": "res://assets/sprites/weapons/caballo_oro.png",
-  "kind": "line",
   "evolved": true,
-  "base": {"damage": 40, "cooldown": 1.2, "amount": 4, "speed": 320, "area": 2.0, "knockback": 160, "spread": 80, "aim": 1},
+  "icon": "res://assets/sprites/weapons/pena.png",
+  "sprite": "res://assets/sprites/weapons/pena.png",
+  "kind": "strike",
+  "base": {"damage": 40, "cooldown": 1.6, "amount": 3, "radius": 30, "delay": 0.6, "cluster": 4, "knockback": 60},
   "levels": []
 }

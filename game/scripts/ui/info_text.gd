@@ -14,8 +14,35 @@ const KIND_NAMES := {
 	"nearest": "Al más cercano", "facing": "Hacia donde miras", "random": "En direcciones al azar",
 	"orbit": "Órbita", "aura": "Aura", "chain": "Rayo encadenado", "cone": "Golpe en abanico",
 	"puddle": "Charcos", "mine": "Minas", "strike": "Golpes desde el cielo", "nova": "Anillos",
-	"line": "Cruza la pantalla", "screen": "Toda la pantalla",
+	"line": "Cruza la pantalla", "screen": "Toda la pantalla", "beam": "Láser", "turret": "Torretas",
+	"pet": "Aliados que persiguen", "vortex": "Agujero que atrae", "mark": "Marca y detona",
+	"trail": "Rastro al andar", "decoy": "Señuelo", "barrier": "Barrera que para golpes",
 }
+
+## Nombre de cada interruptor de comportamiento (GameData.MECHANIC_FLAGS): junto
+## con el kind forman la mecánica del arma, que no se repite entre armas.
+const FLAG_NAMES := {
+	"bounces": "rebota", "returns": "bumerán", "heal_on_return": "cura al volver", "split": "se multiplica al matar",
+	"homing": "teledirigido", "fork": "se divide al dar", "pause": "se para y sale lanzado",
+	"explode": "estalla", "grow": "crece al avanzar", "walls": "rebota en los bordes", "back": "también hacia atrás",
+	"spiral": "en espiral", "permanent": "sin descanso", "rings": "doble anillo", "expand": "se aleja y vuelve",
+	"leech": "te cura", "repel": "no deja entrar", "branch": "se ramifica", "storm": "cae al azar en pantalla",
+	"full": "en redondo", "alternate": "a un lado y al otro", "child": "suelta minas", "persist": "no se gasta",
+	"cluster": "en racimo", "shield": "te protege", "remote": "brota entre los rivales", "crash": "chocan de frente",
+	"aim": "apunta", "wall": "en muralla", "bombs": "bombardea", "derail": "descarrila", "grid": "en damero",
+	"swing": "va y viene", "heal": "te cura cerca", "contagion": "en cadena", "reflect": "devuelve el golpe",
+	"kill_bonus": "crece con las bajas",
+}
+
+
+## La mecánica en palabras: "Al más cercano · teledirigido" (sale de los datos).
+static func mechanic_name(d: Dictionary) -> String:
+	var sig := GameData.mechanic_signature(d).split("+")
+	var out: Array = [str(KIND_NAMES.get(sig[0], sig[0]))]
+	for i in range(1, sig.size()):
+		out.append(str(FLAG_NAMES.get(sig[i], sig[i])))
+	return " · ".join(out)
+
 
 ## Stats que se enseñan, en orden: [clave, nombre, formato]. Formatos: "int",
 ## "s" (segundos), "x" (multiplicador), "px", "pct" (0..1 en %).
@@ -32,6 +59,12 @@ const WEAPON_STATS := [
 	["rings", "Anillos", "int"],
 	["bombs", "Bombas", "int"],
 	["split", "Se divide en", "int"],
+	["fork", "Se divide en", "int"],
+	["explode", "Explosión", "px"],
+	["range", "Alcance", "px"],
+	["kill_bonus", "Daño por baja", "dec"],
+	["heal", "Cura", "dec"],
+	["leech", "Cura por golpe", "dec"],
 	["slow", "Ralentiza", "pct"],
 ]
 
@@ -93,7 +126,8 @@ static func weapon_stats(def: Dictionary, level: int, pstats: Dictionary = {}) -
 		if not s.has(row[0]):
 			continue
 		var v := float(s[row[0]])
-		if row[0] in ["pierce", "bounces", "jumps", "split", "bombs", "rings", "slow"] and v <= 0.0:
+		if row[0] in ["pierce", "bounces", "jumps", "split", "bombs", "rings", "slow", "fork", "explode", "kill_bonus",
+				"heal", "leech"] and v <= 0.0:
 			continue
 		if row[0] == "area" and is_equal_approx(v, 1.0) and pstats.is_empty():
 			continue
