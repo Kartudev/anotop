@@ -5,6 +5,7 @@ extends Control
 
 
 func _ready() -> void:
+	Audio.screen("menu")
 	add_child(UI.background("res://assets/backgrounds/menu.png", 0.0))
 	var logo := UI.image("res://assets/ui/title.png", 2)
 	logo.position = Vector2(UI.S4 + UI.S2, UI.S3)

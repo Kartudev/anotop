@@ -1,8 +1,11 @@
 class_name OptionsPanel
 extends Overlay
 ## Opciones: números de daño (apagados / discretos / normales / grandes, con
-## muestra en vivo) y velocidad de las transiciones entre pantallas. Se guardan
-## al momento en local (Settings).
+## muestra en vivo), velocidad de las transiciones entre pantallas y volumen de
+## la música y los efectos. Se guardan al momento en local (Settings).
+
+## Buses con control de volumen (el de Voz se añadirá cuando haya voces).
+const SOUND_ROWS := [["Música", "Musica"], ["Efectos", "Efectos"]]
 
 var _groups: Dictionary = {}  # clave -> Array[Button]
 var _preview: Control
@@ -16,19 +19,36 @@ func _ready() -> void:
 	v.add_child(_section("Números de daño", "Lo que restan tus golpes, encima de cada rival."))
 	v.add_child(_choice("numbers", Settings.DAMAGE_NUMBERS, func(i): Settings.set_damage_numbers(i)))
 	_preview = NumberPreview.new()
-	_preview.custom_minimum_size = Vector2(300, 44)
+	_preview.custom_minimum_size = Vector2(300, 40)
 	v.add_child(_preview)
 	v.add_child(UI.rect(Vector2.ZERO, Vector2(1, UI.S1), Color(0, 0, 0, 0)))
 	v.add_child(_section("Transiciones", "El fundido al cambiar de pantalla."))
 	v.add_child(_choice("transitions", Settings.TRANSITIONS, func(i): Settings.set_transitions(i)))
+	v.add_child(UI.rect(Vector2.ZERO, Vector2(1, UI.S1), Color(0, 0, 0, 0)))
+	v.add_child(UI.styled("Sonido", "HeadingLabel"))
+	for row in SOUND_ROWS:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", UI.S1)
+		var l := UI.label(str(row[0]), false, UI.C_DIM)
+		l.custom_minimum_size = Vector2(56, 0)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(l)
+		var bus: String = row[1]
+		h.add_child(_choice("vol_" + bus, Settings.VOLUMES, func(i):
+			Settings.set_volume(bus, i)
+			if bus == "Efectos":
+				Audio.sfx("voto"), 56))
+		v.add_child(h)
 	var note := UI.label("Se guardan en este dispositivo y se aplican al momento.", false, UI.C_DIM)
-	note.position = Vector2(0, 260)
+	note.position = Vector2(0, 266)
 	body.add_child(note)
 
 
 func _refresh() -> void:
 	_mark("numbers", Settings.damage_numbers)
 	_mark("transitions", Settings.transitions)
+	for row in SOUND_ROWS:
+		_mark("vol_" + str(row[1]), int(Settings.volumes[row[1]]))
 	_preview.queue_redraw()
 
 
@@ -45,7 +65,7 @@ func _section(title: String, sub: String) -> Control:
 
 
 ## Botones excluyentes: el elegido va en dorado.
-func _choice(key: String, names: Array, cb: Callable) -> Control:
+func _choice(key: String, names: Array, cb: Callable, w := 92) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", UI.S1)
 	var btns: Array[Button] = []
@@ -53,7 +73,7 @@ func _choice(key: String, names: Array, cb: Callable) -> Control:
 		var b := UI.button(str(names[i]), func():
 			cb.call(i)
 			_mark(key, i)
-			_preview.queue_redraw(), 92, "GhostButton")
+			_preview.queue_redraw(), w, "GhostButton")
 		h.add_child(b)
 		btns.append(b)
 	_groups[key] = btns

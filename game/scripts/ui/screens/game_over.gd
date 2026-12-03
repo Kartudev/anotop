@@ -9,6 +9,10 @@ func _ready() -> void:
 	if r.is_empty():
 		r = {"character": str(db.character_list()[0]["id"]), "time": 0.0, "level": 1, "kills": 0, "votes": 0, "damage": {}, "killer": ""}
 	var ch: Dictionary = db.characters.get(str(r.get("character", "")), db.character_list()[0])
+	if not r.get("abandoned", false):
+		Audio.screen("win" if r.get("victory", false) else "lose")
+	else:
+		Audio.screen("menu")
 	var head := "¡Legislatura completa!" if r.get("victory", false) else ("Retirada a tiempo" if r.get("abandoned", false) else "Dimisión forzada")
 	var title := UI.styled(head, "TitleLabel")
 	title.position = Vector2(UI.S4 + UI.S2, UI.S4)

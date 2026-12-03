@@ -1,0 +1,37 @@
+{
+  "_doc": "Audio del juego (lo lee el autoload Audio). music: pistas (loop = en bucle). screens: qué suena en cada pantalla (id de pantalla -> pista). stages: pista de cada fase (default si no está). boss: pista mientras haya un jefe vivo. sfx: efectos; bus Efectos o Voz; volume_db; pitch = variación de tono al azar (±); voices = copias a la vez como mucho; cooldown = segundos mínimos entre dos; group/priority = los del mismo grupo no se pisan: dentro del cooldown del grupo solo entra uno de prioridad mayor. Archivos y licencias: assets/audio/CREDITS.md.",
+  "fade": 0.7,
+  "music": {
+    "himno":    {"file": "res://assets/audio/music/himno.ogg",    "loop": true,  "volume_db": -3},
+    "verbena":  {"file": "res://assets/audio/music/verbena.ogg",  "loop": true,  "volume_db": -5},
+    "jefe":     {"file": "res://assets/audio/music/jefe.ogg",     "loop": true,  "volume_db": -5},
+    "victoria": {"file": "res://assets/audio/music/victoria.ogg", "loop": false, "volume_db": -2},
+    "derrota":  {"file": "res://assets/audio/music/derrota.ogg",  "loop": false, "volume_db": -2}
+  },
+  "screens": {
+    "menu": "himno",
+    "select": "himno",
+    "win": "victoria",
+    "lose": "derrota"
+  },
+  "stages": {"default": "verbena", "las_calles": "verbena"},
+  "boss": "jefe",
+  "sfx": {
+    "golpe":   {"file": "res://assets/audio/sfx/golpe.ogg",   "volume_db": -14, "pitch": 0.2,  "voices": 3, "cooldown": 0.05},
+    "baja":    {"file": "res://assets/audio/sfx/baja.ogg",    "volume_db": -13, "pitch": 0.25, "voices": 3, "cooldown": 0.06},
+    "voto":    {"file": "res://assets/audio/sfx/voto.ogg",    "volume_db": -15, "pitch": 0.08, "voices": 2, "cooldown": 0.07},
+    "objeto":  {"file": "res://assets/audio/sfx/objeto.ogg",  "volume_db": -8,  "pitch": 0.05, "voices": 2, "cooldown": 0.1},
+    "dano":    {"file": "res://assets/audio/sfx/dano.ogg",    "volume_db": -8,  "pitch": 0.1,  "voices": 1, "cooldown": 0.25},
+    "nivel":   {"file": "res://assets/audio/sfx/nivel.ogg",   "volume_db": -7,  "pitch": 0.0,  "voices": 1, "cooldown": 0.3},
+    "urna":    {"file": "res://assets/audio/sfx/urna.ogg",    "volume_db": -6,  "pitch": 0.0,  "voices": 1, "cooldown": 0.3},
+    "anuncio": {"file": "res://assets/audio/sfx/anuncio.ogg", "volume_db": -9,  "pitch": 0.0,  "voices": 1, "cooldown": 0.5},
+    "jefe":    {"file": "res://assets/audio/sfx/jefe.ogg",    "volume_db": -4,  "pitch": 0.0,  "voices": 1, "cooldown": 2.0},
+    "derrota": {"file": "res://assets/audio/sfx/derrota.ogg", "volume_db": -6,  "pitch": 0.0,  "voices": 1, "cooldown": 1.0},
+    "ui_pulsar":    {"file": "res://assets/audio/sfx/ui_pulsar.ogg",    "volume_db": -6,  "pitch": 0.05, "voices": 2, "cooldown": 0.04, "group": "ui", "priority": 1},
+    "ui_foco":      {"file": "res://assets/audio/sfx/ui_foco.ogg",      "volume_db": -14, "pitch": 0.05, "voices": 2, "cooldown": 0.05, "group": "ui", "priority": 0},
+    "ui_abrir":     {"file": "res://assets/audio/sfx/ui_abrir.ogg",     "volume_db": -8,  "pitch": 0.0,  "voices": 1, "cooldown": 0.1,  "group": "ui", "priority": 2},
+    "ui_cerrar":    {"file": "res://assets/audio/sfx/ui_cerrar.ogg",    "volume_db": -8,  "pitch": 0.0,  "voices": 1, "cooldown": 0.1,  "group": "ui", "priority": 2},
+    "ui_elegir":    {"file": "res://assets/audio/sfx/ui_elegir.ogg",    "volume_db": -6,  "pitch": 0.0,  "voices": 1, "cooldown": 0.1,  "group": "ui", "priority": 2},
+    "ui_bocadillo": {"file": "res://assets/audio/sfx/ui_bocadillo.ogg", "volume_db": -8,  "pitch": 0.06, "voices": 1, "cooldown": 0.08, "group": "ui", "priority": 2}
+  }
+}

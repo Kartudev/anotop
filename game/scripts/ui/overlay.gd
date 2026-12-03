@@ -40,6 +40,7 @@ func frame(title: String) -> void:
 
 func open() -> void:
 	_return_focus = get_viewport().gui_get_focus_owner()
+	Audio.sfx("ui_abrir")
 	show()
 	_refresh()
 	_first_focus().grab_focus.call_deferred()
@@ -49,6 +50,7 @@ func close() -> void:
 	if not visible:
 		return
 	hide()
+	Audio.sfx("ui_cerrar")
 	closed.emit()
 	if is_instance_valid(_return_focus) and _return_focus.is_visible_in_tree():
 		_return_focus.grab_focus.call_deferred()
