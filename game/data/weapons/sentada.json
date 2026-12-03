@@ -1,7 +1,7 @@
 {
   "id": "sentada",
   "name": "Sentada en el portal",
-  "description": "Brazos entrelazados a tu alrededor: el que entra se queda atascado en el portal y se le va la vida. Hoy no desahucia nadie.",
+  "description": "Brazos entrelazados a tu alrededor: el que entra en el portal se atasca y se le va la vida.",
   "owner": "fumada_colgau",
   "order": 6,
   "icon": "res://assets/sprites/weapons/cadena_humana.png",

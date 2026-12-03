@@ -1,7 +1,7 @@
 {
   "id": "obra_social",
   "name": "Obra social",
-  "description": "Fusión: cuatro pancartas de la plataforma que lo atraviesan todo a la ida y a la vuelta. Cada una que vuelve te da techo y te cura un poco.",
+  "description": "Fusión: cuatro pancartas que lo atraviesan todo, ida y vuelta. Al volver te dan techo y te curan.",
   "owner": "fumada_colgau",
   "order": 11,
   "icon": "res://assets/sprites/weapons/pancarta_oro.png",

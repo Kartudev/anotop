@@ -1,7 +1,7 @@
 {
   "id": "zona_de_bajas_emisiones",
   "name": "Zona de bajas emisiones",
-  "description": "Fusión: todo tu alrededor es zona de bajas emisiones. Dentro se va a paso de peatón y se muerde la mitad.",
+  "description": "Fusión: a tu alrededor, zona de bajas emisiones: se va a paso de peatón y se muerde la mitad.",
   "owner": "fumada_colgau",
   "order": 12,
   "icon": "res://assets/sprites/weapons/zbe.png",

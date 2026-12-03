@@ -1,7 +1,7 @@
 {
   "id": "stop_desahucios",
   "name": "¡Stop desahucios!",
-  "description": "Pancartas verdes que salen hacia el rival más cercano y vuelven a ti golpeando otra vez. De aquí no se mueve nadie.",
+  "description": "Pancartas verdes al rival más cercano que vuelven golpeando otra vez. De aquí no se mueve nadie.",
   "owner": "fumada_colgau",
   "order": 1,
   "icon": "res://assets/sprites/weapons/pancarta.png",

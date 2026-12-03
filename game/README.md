@@ -196,7 +196,7 @@ La sátira va contra el político y sus posiciones públicas (alineamiento con g
 
 | Arma al máximo | + Compañera | → Fusión | Qué hace |
 |---|---|---|---|
-| ¡Stop desahucios! | Sentada en el portal | **Obra social** | cuatro pancartas que lo atraviesan todo a la ida y a la vuelta; cada una que vuelve te da techo y te cura. |
+| ¡Stop desahucios! | Sentada en el portal | **Obra social** | cuatro pancartas que lo atraviesan todo, ida y vuelta; al volver te dan techo y te curan. |
 | Superilla | Macetones | **Zona de bajas emisiones** | aura amplia: dentro se va a paso de peatón y se muerde la mitad. |
 | ¡Sí se puede! | Todos y todas | **Marea violeta** | cuatro gritos en violeta que crecen hasta media pantalla. |
 

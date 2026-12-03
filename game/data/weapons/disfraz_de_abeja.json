@@ -1,7 +1,7 @@
 {
   "id": "disfraz_de_abeja",
   "name": "Disfraz de abeja",
-  "description": "Abejas de sus tiempos de activista disfrazada que zumban a tu alrededor y pican al que se acerca. Del enjambre al despacho.",
+  "description": "Abejas de su etapa de activista disfrazada: zumban alrededor y pican al que se acerca.",
   "owner": "fumada_colgau",
   "order": 7,
   "icon": "res://assets/sprites/weapons/abeja.png",

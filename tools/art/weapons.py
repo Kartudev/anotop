@@ -73,8 +73,8 @@ PANCARTA = ["kkkkkkkkkk", "kggggggggk", "kgwwgwwggk", "kgggggggGk", "kgwwwgwwgk"
 TODES = [".kkkkkkk.", "kwwwwwwwk", "kwwkkkwwk", "kwkwwwkwk", "kwkkkkkwk", "kwkwwwwwk", "kwwkkkwwk", ".kkkkkkk.",
          "..kk.....", "..k......"]
 CADENA = [".kkk..kkk..", "kgggkkgggk.", "kgkkgkgkkgk", "kgk.kgk.kgk", "kgkkgkgkkgk", ".kgggkkgggk", "..kkk..kkk."]
-ABEJA = ["..kk.kk...", ".kwwkwwk..", ".kwwkwwk..", "..kkkkkk..", ".kykykykk.", "kkykykykkk", ".kykykykk.",
-         "..kkkkkk.."]
+ABEJA = ["...kkk.kkk..", "..kwwwkwwwk.", "...kwwkwwk..", ".kkkkkkkkkk.", "kyykyykyykkk", "kyykyykyykwk",
+         ".kkkkkkkkkk."]
 
 # --- Comunes
 COMISION = ["..kkkk...", ".kwccwk..", "kwcccck..", "kwcccck..", ".kwccwk..", "..kkkkk..", "......kk.", ".......kk"]
