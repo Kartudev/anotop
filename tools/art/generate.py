@@ -980,8 +980,11 @@ def title_logo():
     x0 = (160 - tw) // 2
     c.text(x0 + 3, 7, txt, hexc("1a1420"), scale)  # sombra (con offset)
     c.text(x0, 4, txt, hexc("f2c230"), scale)
-    # franja roja inferior de las letras
-    for y in range(4 + 2 * scale + 5 * scale, 4 + 2 * scale + 7 * scale):
+    # bandera en las letras: roja / gualda / roja en proporción 1:2:1
+    top = 4 + 2 * scale  # el glifo ocupa las filas 2..8 (7 filas)
+    h = 7 * scale
+    band = h // 4
+    for y in list(range(top, top + band)) + list(range(top + h - band, top + h)):
         for x in range(160):
             if c.get(x, y) == hexc("f2c230"):
                 c.px(x, y, hexc("c8283a"))
