@@ -68,17 +68,55 @@ func pickup_list() -> Array:
 	return _ordered(pickups)
 
 
-## Arsenal de un personaje: sus armas de partida ("owner" = su id), sin
-## fusiones ni ultra, en orden ("order"). Las armas sin "owner" son de todos.
+## Arma común (de todos): sin "owner". Las fusiones de dos comunes también lo son.
+static func is_common(w: Dictionary) -> bool:
+	return str(w.get("owner", "")) == ""
+
+
+## Arsenal de un personaje: sus armas ESPECÍFICAS ("owner" = su id), sin
+## fusiones ni ultra, en orden ("order"). No incluye las comunes (ver
+## common_weapons y weapon_pool). Es lo que cuenta para su ultra fusión.
 func arsenal(character_id: String) -> Array:
 	var out: Array = []
 	for w in _ordered(weapons):
 		if w.get("evolved", false) or w.get("ultra", false):
 			continue
-		var o := str(w.get("owner", ""))
-		if o == "" or o == character_id:
+		if str(w.get("owner", "")) == character_id:
 			out.append(str(w["id"]))
 	return out
+
+
+## Armas comunes (sin "owner", sin fusiones ni ultra), en orden: le pueden salir
+## a cualquier personaje.
+func common_weapons() -> Array:
+	var out: Array = []
+	for w in _ordered(weapons):
+		if is_common(w) and not w.get("evolved", false) and not w.get("ultra", false):
+			out.append(str(w["id"]))
+	return out
+
+
+## Todo lo que le puede salir a un personaje al subir de nivel: su arsenal + las comunes.
+func weapon_pool(character_id: String) -> Array:
+	return arsenal(character_id) + common_weapons()
+
+
+## Fusiones (armas "evolved") que puede conseguir un personaje: las suyas y las comunes.
+func fusions_for(character_id: String) -> Array:
+	var out: Array = []
+	for w in _ordered(weapons):
+		if w.get("evolved", false) and (is_common(w) or str(w.get("owner", "")) == character_id):
+			out.append(str(w["id"]))
+	return out
+
+
+## Cuántas armas específicas al nivel máximo (o ya fusionadas) pide la ultra del
+## personaje: su "requires", o todo su arsenal si no lo lleva.
+func ultra_requires(character_id: String) -> int:
+	for w in weapons.values():
+		if w.get("ultra", false) and str(w.get("owner", "")) == character_id:
+			return int(w.get("requires", arsenal(character_id).size()))
+	return 0
 
 
 ## Estadísticas iniciales de un personaje: valores por defecto + los suyos.
@@ -150,11 +188,12 @@ func _validate() -> void:
 		_need(c, ["name", "portrait", "sprite", "start_weapon"], where)
 		if not weapons.has(str(c.get("start_weapon", ""))):
 			errors.append("%s: arma inicial desconocida '%s'" % [where, c.get("start_weapon", "")])
-		elif str(weapons[str(c["start_weapon"])].get("owner", id)) != id:
-			errors.append("%s: el arma inicial '%s' es de otro personaje" % [where, c["start_weapon"]])
-		var ars := arsenal(id)
-		if ars.size() > int(progression.get("max_weapons", 4)):
-			errors.append("%s: tiene %d armas y solo caben %d (progression.max_weapons)" % [where, ars.size(), int(progression.get("max_weapons", 4))])
+		elif str(weapons[str(c["start_weapon"])].get("owner", "")) != id:
+			errors.append("%s: el arma inicial '%s' no es suya (debe llevar \"owner\": \"%s\")" % [where, c["start_weapon"], id])
+		var need := ultra_requires(id)
+		if need > int(progression.get("max_weapons", 4)) or need > arsenal(id).size():
+			errors.append("%s: su ultra pide %d armas específicas al máximo, pero tiene %d y caben %d (progression.max_weapons)" % [
+				where, need, arsenal(id).size(), int(progression.get("max_weapons", 4))])
 		for s in c.get("stats", {}):
 			if not stats.has(s):
 				errors.append("%s: estadística desconocida '%s'" % [where, s])
@@ -186,6 +225,10 @@ func _validate() -> void:
 				errors.append("%s: una ultra fusión necesita 'owner'" % where)
 			if w.get("evolved", false) or w.has("evolution"):
 				errors.append("%s: una ultra fusión no es fusión ni se fusiona" % where)
+			if w.has("requires") and int(w["requires"]) < 1:
+				errors.append("%s: 'requires' debe ser 1 o más" % where)
+		elif w.has("requires"):
+			errors.append("%s: 'requires' solo vale en una ultra fusión" % where)
 		var evo: Dictionary = w.get("evolution", {})
 		if not evo.is_empty():
 			var into := str(evo.get("into", ""))
@@ -200,13 +243,13 @@ func _validate() -> void:
 				elif weapons[mate].get("evolved", false) or weapons[mate].get("ultra", false):
 					errors.append("%s: la compañera de fusión '%s' no puede ser una fusión" % [where, mate])
 				elif str(weapons[mate].get("owner", "")) != owner:
-					errors.append("%s: la compañera de fusión '%s' es de otro personaje" % [where, mate])
+					errors.append("%s: la compañera de fusión '%s' es de otro personaje (o común/específica mezcladas)" % [where, mate])
 			if not weapons.has(into):
 				errors.append("%s: fusión en arma desconocida '%s'" % [where, into])
 			elif not weapons[into].get("evolved", false):
 				errors.append("%s: la fusión '%s' debe llevar \"evolved\": true" % [where, into])
 			elif str(weapons[into].get("owner", "")) != owner:
-				errors.append("%s: la fusión '%s' es de otro personaje" % [where, into])
+				errors.append("%s: la fusión '%s' es de otro personaje (o común/específica mezcladas)" % [where, into])
 	var targets := {}
 	for id in weapons:
 		var into := str(weapons[id].get("evolution", {}).get("into", ""))

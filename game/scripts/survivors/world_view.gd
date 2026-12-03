@@ -146,13 +146,15 @@ func _draw_auras() -> void:
 	for wp in w.weapons:
 		if wp.kind == "aura":
 			var r := wp.radius(w)
-			draw_circle(w.ppos, r, Color(0.75, 0.7, 0.85, 0.12 + wp.pulse * 1.2))
-			draw_arc(w.ppos, r, 0.0, TAU, 48, Color(0.85, 0.8, 0.95, 0.45), 1.0)
-			# volutas de humo girando
+			# "colors" del arma: relleno y brillo (por defecto, lila)
+			var ac := _colors_of(wp, Color(0.75, 0.7, 0.85), Color(0.9, 0.85, 1.0))
+			draw_circle(w.ppos, r, Color(ac[0], 0.12 + wp.pulse * 1.2))
+			draw_arc(w.ppos, r, 0.0, TAU, 48, Color(ac[1], 0.45), 1.0)
+			# motas girando
 			for k in 6:
 				var a := w.time * 0.8 + TAU * k / 6.0
 				var q := w.ppos + Vector2.RIGHT.rotated(a) * r * (0.55 + 0.25 * sin(w.time * 2.0 + k))
-				draw_rect(Rect2(q.floor(), Vector2(2, 2)), Color(0.9, 0.85, 1.0, 0.5))
+				draw_rect(Rect2(q.floor(), Vector2(2, 2)), Color(ac[1], 0.5))
 		elif wp.kind == "cone" and wp.g("angle") >= 360.0:
 			# ventilador permanente: aspas de papel girando
 			var reach := wp.g("range", 70.0) * wp.area(w)
