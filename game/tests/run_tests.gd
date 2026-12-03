@@ -3,6 +3,8 @@ extends SceneTree
 ## Validan los datos, las armas, la subida de nivel, la muerte, una partida
 ## simulada de cada personaje, los objetos del mapa (efectos, rompibles, élites
 ## y urnas) y el rendimiento con cientos de enemigos.
+## También los textos de la UI de información (InfoText: stats, siguiente nivel,
+## fusiones, objeto del suelo) y el archivo de opciones.
 ## Sale con código 1 si algo falla.
 
 var fails := 0
@@ -44,6 +46,10 @@ func _initialize() -> void:
 	test_freeze_and_shield()
 	test_breakables()
 	test_elites_and_chests()
+	test_info_texts()
+	test_info_fusions()
+	test_ground_item_at()
+	test_settings_file()
 	for ch in db.character_list():
 		test_simulated_run(str(ch["id"]))
 	test_performance()
@@ -1172,3 +1178,123 @@ func test_performance_evolved() -> void:
 	print("  rendimiento fusiones: %.2f ms por tick con %d enemigos, %d disparos, %d zonas" % [ms, w.e_count, w.shots.size(), w.zones.size()])
 	check(w.zones.size() <= World.MAX_ZONES, "las zonas respetan su tope")
 	check(ms < 12.0, "un tick con 10 fusiones y 600 enemigos tarda menos de 12 ms en escritorio (%.2f)" % ms)
+
+
+# ---------------------------------------------------------------------------
+# UI de información (InfoText) y opciones
+# ---------------------------------------------------------------------------
+
+func test_info_texts() -> void:
+	for ch in db.character_list():
+		var cid := str(ch["id"])
+		var g := InfoText.arsenal_groups(db, cid)
+		check((g["own"] + g["common"]).size() == db.arsenal(cid).size(), "info %s: propias + comunes = arsenal" % cid)
+		for id in g["own"]:
+			check(str(db.weapons[id].get("owner", "")) == cid, "info %s: %s es propia" % [cid, id])
+		check(str(ch["start_weapon"]) in g["own"] + g["common"], "info %s: el arma inicial sale en la lista" % cid)
+	for id in db.weapons:
+		var d: Dictionary = db.weapons[id]
+		check(not InfoText.weapon_stats(d, 1).is_empty(), "info %s: tiene stats que enseñar" % id)
+		if InfoText.is_fusion(d):
+			check(InfoText.next_level_text(db, d, 1).contains("no sube"), "info %s: una fusión no sube de nivel" % id)
+			continue
+		var mx := db.weapon_max_level(id)
+		if mx > 1:
+			check(InfoText.next_level_text(db, d, 1).contains(str(d["levels"][0].get("desc", ""))), "info %s: siguiente nivel = desc del nivel 2" % id)
+		check(InfoText.next_level_text(db, d, mx).begins_with("Nivel máximo"), "info %s: al máximo lo dice" % id)
+	# los valores coinciden con los del motor (Weapon.recompute + estadísticas)
+	var w := new_world()
+	var wp := w.weapons[0]
+	wp.level_up()
+	wp.level_up()
+	var vals := InfoText.weapon_values(wp.def, wp.level)
+	for k in wp.s:
+		check(is_equal_approx(float(vals.get(k, -1)), float(wp.s[k])), "info: %s igual que el motor" % k)
+	w.stats["might"] = 2.0
+	var eff := InfoText.weapon_stats(wp.def, wp.level, w.stats)
+	check(eff[0][0] == "Daño" and eff[0][1] == str(int(round(wp.damage(w)))), "info: daño efectivo = Weapon.damage (%s)" % str(eff[0]))
+	# tolera armas comunes marcadas de otras formas
+	check(InfoText.is_common({"owner": ""}) and InfoText.is_common({"common": true, "owner": "x"}) and InfoText.is_common({"pool": "common"}), "info: comunes sin owner o marcadas")
+	check(not InfoText.is_common({"owner": "perro_farsez"}), "info: con owner no es común")
+	# pasivas
+	for pid in db.passives:
+		check(InfoText.passive_effect(db, pid, 1) != "", "info: la pasiva %s dice qué da" % pid)
+
+
+func test_info_fusions() -> void:
+	var recipes := InfoText.fusion_recipes(db)
+	var n := 0
+	for id in db.weapons:
+		if not db.weapons[id].get("evolution", {}).is_empty():
+			n += 1
+	check(recipes.size() == n, "info: una receta por arma con fusión (%d/%d)" % [recipes.size(), n])
+	for r in recipes:
+		check(db.weapons[r["into"]].get("evolved", false), "info: %s es una fusión" % r["into"])
+		var req := InfoText.recipe_requirement(db, r)
+		check(req.contains(str(db.weapons[r["from"]]["name"])), "info: el requisito de %s nombra el arma base" % r["into"])
+		if r["with"] != "":
+			check(req.contains(str(db.weapons[r["with"]]["name"])), "info: el requisito de %s nombra la compañera" % r["into"])
+		for id in [r["from"], r["with"], r["into"]]:
+			if id != "":
+				check(InfoText.weapon_fusion_lines(db, id).any(func(l): return str(l).contains(str(db.weapons[r["into"]]["name"])) or str(l).contains("Sale de")),
+					"info: %s sabe que entra en %s" % [id, r["into"]])
+		if r["passive"] != "":
+			check(not InfoText.passive_fusion_lines(db, r["passive"]).is_empty(), "info: la pasiva %s sabe su fusión" % r["passive"])
+	var ultras := InfoText.ultra_recipes(db)
+	var nu := 0
+	for id in db.weapons:
+		if db.weapons[id].get("ultra", false):
+			nu += 1
+	check(ultras.size() == nu, "info: todas las ultras en la guía")
+	for u in ultras:
+		check(u["needs"] == db.arsenal(u["owner"]), "info: la ultra %s pide el arsenal de su personaje" % u["id"])
+		check(InfoText.ultra_requirement(db, u).contains(str(u["needs"].size())), "info: el requisito de la ultra dice cuántas armas")
+
+
+func test_ground_item_at() -> void:
+	var w := new_world()
+	quiet(w)
+	var p := w.ppos + Vector2(200, 0)
+	w.drop_pickup("tortilla", p)
+	var it := InfoText.ground_item_at(w, p + Vector2(3, 2), 7.0)
+	check(str(it.get("name", "")) == str(db.pickups["tortilla"]["name"]), "suelo: la tortilla bajo el puntero")
+	check(str(it.get("description", "")) != "", "suelo: con su efecto")
+	check(InfoText.ground_item_at(w, p + Vector2(40, 0), 7.0).is_empty(), "suelo: lejos no hay nada")
+	var br := ""
+	for id in db.enemies:
+		if db.enemies[id].get("breakable", false):
+			br = id
+	if br != "":
+		var q := w.ppos + Vector2(-200, 50)
+		w.spawn_enemy(br, q)
+		var it2 := InfoText.ground_item_at(w, q + Vector2(4, 0), 7.0)
+		check(str(it2.get("name", "")) == str(db.enemies[br]["name"]), "suelo: la saca rompible también tiene ficha")
+	# las papeletas (votos) no tienen ficha
+	w.drop_gem(w.ppos + Vector2(0, 150), 5, 0)
+	check(InfoText.ground_item_at(w, w.ppos + Vector2(0, 150), 7.0).is_empty(), "suelo: las papeletas no sacan ficha")
+
+
+func test_settings_file() -> void:
+	var path := "user://ajustes_test.cfg"
+	DirAccess.remove_absolute(path)
+	var a: Node = load("res://scripts/core/settings.gd").new()
+	a.path = path
+	a.load_file()
+	check(a.damage_numbers == a.NUMBERS_NORMAL and a.transitions == 0, "opciones: valores por defecto sin archivo")
+	a.set_damage_numbers(a.NUMBERS_BIG)
+	a.set_transitions(2)
+	var fusion := ""
+	for id in db.weapons:
+		if db.weapons[id].get("evolved", false):
+			fusion = id
+			break
+	check(a.discover_from([db.weapons[fusion], db.weapons[db.characters["perro_farsez"]["start_weapon"]]]), "opciones: apunta una fusión nueva")
+	check(not a.discover_from([db.weapons[fusion]]), "opciones: la misma no cuenta dos veces")
+	var b: Node = load("res://scripts/core/settings.gd").new()
+	b.path = path
+	b.load_file()
+	check(b.damage_numbers == b.NUMBERS_BIG and b.transitions == 2, "opciones: se guardan y se leen")
+	check(b.is_discovered(fusion) and b.discovered.size() == 1, "opciones: solo fusiones en la guía (%s)" % str(b.discovered))
+	a.free()
+	b.free()
+	DirAccess.remove_absolute(path)
