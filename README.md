@@ -1,12 +1,12 @@
 # Anotop
 
-Juego web hecho con Godot, servido en https://jugar.anotop.app (Cloudflare Workers + Access).
+Juego web hecho con Godot, servido en https://jugar.anotop.app (Cloudflare Workers + Access). Survivors-like satírico sobre la política española (todo ficticio, solo apodos).
 
 - `game/`  proyecto Godot (ver [`game/README.md`](game/README.md))
-- `game/cards/`  cartas, una por archivo JSON (formato en [`game/cards/README.md`](game/cards/README.md))
-- `tools/card-maker/`  creador de cartas: abre `index.html` con doble clic ([README](tools/card-maker/README.md))
+- `game/data/`  contenido en JSON: personajes, armas, pasivas, enemigos y fases (formato en [`game/data/README.md`](game/data/README.md))
 - `tools/art/`  generador del pixel art y la fuente (`python tools/art/generate.py`)
 - `web/`   export Web (lo que se publica)
-- Despliegue: al publicar una *Release* en GitHub, Actions ejecuta `wrangler deploy`.
+- Despliegue: al publicar una *Release* en GitHub, Actions exporta, sube el `.wasm` a R2 y ejecuta `wrangler deploy`.
 - Secrets necesarios: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
-- Nota: el `.wasm` de Godot puede superar 25 MiB; en ese caso va a R2.
+- Nota: el `.wasm` de Godot supera 25 MiB; va a R2 (`tools/post_export.py`).
+- El deckbuilder anterior (v0.3.1) está en el historial de git; el creador de cartas (`tools/card-maker/`) se retiró con él.
