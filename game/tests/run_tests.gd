@@ -1474,9 +1474,15 @@ func test_audio_limits() -> void:
 		check(not a.sfx("baja"), "audio: sin copias libres no suena")
 	for p in pool:
 		p.stop()
-	# buses
+	# buses: añadidos al final, detrás de Master, y enviando a Master
+	check(AudioServer.get_bus_name(0) == "Master", "audio: Master sigue siendo el bus 0")
 	for bus in a.BUSES:
-		check(AudioServer.get_bus_index(bus) != -1, "audio: existe el bus %s" % bus)
+		var bi := AudioServer.get_bus_index(bus)
+		check(bi > 0 and AudioServer.get_bus_send(bi) == "Master", "audio: el bus %s existe y envía a Master" % bus)
+	# en web (modo sample) add_bus() desordena los buses del lado JS y deja TODO el
+	# audio en silencio (ver _ensure_buses): el autoload no debe usarlo
+	var src := FileAccess.get_file_as_string("res://scripts/core/audio.gd")
+	check(not src.contains("AudioServer.add_bus("), "audio: no usa AudioServer.add_bus() (silencia el audio en web)")
 	a.set_bus_volume("Musica", 0.0)
 	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Musica")), "audio: volumen 0 silencia el bus")
 	a.set_bus_volume("Musica", 1.0)

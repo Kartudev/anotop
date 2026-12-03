@@ -55,13 +55,23 @@ func _ready() -> void:
 	get_tree().node_added.connect(_on_node_added)
 
 
+## Crea los buses que falten subiendo AudioServer.bus_count, NUNCA con add_bus():
+## en web (modo «sample», Godot 4.7.2) add_bus() llama a GodotAudio.Bus.addAt(-1),
+## que mete el bus nuevo delante de Master en el lado JS; los índices de JS y C++
+## dejan de coincidir, los envíos forman un ciclo y Web Audio silencia TODO el
+## audio. bus_count usa Bus.setCount, que los añade en orden al final.
 func _ensure_buses() -> void:
+	var missing: Array[String] = []
 	for b in BUSES:
 		if AudioServer.get_bus_index(b) == -1:
-			AudioServer.add_bus()
-			var idx := AudioServer.bus_count - 1
-			AudioServer.set_bus_name(idx, b)
-			AudioServer.set_bus_send(idx, "Master")
+			missing.append(b)
+	if missing.is_empty():
+		return
+	var first := AudioServer.bus_count
+	AudioServer.bus_count = first + missing.size()
+	for i in missing.size():
+		AudioServer.set_bus_name(first + i, missing[i])
+		AudioServer.set_bus_send(first + i, "Master")
 
 
 ## Volumen lineal 0..1 de un bus (0 = silenciado).
