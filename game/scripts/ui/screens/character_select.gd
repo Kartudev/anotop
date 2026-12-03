@@ -1,7 +1,9 @@
 extends Control
 ## Selección de candidato (data/characters/*.json): lista a la izquierda (botones
 ## navegables con teclado/mando), ficha del elegido a la derecha con sus
-## estadísticas, su rasgo y su arma inicial.
+## estadísticas, su rasgo y las armas que le pueden salir (propias y comunes,
+## leídas de los datos). Señalar un arma (ratón, foco o dedo) la describe en un
+## recuadro fijo; con el ratón sale además la ficha completa en un tooltip.
 
 const LIST_X := 16
 const LIST_W := 170
@@ -146,48 +148,95 @@ func _select(id: String) -> void:
 		var color := UI.C_TEXT if is_equal_approx(v2, dv) else (UI.C_BUFF if better else Color("e07070"))
 		grid.add_child(UI.icon_value(str(sd["icon"]), str(sd["name"]), UI.C_DIM, str(sd["description"]), str(sd["name"])))
 		grid.add_child(UI.label(db.format_stat(k, v2), false, color))
-	# arma inicial
-	var wd: Dictionary = db.weapons[str(ch["start_weapon"])]
-	var wl := UI.styled("Arma inicial", "HeadingLabel")
-	wl.position = Vector2(0, 196)
-	detail_root.add_child(wl)
-	# su arsenal: solo le saldrán estas armas (pasa el ratón para verlas)
-	var ars := HBoxContainer.new()
-	ars.add_theme_constant_override("separation", 2)
-	ars.add_child(UI.styled("Arsenal", "DimLabel"))
-	for aid in db.arsenal(id):
-		var ad: Dictionary = db.weapons[aid]
-		var chip := TipBox.new()
-		chip.add_theme_stylebox_override("panel", UI.box(Color(UI.C_BG, 0.85), UI.C_BORDER, 1, 1))
-		chip.add_part(UI.image(str(ad.get("icon", "")), 1))
-		chip.set_tip(str(ad["name"]), str(ad["description"]))
-		chip.tooltip_text = "·"
-		ars.add_child(chip)
-	ars.position = Vector2(W - 150, 192)
-	detail_root.add_child(ars)
-	var wbox := UI.panel(Color(UI.C_BG, 0.92), UI.C_BORDER, UI.S2)
-	wbox.position = Vector2(0, 212)
-	wbox.custom_minimum_size = Vector2(W, 0)
-	detail_root.add_child(wbox)
-	var wh := HBoxContainer.new()
-	wh.add_theme_constant_override("separation", UI.S3)
-	wbox.add_child(wh)
-	var wi := UI.panel(UI.C_PANEL, UI.C_BORDER, 4)
-	wi.custom_minimum_size = Vector2(36, 36)
-	var img := UI.image(str(wd.get("icon", "")), 3)
-	img.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	img.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	wi.add_child(img)
-	wh.add_child(wi)
-	var wv := VBoxContainer.new()
-	wv.add_child(UI.label(str(wd["name"]), false, UI.C_GOLD))
-	wv.add_child(UI.styled(str(wd["description"]), "", W - 80))
-	wh.add_child(wv)
+	# armas: propias y comunes (las que le pueden salir); señala una para verla
+	_weapons_section(db, id, ch, W)
 	# fase
 	var stage: Dictionary = db.stage_list()[0]
 	var sl := UI.styled("%s · %s: %s" % [stage.get("subtitle", ""), stage.get("name", ""), stage.get("description", "")], "DimLabel", W)
 	sl.position = Vector2(0, 270)
 	detail_root.add_child(sl)
+
+
+func _weapons_section(db: GameData, id: String, ch: Dictionary, W: int) -> void:
+	var groups := InfoText.arsenal_groups(db, id)
+	var start := str(ch["start_weapon"])
+	var head := UI.styled("Armas", "HeadingLabel")
+	head.position = Vector2(0, 190)
+	detail_root.add_child(head)
+	var hint := UI.label("(toca o pasa el ratón)", false, UI.C_DIM)
+	hint.position = Vector2(44, 190)
+	detail_root.add_child(hint)
+	var left := VBoxContainer.new()
+	left.position = Vector2(0, 204)
+	left.custom_minimum_size.x = 184
+	left.add_theme_constant_override("separation", 2)
+	detail_root.add_child(left)
+	var box := UI.panel(Color(UI.C_BG, 0.92), UI.C_BORDER, UI.S1 + 2)
+	box.position = Vector2(192, 190)
+	box.custom_minimum_size = Vector2(W - 192, 78)
+	box.size = box.custom_minimum_size
+	box.clip_contents = true
+	detail_root.add_child(box)
+	var chips: Array[InfoChip] = []
+	var show_weapon := func(wid: String, chip: InfoChip):
+		for c in chips:
+			c.selected = c == chip
+		for c in box.get_children():
+			c.queue_free()
+		box.add_child(_weapon_blurb(db, wid, wid == start, W - 192 - 12))
+	var first: InfoChip
+	var first_id := ""
+	for g in [["Propias", groups["own"]], ["Comunes", groups["common"]]]:
+		if g[1].is_empty():
+			continue
+		left.add_child(UI.label(str(g[0]), false, UI.C_DIM))
+		var flow := HFlowContainer.new()
+		flow.custom_minimum_size.x = 184
+		flow.add_theme_constant_override("h_separation", 2)
+		flow.add_theme_constant_override("v_separation", 2)
+		left.add_child(flow)
+		for wid in g[1]:
+			var wd: Dictionary = db.weapons[wid]
+			var chip := InfoChip.new().setup(str(wd.get("icon", "")), "", UI.C_GOLD if wid == start else UI.C_BORDER, 0, Vector2(28, 24))
+			var w_id: String = wid
+			chip.tip = func(): return InfoCards.as_tooltip(InfoCards.weapon(db, w_id, 0, InfoCards.TIP_W))
+			chip.inspect.connect(func(): show_weapon.call(w_id, chip))
+			# con el mando, bajar desde la lista de candidatos no debe saltar aquí
+			chip.focus_mode = Control.FOCUS_CLICK
+			flow.add_child(chip)
+			chips.append(chip)
+			if wid == start or first == null:
+				first = chip
+				first_id = wid
+	if first:
+		show_weapon.call(first_id, first)
+
+
+## Recuadro corto de un arma: nombre, tipo, si es la inicial y descripción.
+func _weapon_blurb(db: GameData, wid: String, is_start: bool, w: int) -> Control:
+	var d: Dictionary = db.weapons[wid]
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 1)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", UI.S1)
+	top.add_child(UI.image(str(d.get("icon", "")), 1))
+	top.add_child(UI.label(str(d["name"]), false, UI.C_GOLD))
+	var tags: Array = [str(InfoText.KIND_NAMES.get(str(d.get("kind", "")), d.get("kind", "")))]
+	if is_start:
+		tags.push_front("Inicial")
+	if InfoText.is_common(d):
+		tags.append("Común")
+	top.add_child(UI.label(" · ".join(tags), false, UI.C_DIM))
+	v.add_child(top)
+	v.add_child(UI.fit_label(str(d.get("description", "")), w, 3, UI.C_TEXT))
+	var fl := InfoText.weapon_fusion_lines(db, wid)
+	if not fl.is_empty():
+		var f := UI.label("Fusión: " + str(fl[0]).trim_prefix("Al máximo "), false, UI.C_DIM)
+		f.custom_minimum_size.x = w
+		f.clip_text = true
+		f.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		v.add_child(f)
+	return v
 
 
 func _start() -> void:

@@ -1,6 +1,7 @@
 extends Control
 ## Menú principal. Composición asimétrica: título y botones a la izquierda,
-## el aviso de "ficción" como nota de prensa sobre papel a la derecha.
+## el aviso de "ficción" como nota de prensa sobre papel a la derecha. Abre la
+## guía de fusiones y las opciones como ventanas encima.
 
 
 func _ready() -> void:
@@ -25,6 +26,10 @@ func _ready() -> void:
 	add_child(col)
 	var first := UI.button("Jugar", func(): Session.goto(Session.SCENE_SELECT), 180, "PrimaryButton")
 	col.add_child(first)
+	var guide := FusionGuide.new()
+	var options := OptionsPanel.new()
+	col.add_child(UI.button("Guía de fusiones", func(): guide.open(), 180))
+	col.add_child(UI.button("Opciones", func(): options.open(), 180))
 	if OS.get_name() != "Web":
 		col.add_child(UI.button("Salir", func(): get_tree().quit(), 180, "GhostButton"))
 	first.grab_focus()
@@ -53,3 +58,6 @@ func _ready() -> void:
 		var err := UI.label("Errores de datos: %d (ver consola)" % db.errors.size(), false, UI.C_RED)
 		err.position = Vector2(UI.S2, UI.S1)
 		add_child(err)
+	# ventanas encima de todo
+	add_child(guide)
+	add_child(options)

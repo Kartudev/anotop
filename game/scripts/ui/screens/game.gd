@@ -1,6 +1,7 @@
 extends Node
 ## Pantalla de juego: monta el mundo (simulación + dibujo + cámara) y la capa de
-## UI (marcador, subida de nivel, escrutinio de urnas, pausa, joystick táctil) y
+## UI (marcador, subida de nivel, escrutinio de urnas, pausa con opciones y guía,
+## joystick táctil, ficha de lo que hay en el suelo) y
 ## gestiona la pausa, las ventanas que paran el juego (urnas antes que niveles)
 ## y el final de la partida.
 
@@ -63,9 +64,12 @@ func _ready() -> void:
 	layer.add_child(pause_panel)
 	var perf := PerfOverlay.new().setup(world, view, Session.dev_perf)
 	layer.add_child(perf)
+	var inspector := GroundInspector.new().setup(world)
+	layer.add_child(inspector)
+	layer.move_child(inspector, hud.get_index() + 1)
 
 	# los Control bajo un CanvasLayer no heredan el tema de la ventana
-	for c: Control in [joy, hud, level_panel, chest_panel, pause_panel, perf]:
+	for c: Control in [joy, hud, level_panel, chest_panel, pause_panel, perf, inspector]:
 		c.theme = UI.theme
 	hud.pause_pressed.connect(_toggle_pause)
 	pause_panel.resume.connect(_toggle_pause)
@@ -99,6 +103,8 @@ func _toggle_pause() -> void:
 	if _modal_open() or _ending:
 		return
 	if pause_panel.visible:
+		if pause_panel.has_overlay():
+			return
 		pause_panel.hide()
 		hud.show()
 		get_tree().paused = false
@@ -111,6 +117,7 @@ func _toggle_pause() -> void:
 ## Abre lo siguiente que esté pendiente (urnas y luego subidas de nivel) o
 ## reanuda el juego si no queda nada.
 func _next_modal() -> void:
+	Settings.discover_from(world.weapons.map(func(x): return x.def))
 	if _modal_open() or world.over or _ending:
 		return
 	if world.pending_chests > 0:
@@ -157,6 +164,7 @@ func _finish(delay: float) -> void:
 		return
 	_ending = true
 	world.over = true
+	Settings.discover_from(world.weapons.map(func(x): return x.def))
 	Session.last_result = world.result()
 	Session.last_result["abandoned"] = delay == 0.0 and not world.victory and world.hp > 0.0
 	get_tree().paused = false
