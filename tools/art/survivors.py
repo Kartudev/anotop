@@ -62,7 +62,12 @@ def chibi_frame(c, ox, spec, frame):
     c.rect(x1 - 1, 12 - bob, x1, 19 - bob, suit_d)
     if belly:
         c.rect(x0 + 1, 18 - bob, x1 - 1, 19 - bob, suit_d)
-    if not hood:
+    if spec.get("tee"):
+        c.rect(ox + 6, 12 - bob, ox + 10, 17 - bob, hexc(spec["tee"]))
+        if spec.get("tee_logo"):
+            c.px(ox + 8, 14 - bob, hexc("f4f0e8"))
+            c.rect(ox + 7, 15 - bob, ox + 9, 15 - bob, hexc("f4f0e8"))
+    elif not hood:
         c.rect(ox + 7, 12 - bob, ox + 9, 14 - bob, shirt)
     if spec.get("tie"):
         c.rect(ox + 8, 12 - bob, ox + 8, 16 - bob, hexc(spec["tie"]))
@@ -92,6 +97,20 @@ def chibi_frame(c, ox, spec, frame):
     elif style == "bald_sides":
         c.rect(ox + 3, 4 - bob, ox + 4, 8 - bob, hair)
         c.px(ox + 7, 2 - bob, shade(skin, 1.25))
+    elif style == "receding":
+        c.rect(ox + 3, 4 - bob, ox + 4, 8 - bob, hair)
+        c.px(ox + 5, 4 - bob, hair)
+        c.px(ox + 7, 2 - bob, shade(skin, 1.35))
+        c.px(ox + 8, 2 - bob, shade(skin, 1.35))
+    elif style == "bob_side":
+        dk = shade(hair, 0.7)
+        c.rect(ox + 3, 1 - bob, ox + 12, 2 - bob, hair)
+        c.rect(ox + 3, 1 - bob, ox + 6, 12 - bob, hair)
+        c.rect(ox + 7, 3 - bob, ox + 10, 3 - bob, hair)
+        c.px(ox + 11, 3 - bob, hair)
+        c.px(ox + 12, 4 - bob, hair)
+        c.px(ox + 13, 4 - bob, hair)
+        c.px(ox + 5, 12 - bob, dk)
     elif style == "curly":
         for x, y in ((4, 2), (7, 1), (10, 2), (4, 5), (12, 3)):
             c.ellipse(ox + x, y - bob, 2, 2, hair)
@@ -121,6 +140,10 @@ def chibi_frame(c, ox, spec, frame):
         c.px(ox + 11, 9 - bob, OUTLINE)
     elif spec.get("mustache"):
         c.rect(ox + 9, 8 - bob, ox + 12, 8 - bob, hexc(spec.get("hair_color", "3a3a3a")))
+    elif spec.get("mouth") == "big_smile":
+        c.rect(ox + 10, 9 - bob, ox + 11, 9 - bob, hexc("ffffff"))
+        c.px(ox + 12, 8 - bob, hexc("8a3030"))
+        c.px(ox + 11, 7 - bob, hexc("e89a8a"))
     else:
         c.rect(ox + 10, 9 - bob, ox + 11, 9 - bob, hexc("8a3030") if spec.get("lipstick") else OUTLINE)
     acc = spec.get("acc", [])
@@ -128,6 +151,20 @@ def chibi_frame(c, ox, spec, frame):
         c.rect(ox + 8, 6 - bob, ox + 13, 6 - bob, hexc("202028"))
         c.px(ox + 9, 6 - bob, hexc("a0d0f0"))
         c.px(ox + 12, 6 - bob, hexc("a0d0f0"))
+    if "thin_glasses" in acc:
+        gc = hexc("606878")
+        c.px(ox + 8, 6 - bob, gc)
+        c.px(ox + 10, 6 - bob, gc)
+        c.px(ox + 11, 6 - bob, gc)
+        c.px(ox + 13, 6 - bob, gc)
+        c.px(ox + 9, 5 - bob, gc)
+        c.px(ox + 12, 5 - bob, gc)
+    if spec.get("worried_brow"):
+        c.px(ox + 9, 4 - bob, hexc(spec.get("brow", "8a8a90")))
+        c.px(ox + 12, 4 - bob, hexc(spec.get("brow", "8a8a90")))
+    if spec.get("thick_brow"):
+        c.rect(ox + 9, 4 - bob, ox + 10, 4 - bob, hexc(spec.get("brow", "2a1a12")))
+        c.px(ox + 12, 4 - bob, hexc(spec.get("brow", "2a1a12")))
     if "rose" in acc:
         c.px(ox + 5, 12 - bob, hexc("d02a3a"))
         c.px(ox + 5, 13 - bob, hexc("3a8a3a"))

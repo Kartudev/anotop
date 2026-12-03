@@ -180,6 +180,11 @@ def portrait(spec):
     fem = spec.get("fem", False)
     head_cx, head_cy = 24, 20
     hrx, hry = (9, 11) if fem else (10, 12)
+    face = spec.get("face")
+    if face == "long":  # cara alargada y frente alta
+        hrx, hry = 9, 13
+    elif face == "round":
+        hrx, hry = 10, 11
 
     # Pelo largo/volumen detrás de la cabeza
     if style in ("long", "messy_bun"):
@@ -193,6 +198,16 @@ def portrait(spec):
         c.px(26, 3, hair_d)
         c.px(30, 6, hair)
         c.px(18, 7, hair)
+    if style == "receding":  # cerco canoso pegado al cráneo (asoma tras la cabeza)
+        c.ellipse(24, 20, hrx + 2, hry + 1, hair, only_if=lambda x, y: 14 <= y <= 25)
+    if style == "bob_side":  # media melena lisa hasta los hombros
+        c.ellipse(24, 20, 13, 13, hair)
+        c.rect(11, 20, 37, 33, hair)
+        for x in range(12, 37):
+            c.px(x, 34, hair if x % 3 else (0, 0, 0, 0))
+        for y in range(22, 34, 2):
+            c.px(12, y, hair_d)
+            c.px(36, y, hair_d)
     if style == "hood":
         hood = hexc(spec.get("hood", "2c3a2c"))
         c.ellipse(24, 20, 15, 17, hood)
@@ -211,7 +226,24 @@ def portrait(spec):
         half = 13 + (y - body_top) * 0.9 + (3 if spec.get("belly") else 0)
         for x in range(int(24 + half) - 3, int(24 + half) + 1):
             c.px(x, y, suit_d)
-    if style != "hood" and not spec.get("hoodie"):
+    if spec.get("tee"):  # camiseta de cuello redondo bajo chaqueta abierta
+        tee = hexc(spec["tee"])
+        for y in range(body_top, 48):
+            w = 6 + (y - body_top) // 3
+            c.rect(24 - w, y, 24 + w, y, tee)
+        c.rect(20, body_top, 28, body_top, shade(tee, 0.7))
+        c.line(17, body_top + 1, 15, 47, suit_d)
+        c.line(31, body_top + 1, 33, 47, suit_d)
+        if spec.get("tee_logo"):  # casita y lema de la camiseta de activista
+            wc = hexc("f4f0e8")
+            c.px(24, 38, wc)
+            c.rect(23, 39, 25, 39, wc)
+            c.rect(22, 40, 26, 42, wc)
+            c.px(24, 41, tee)
+            c.px(24, 42, tee)
+            c.line(20, 44, 28, 44, wc)
+            c.line(21, 46, 27, 46, wc)
+    elif style != "hood" and not spec.get("hoodie"):
         # camisa en V
         for y in range(body_top, 48):
             w = max(0, 5 - (y - body_top) // 2)
@@ -276,6 +308,37 @@ def portrait(spec):
         c.rect(33, 14, 35, 22, hair)
         c.px(24, 9, shade(skin, 1.25))
         c.px(23, 10, shade(skin, 1.25))
+    elif style == "receding":  # calva brillante, cerco canoso muy corto a los lados
+        hl = hexc("c8c8cc")
+        for y in range(15, 21):
+            c.px(15, y, hair)
+            c.px(33, y, hair_d)
+        for y in range(15, 24, 2):
+            c.px(13, y, hl)
+            c.px(35, y, hair_d)
+        c.px(16, 15, hair)
+        c.px(32, 15, hair_d)
+        shine = shade(skin, 1.35)
+        c.rect(19, 9, 22, 9, shine)
+        c.rect(20, 10, 21, 10, shine)
+        c.line(20, 13, 23, 13, skin_d)
+        c.line(25, 13, 28, 13, skin_d)
+    elif style == "bob_side":
+        # raya a la derecha y flequillo barrido en diagonal sobre la frente
+        c.ellipse(24, 12, 11, 6, hair, only_if=lambda x, y: y <= 9)
+        for x in range(13, 31):
+            yb = int(17.5 - (x - 13) * 0.55)
+            c.rect(x, 7, x, yb, hair)
+            c.px(x, yb + 1, hair_d)
+        c.rect(12, 12, 15, 31, hair)
+        c.rect(33, 11, 36, 31, hair)
+        c.px(16, 16, hair)
+        hl = shade(hair, 1.3)
+        c.line(16, 12, 22, 9, hl)
+        c.px(32, 9, hl)
+        c.rect(14, 22, 14, 30, hair_d)
+        c.rect(34, 20, 34, 30, hair_d)
+        c.px(29, 8, shade(skin, 0.9))
     elif style == "curly":
         for (x, y) in [(15, 12), (19, 9), (24, 8), (29, 9), (33, 12), (14, 16), (34, 16), (17, 10), (31, 10)]:
             c.ellipse(x, y, 3, 3, hair)
@@ -331,6 +394,28 @@ def portrait(spec):
         c.rect(27, ey - 1, 30, ey - 1, skin_d)
         c.px(19, ey + 1, hexc("c03030"))
         c.px(28, ey + 1, hexc("c03030"))
+    elif eye == "narrow":  # ojos pequeños bajo párpado caído
+        pc = hexc(spec.get("eye_color", "2a2a3a"))
+        c.rect(18, ey, 21, ey + 1, hexc("ffffff"))
+        c.rect(27, ey, 30, ey + 1, hexc("ffffff"))
+        c.rect(19, ey, 20, ey + 1, pc)
+        c.rect(28, ey, 29, ey + 1, pc)
+        c.rect(18, ey - 1, 21, ey - 1, skin_d)
+        c.rect(27, ey - 1, 30, ey - 1, skin_d)
+        c.px(18, ey + 2, skin_d)
+        c.px(30, ey + 2, skin_d)
+    elif eye == "happy":  # ojos achinados por la sonrisa
+        pc = hexc(spec.get("eye_color", "2a2a3a"))
+        c.rect(18, ey, 21, ey + 1, pc)
+        c.rect(27, ey, 30, ey + 1, pc)
+        c.px(18, ey + 1, skin)
+        c.px(21, ey + 1, skin)
+        c.px(27, ey + 1, skin)
+        c.px(30, ey + 1, skin)
+        c.px(19, ey, hexc("ffffff"))
+        c.px(28, ey, hexc("ffffff"))
+        c.px(18, ey + 2, skin_d)
+        c.px(30, ey + 2, skin_d)
     else:
         c.rect(18, ey - 1, 21, ey + 1, hexc("ffffff"))
         c.rect(27, ey - 1, 30, ey + 1, hexc("ffffff"))
@@ -345,7 +430,17 @@ def portrait(spec):
             c.line(26, ey - 2, 31, ey - 4, OUTLINE)
     brow = hexc(spec.get("brow", spec.get("hair_color", "3a2a20")))
     if eye != "angry":
-        if spec.get("raised_brow"):
+        if spec.get("worried_brow"):  # cejas en tejadillo: el gesto de «yo ya lo dije»
+            c.line(17, ey - 3, 21, ey - 4, brow)
+            c.px(22, ey - 5, brow)
+            c.px(26, ey - 5, brow)
+            c.line(27, ey - 4, 31, ey - 3, brow)
+        elif spec.get("thick_brow"):
+            c.rect(17, ey - 4, 22, ey - 3, brow)
+            c.rect(26, ey - 4, 31, ey - 3, brow)
+            c.px(17, ey - 4, skin)
+            c.px(31, ey - 4, skin)
+        elif spec.get("raised_brow"):
             c.line(17, ey - 3, 22, ey - 3, brow)
             c.line(26, ey - 4, 31, ey - 5, brow)
         else:
@@ -356,6 +451,11 @@ def portrait(spec):
     c.px(24, 23, skin_d)
     c.px(25, 24, skin_d)
     c.px(23, 24, skin_d)
+    if spec.get("long_nose"):
+        c.line(25, ey - 1, 25, 24, skin_d)
+        c.rect(23, 25, 26, 25, skin_d)
+        c.px(22, 24, skin_d)
+        c.px(24, 22, shade(skin, 1.15))
     if spec.get("big_nose"):
         c.ellipse(24, 24, 2, 2, shade(skin, 0.9))
         c.px(25, 23, shade(skin, 1.2))
@@ -382,6 +482,27 @@ def portrait(spec):
         c.frame(19, my - 1, 29, my + 1, lip)
         for x in range(21, 29, 2):
             c.px(x, my, shade(hexc("ffffff"), 0.8))
+    elif m == "tight":  # sonrisa contenida de labios finos, ladeada
+        c.line(21, my, 27, my, lip)
+        c.px(28, my - 1, lip)
+        c.px(20, my - 1, lip)
+        c.px(19, my - 3, skin_d)
+        c.px(18, my - 2, skin_d)
+        c.px(29, my - 3, skin_d)
+        c.px(30, my - 2, skin_d)
+        c.px(24, my + 3, skin_d)
+    elif m == "big_smile":  # sonrisa amplia enseñando dientes
+        c.rect(20, my - 1, 28, my, hexc("ffffff"))
+        c.line(21, my - 2, 27, my - 2, lip)
+        c.line(21, my + 1, 27, my + 1, lip)
+        c.px(20, my - 2, lip)
+        c.px(28, my - 2, lip)
+        c.px(19, my - 3, lip)
+        c.px(29, my - 3, lip)
+        c.line(21, my, 27, my, shade(hexc("ffffff"), 0.85))
+        rosy = hexc("e89a8a")
+        for x, y in ((16, 24), (17, 24), (17, 25), (31, 24), (32, 24), (31, 25)):
+            c.px(x, y, rosy)
     elif m == "frown":
         c.line(20, my + 1, 28, my + 1, lip)
         c.px(21, my, lip)
@@ -399,6 +520,32 @@ def portrait(spec):
         c.frame(16, 18, 22, 22, gc)
         c.frame(26, 18, 32, 22, gc)
         c.line(23, 19, 25, 19, gc)
+    if "thin_glasses" in acc:  # montura fina metálica
+        gc = hexc(spec.get("glasses_color", "6a7484"))
+        c.frame(16, 18, 22, 22, gc)
+        c.frame(26, 18, 32, 22, gc)
+        c.px(23, 19, gc)
+        c.px(24, 19, gc)
+        c.px(25, 19, gc)
+        c.line(15, 19, 14, 19, gc)
+        c.line(33, 19, 34, 19, gc)
+        c.px(17, 21, hexc("d8ecf8"))
+        c.px(27, 21, hexc("d8ecf8"))
+    if "finger" in acc:  # pulgar arriba: «todo está bajo control»
+        c.rect(7, 39, 12, 47, suit)
+        c.ellipse(9, 36, 3, 3, skin)
+        c.rect(8, 28, 9, 34, skin)
+        c.px(9, 28, skin_d)
+        c.line(7, 36, 11, 36, skin_d)
+        c.rect(7, 39, 12, 39, shirt)
+    if "megaphone" in acc:  # megáfono de las concentraciones
+        mc = hexc("e8d040")
+        c.rect(6, 40, 9, 47, suit)
+        c.ellipse(8, 38, 2, 2, skin)
+        for i in range(7):
+            c.rect(6 - i // 2, 31 - i, 8 + i // 2 + 1, 31 - i, mc)
+        c.rect(6, 31, 9, 36, hexc("d84030"))
+        c.rect(2, 24, 13, 24, shade(mc, 0.7))
     if "sunglasses" in acc:
         gc = hexc("101018")
         c.rect(16, 18, 22, 22, gc)
@@ -480,13 +627,18 @@ def portrait(spec):
 CHARACTERS = {
     "perro_farsez": dict(skin="tan", hair="slick", hair_color="2a1e18", suit="1e2440", tie="c8283a",
                          mouth="smug", raised_brow=True, pin="d02a3a", acc=["rose"]),
-    "almendro_trunez_frijol": dict(skin="light", hair="bald_sides", hair_color="9a9aa0", suit="24448a",
-                                   tie="6aa0e0", mouth="flat", beard=True, beard_color="8a8a90",
-                                   acc=["glasses"], eyes="side"),
+    # Calva brillante con cerco canoso, cara alargada, gafas finas, cejas en tejadillo y sonrisa contenida.
+    "almendro_trunez_frijol": dict(skin="light", face="long", hair="receding", hair_color="a8a8ae",
+                                   brow="8a8a90", suit="203a78", tie="4a8ad8", mouth="tight",
+                                   eyes="narrow", worried_brow=True, long_nose=True,
+                                   acc=["thin_glasses", "finger"]),
     "sanvago_abrahamscal": dict(skin="olive", hair="slick_back", hair_color="141418", suit="2a5a34",
                                 shirt="e8e8d8", mouth="smug", beard=True, eyes="angry", acc=["fist"]),
-    "fumada_colgau": dict(skin="pale", fem=True, hair="messy_bun", hair_color="c89048", suit="6a2a7a",
-                          shirt="f0e0f0", mouth="smile", lipstick=True, pin="8a3ab0", acc=["mic"]),
+    # Media melena oscura y lisa con raya y flequillo de lado, cara redonda, sonrisa amplia,
+    # camiseta verde de activista bajo una chaqueta sencilla.
+    "fumada_colgau": dict(skin="pale", fem=True, face="round", hair="bob_side", hair_color="3a2418",
+                          eye_color="3a2418", brow="2a1a12", thick_brow=True,
+                          suit="3a3a48", tee="3a9a50", tee_logo=True, mouth="big_smile"),
 }
 
 ENEMIES = {
