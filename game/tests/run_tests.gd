@@ -24,6 +24,7 @@ func _initialize() -> void:
 	test_nova_and_shield()
 	test_evolutions()
 	test_arsenals()
+	test_common_pool()
 	test_owner_choices()
 	test_line_and_crash()
 	test_screen()
@@ -362,18 +363,20 @@ func test_evolutions() -> void:
 	check(txt.contains("ultra fusión necesita 'owner'"), "la validación detecta una ultra sin personaje")
 
 
-## Cada personaje: 6 armas propias de tipos distintos, 3 fusiones entre sus armas y 1 ultra.
+## Cada personaje: 7 armas específicas de tipos distintos, 3 fusiones entre sus
+## armas y 1 ultra que pide armas específicas (las comunes no cuentan) y cabe en los huecos.
 func test_arsenals() -> void:
+	var maxw := int(db.progression["max_weapons"])
 	for ch in db.character_list():
 		var cid := str(ch["id"])
-		var ars := db.arsenal(cid)
-		check(ars.size() == 6, "%s tiene 6 armas propias (%d)" % [cid, ars.size()])
-		check(ars.has(str(ch["start_weapon"])), "%s empieza con un arma de su arsenal" % cid)
-		check(ars.size() <= int(db.progression["max_weapons"]), "%s: caben todas sus armas" % cid)
+		var ars := db.own_weapons(cid)
+		check(ars.size() >= 7, "%s tiene al menos 7 armas específicas (%d)" % [cid, ars.size()])
+		check(ars.has(str(ch["start_weapon"])), "%s empieza con un arma específica suya" % cid)
 		var shapes := {}
 		var fusions := 0
 		for id in ars:
 			var d: Dictionary = db.weapons[id]
+			check(not GameData.is_common(d), "%s: %s no es común" % [cid, id])
 			var shape := str(d["kind"])
 			if d["base"].get("bounces", 0) > 0:
 				shape += "+rebote"
@@ -385,13 +388,87 @@ func test_arsenals() -> void:
 				fusions += 1
 				check(str(db.weapons[str(evo["with"])].get("owner", "")) == cid, "%s: la compañera de %s es suya" % [cid, id])
 				check(str(db.weapons[str(evo["into"])].get("owner", "")) == cid, "%s: la fusión de %s es suya" % [cid, id])
-		check(shapes.size() == 6, "%s: sus 6 armas disparan de 6 formas distintas (%s)" % [cid, shapes.keys()])
+		check(shapes.size() == ars.size(), "%s: sus %d armas disparan de formas distintas (%s)" % [cid, ars.size(), shapes.keys()])
 		check(fusions == 3, "%s tiene 3 fusiones (%d)" % [cid, fusions])
 		var w := new_world(cid)
 		check(w.ultra_id() != "", "%s tiene ultra fusión" % cid)
+		var need := db.ultra_requires(cid)
+		check(need >= 3 and need <= maxw and need <= ars.size(), "%s: su ultra pide %d armas específicas y caben" % [cid, need])
+		check(db.arsenal(cid) == ars + db.common_weapons(), "%s: su arsenal son sus armas + las comunes" % cid)
 
 
-## A cada personaje solo le salen sus armas (en subidas de nivel y urnas).
+## Armas comunes: sin dueño, le salen a cualquiera, tienen sus propias fusiones
+## (entre comunes) y no cuentan para la ultra.
+func test_common_pool() -> void:
+	var commons := db.common_weapons()
+	check(commons.size() >= 6, "hay una pool de armas comunes (%d)" % commons.size())
+	var common_fusions := 0
+	for id in commons:
+		var d: Dictionary = db.weapons[id]
+		var evo: Dictionary = d.get("evolution", {})
+		if not evo.is_empty():
+			common_fusions += 1
+			check(GameData.is_common(db.weapons[str(evo["with"])]), "la compañera de la común %s es común" % id)
+			check(GameData.is_common(db.weapons[str(evo["into"])]), "la fusión de la común %s es común" % id)
+		for ch in db.character_list():
+			check(not db.own_weapons(str(ch["id"])).has(id), "la común %s no está en el arsenal de %s" % [id, ch["id"]])
+	check(common_fusions >= 2, "las comunes tienen sus fusiones (%d)" % common_fusions)
+	# a todos les sale alguna común, y una fusión común funciona con cualquiera
+	for ch in db.character_list():
+		var cid := str(ch["id"])
+		var w := new_world(cid, 21)
+		quiet(w)
+		var seen := false
+		for i in 300:
+			for c in w.build_choices():
+				if str(c["type"]) == "weapon" and commons.has(str(c["id"])):
+					seen = true
+		check(seen, "%s: le salen armas comunes" % cid)
+		for i in 10:
+			w.add_weapon("zasca")
+		w.add_weapon("derogar")
+		var evo := w.evolution_choices()
+		check(evo.size() == 1 and str(evo[0]["id"]) == "zasca_en_toda_la_boca", "%s: la fusión común se ofrece" % cid)
+		w.apply_choice(evo[0])
+		check(w.get_weapon("zasca_en_toda_la_boca") != null, "%s: consigue la fusión común" % cid)
+		# las comunes no acercan la ultra
+		for id in commons:
+			for k in 10:
+				w.add_weapon(id)
+		check(w.ultra_choices().is_empty(), "%s: con solo comunes al máximo no hay ultra" % cid)
+	# lo nuevo común sale menos que lo nuevo específico (common_weight)
+	var wc := new_world("perro_farsez", 5)
+	quiet(wc)
+	var own := 0
+	var com := 0
+	for i in 2000:
+		for c in wc.build_choices():
+			if str(c["type"]) == "weapon" and c["new"]:
+				if commons.has(str(c["id"])):
+					com += 1
+				else:
+					own += 1
+	var per_own := float(own) / (db.own_weapons("perro_farsez").size() - 1)
+	var per_com := float(com) / commons.size()
+	check(per_com < per_own * 0.85, "cada común nueva sale menos que cada específica nueva (%.0f frente a %.0f)" % [per_com, per_own])
+	# validación: 'requires' fuera de una ultra y una ultra que no cabe
+	var bad := GameData.new()
+	bad.stats = db.stats
+	bad.passives = db.passives
+	bad.characters = db.characters
+	bad.progression = db.progression
+	bad.weapons = db.weapons.duplicate(true)
+	bad.weapons["zasca"]["requires"] = 2
+	bad.weapons["superilla_total"]["requires"] = 9
+	bad.weapons["gorras_de_importacion"].erase("owner")
+	bad._validate()
+	var txt := " ".join(bad.errors)
+	check(txt.contains("'requires' solo vale"), "la validación detecta 'requires' fuera de una ultra")
+	check(txt.contains("su ultra pide 9"), "la validación detecta una ultra que pide más armas de las que caben")
+	check(txt.contains("no es suya"), "la validación detecta un arma inicial común")
+
+
+## A cada personaje solo le salen sus armas y las comunes (en subidas de nivel y urnas).
 func test_owner_choices() -> void:
 	for ch in db.character_list():
 		var cid := str(ch["id"])
@@ -399,11 +476,14 @@ func test_owner_choices() -> void:
 		quiet(w)
 		var ok := true
 		var seen := {}
+		var mine := func(id: String) -> bool:
+			var o := str(db.weapons[id].get("owner", ""))
+			return o == "" or o == cid
 		for i in 400:
 			for c in w.build_choices():
 				if str(c["type"]) in ["weapon", "evolution", "ultra"]:
 					seen[str(c["id"])] = true
-					if str(db.weapons[str(c["id"])].get("owner", "")) != cid:
+					if not mine.call(str(c["id"])):
 						ok = false
 			if i % 3 == 0:
 				var cs := w.build_choices()
@@ -411,12 +491,12 @@ func test_owner_choices() -> void:
 			w.pending_chests = 1
 			if i % 10 == 0:
 				for it in w.open_chest()["items"]:
-					if str(it["type"]) in ["weapon", "evolution", "ultra"] and str(db.weapons[str(it["id"])].get("owner", "")) != cid:
+					if str(it["type"]) in ["weapon", "evolution", "ultra"] and not mine.call(str(it["id"])):
 						ok = false
-		check(ok, "%s: solo le salen sus armas" % cid)
-		check(seen.size() >= 5, "%s: le salen varias de sus armas (%d)" % [cid, seen.size()])
+		check(ok, "%s: solo le salen sus armas y las comunes" % cid)
+		check(seen.size() >= 5, "%s: le salen varias armas (%d)" % [cid, seen.size()])
 		for wp in w.weapons:
-			check(str(wp.def.get("owner", cid)) == cid, "%s lleva solo armas suyas (%s)" % [cid, wp.id])
+			check(mine.call(wp.id), "%s lleva solo armas suyas o comunes (%s)" % [cid, wp.id])
 
 
 ## Los trenes cruzan la pantalla y arrollan; los de frente chocan y estallan.
@@ -472,30 +552,38 @@ func test_screen() -> void:
 	check(w.flash_t > 0.0, "la foto destella")
 
 
-## Con todo el arsenal al máximo se desbloquea la ultra: urna a los pies, primera en
-## la subida de nivel, hueco extra; las fusiones cuentan como arma completa.
+## Con `requires` armas específicas al máximo se desbloquea la ultra (las comunes
+## no cuentan): urna a los pies, primera en la subida de nivel, hueco extra; las
+## fusiones cuentan como arma completa.
 func test_ultra() -> void:
 	for ch in db.character_list():
 		var cid := str(ch["id"])
 		var w := new_world(cid, 4)
 		quiet(w)
-		var ars := w.arsenal()
-		for id in ars:
-			if id == ars[ars.size() - 1]:
-				continue
+		w.weapons.clear()
+		var need := db.ultra_requires(cid)
+		# primero un arma con fusión y su compañera (para probar que la fusión cuenta), luego el resto
+		var first: String = w.own_weapons().filter(func(id): return db.weapons[id].has("evolution"))[0]
+		var ars: Array = [first, str(db.weapons[first]["evolution"]["with"])]
+		ars.append_array(w.own_weapons().filter(func(id): return not ars.has(id)))
+		# todas las comunes al máximo no bastan
+		for id in db.common_weapons().slice(0, 2):
 			for i in 10:
 				w.add_weapon(id)
-		check(w.ultra_choices().is_empty(), "%s: sin el arsenal completo no hay ultra" % cid)
-		w.add_weapon(ars[ars.size() - 1])
-		check(w.ultra_choices().is_empty(), "%s: con un arma sin subir no hay ultra" % cid)
+		for k in need - 1:
+			for i in 10:
+				w.add_weapon(ars[k])
+		check(w.ultra_choices().is_empty(), "%s: con %d de %d armas específicas no hay ultra" % [cid, need - 1, need])
+		w.add_weapon(ars[need - 1])
+		check(w.ultra_choices().is_empty(), "%s: con un arma específica sin subir no hay ultra" % cid)
 		for i in 10:
-			w.add_weapon(ars[ars.size() - 1])
-		# una fusión hecha cuenta como arma completa
-		var evo: Array = w.evolution_choices()
-		check(not evo.is_empty(), "%s: con todo al máximo hay fusiones" % cid)
-		w.evolve(str(evo[0]["from"]), str(evo[0]["id"]))
+			w.add_weapon(ars[need - 1])
+		check(not w.ultra_choices().is_empty(), "%s: %d armas específicas al máximo = ultra" % [cid, need])
+		# una fusión hecha sigue contando como arma completa
+		w.evolve(str(ars[0]), str(db.weapons[ars[0]]["evolution"]["into"]))
 		var u := w.ultra_choices()
-		check(u.size() == 1 and str(u[0]["id"]) == w.ultra_id(), "%s: arsenal completo = ultra disponible" % cid)
+		check(u.size() == 1 and str(u[0]["id"]) == w.ultra_id(), "%s: con una fusión hecha sigue la ultra disponible" % cid)
+		check(w.slots_used() <= int(db.progression["max_weapons"]), "%s: cabe en los huecos con 2 comunes" % cid)
 		var said := [""]
 		w.announced.connect(func(t): said[0] = t)
 		var urns := w.pickups_on_floor("urna")
@@ -521,7 +609,7 @@ func test_ultra() -> void:
 	# la urna entrega la ultra la primera
 	var wf := new_world("sanvago_abrahamscal")
 	quiet(wf)
-	for id in wf.arsenal():
+	for id in wf.own_weapons().slice(0, db.ultra_requires("sanvago_abrahamscal")):
 		for i in 10:
 			wf.add_weapon(id)
 	var r := wf.open_chest()
@@ -1150,14 +1238,15 @@ func test_performance_cap() -> void:
 	check(ms < 8.0, "un tick con el tope lleno tarda menos de 8 ms en escritorio (%.2f)" % ms)
 
 
-## Peor caso: 10 fusiones y ultras de todos los personajes a la vez con 600 enemigos.
+## Peor caso: 14 fusiones y ultras de todos los personajes (y comunes) a la vez con 600 enemigos.
 func test_performance_evolved() -> void:
 	var w := new_world("perro_farsez", 9)
 	quiet(w)
 	w.god = true
 	w.weapons.clear()
 	for id in ["caos_ferroviario", "falcon_presidencial", "ganamos_las_elecciones", "caja_b", "la_foto_del_yate",
-			"santiago_y_cierra", "sanfermines", "superilla_total", "moratoria_hotelera", "crucero_por_las_rias"]:
+			"santiago_y_cierra", "sanfermines", "superilla_total", "moratoria_hotelera", "crucero_por_las_rias",
+			"dialogo_social", "toma_de_posesion", "comision_de_investigacion", "marea_violeta"]:
 		w.add_weapon(id)
 	for i in 600:
 		w.spawn_enemy(["troll", "tertuliano", "cacique"][i % 3], Vector2.RIGHT.rotated(i * 0.7) * (50.0 + i * 0.5), 400.0)
@@ -1171,4 +1260,4 @@ func test_performance_evolved() -> void:
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / n
 	print("  rendimiento fusiones: %.2f ms por tick con %d enemigos, %d disparos, %d zonas" % [ms, w.e_count, w.shots.size(), w.zones.size()])
 	check(w.zones.size() <= World.MAX_ZONES, "las zonas respetan su tope")
-	check(ms < 12.0, "un tick con 10 fusiones y 600 enemigos tarda menos de 12 ms en escritorio (%.2f)" % ms)
+	check(ms < 12.0, "un tick con 14 fusiones y 600 enemigos tarda menos de 12 ms en escritorio (%.2f)" % ms)

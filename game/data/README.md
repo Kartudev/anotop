@@ -35,7 +35,7 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
   "portrait": "res://assets/sprites/characters/perro_farsez.png",
   "sprite": "res://assets/sprites/field/perro_farsez.png",
   "color": "#c8283a",
-  "start_weapon": "rueda_de_prensa",
+  "start_weapon": "carta_a_la_ciudadania",
   "stats": {"max_hp": 100, "move_speed": 72, "regen": 0.4}
 }
 ```
@@ -63,12 +63,16 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
 }
 ```
 
-- `owner`: id del personaje al que pertenece. **A cada personaje solo le salen sus armas** (al subir de nivel y en las urnas); sin `owner`, el arma sería de todos. Su arma inicial debe ser suya y su arsenal (armas con su `owner`, sin fusiones ni ultra) debe caber en `progression.max_weapons`. `order` ordena el arsenal en la ficha del personaje.
+- `owner`: marca si el arma es **específica** o **común**:
+  - con `"owner": "<id de personaje>"` es **específica** de ese candidato: solo le sale a él (al subir de nivel y en las urnas). Su arma inicial debe ser una de las suyas.
+  - **sin `owner`** (la clave no está) es **común**: le puede salir a cualquiera. Al ofrecerse como arma nueva su peso se multiplica por `progression.common_weight`.
+  - `order` ordena las listas: las específicas usan 1–7 (y 11–13 sus fusiones, 30 la ultra); las comunes, 51 en adelante (61+ sus fusiones).
+  - Para la interfaz, `GameData` da: `is_common(dict)` (estático), `own_weapons(personaje)` (sus específicas, sin fusiones ni ultra, en orden), `common_weapons()` (las comunes, sin fusiones), `arsenal(personaje)` (todo lo que le puede salir: sus específicas y detrás las comunes; igual que antes), `fusions_for(personaje)` (sus fusiones + las comunes) y `ultra_requires(personaje)`.
 - `kind`: cómo dispara (tabla de abajo y en `game/README.md`).
 - `base`: valores del nivel 1. Cada entrada de `levels` es el paso al nivel siguiente y **suma** sus valores a los acumulados (`desc` es el texto que se ve al elegirla). Nivel máximo = `levels` + 1.
 - `sprite` es la imagen del proyectil, de la mina, de lo que cae o de lo que cruza la pantalla (puede ir vacío en `aura`, `chain`, `cone`, `nova` y `screen`, que se dibujan solos); `icon` la de la interfaz. Los de `line` miran a la derecha (se ponen en espejo al ir a la izquierda).
-- Opcionales de dibujo: `zone_sprite` (lo que cae en los golpes del cielo si no es `sprite`; las bombas del avión), `colors` (`["#rrggbb[aa]", "#rrggbb"]`: relleno y brillo del charco, o las dos rayas del anillo), `style` (`screen`: `"flash"` destello de foto, `"superilla"` lunares pintados en el suelo).
-- `evolution` (opcional): `{"with": "<id de otra arma del mismo personaje>", "into": "<id de la fusión>"}`; también admite `"passive": "<id>"` en lugar de `with` o además. Ver «Fusiones».
+- Opcionales de dibujo: `zone_sprite` (lo que cae en los golpes del cielo si no es `sprite`; las bombas del avión), `colors` (`["#rrggbb[aa]", "#rrggbb"]`: relleno y brillo del charco o del aura, o las dos rayas del anillo), `style` (`screen`: `"flash"` destello de foto, `"superilla"` lunares pintados en el suelo).
+- `evolution` (opcional): `{"with": "<id de otra arma de la misma clase>", "into": "<id de la fusión>"}`; también admite `"passive": "<id>"` en lugar de `with` o además. Ver «Fusiones».
 
 | kind | Qué hace | Claves propias |
 |---|---|---|
@@ -96,17 +100,17 @@ Todas las claves numéricas se pueden subir en `levels`. Están en `GameData.WEA
 
 ### Fusiones
 
-Un arma fusionada es otro archivo de `weapons/` con `"evolved": true`, `"levels": []` y el mismo `owner`. Nunca sale como arma nueva al subir de nivel. Se llega a ella desde el arma base:
+Un arma fusionada es otro archivo de `weapons/` con `"evolved": true`, `"levels": []` y el mismo `owner` que sus dos armas (o sin `owner` si las dos son comunes: es una **fusión común**, que puede conseguir cualquiera). No hay fusiones mixtas común + específica. Nunca sale como arma nueva al subir de nivel. Se llega a ella desde el arma base:
 
 ```json
 "evolution": {"with": "maquina_del_fango", "into": "cinco_dias_de_reflexion"}
 ```
 
-Cuando el arma base está al nivel máximo y llevas su compañera `with` (a cualquier nivel, o ya fusionada), la siguiente subida de nivel ofrece la fusión como primera opción (carta dorada) y la urna la entrega la primera. Al elegirla sustituye al arma en su hueco; la compañera se queda y el arma base ya no vuelve a salir. Con `"passive"` hace falta además esa pasiva (a cualquier nivel). La validación comprueba que la compañera, la pasiva y la fusión existan, que la compañera y la fusión sean del mismo personaje, que la fusión lleve `evolved` y que no haya dos armas que lleven a la misma fusión; ningún personaje puede empezar con una fusión.
+Cuando el arma base está al nivel máximo y llevas su compañera `with` (a cualquier nivel, o ya fusionada), la siguiente subida de nivel ofrece la fusión como primera opción (carta dorada) y la urna la entrega la primera. Al elegirla sustituye al arma en su hueco; la compañera se queda y el arma base ya no vuelve a salir. Con `"passive"` hace falta además esa pasiva (a cualquier nivel). La validación comprueba que la compañera, la pasiva y la fusión existan, que la compañera y la fusión sean del mismo personaje (o comunes las tres), que la fusión lleve `evolved` y que no haya dos armas que lleven a la misma fusión; ningún personaje puede empezar con una fusión.
 
 ### Ultra fusión
 
-Un arma con `"ultra": true`, `"levels": []` y `owner` (una por personaje). Se desbloquea al llevar **todas las armas del arsenal del personaje al nivel máximo** (las ya fusionadas cuentan como completas): cae una urna a tus pies con aviso, y la ultra sale la primera en esa urna o en la siguiente subida de nivel (carta púrpura). Va en un hueco extra, aparte de `max_weapons`.
+Un arma con `"ultra": true`, `"levels": []` y `owner` (una por personaje), y opcionalmente `"requires": N`. Se desbloquea al llevar **N armas específicas del personaje al nivel máximo** (las ya fusionadas cuentan como completas; **las comunes no cuentan**); sin `requires`, hacen falta todas las de su arsenal. Ahora las cuatro piden 4, para que queden 2 huecos para comunes. La validación exige que `requires` quepa en `progression.max_weapons` y en el arsenal. Al cumplirlo cae una urna a tus pies con aviso, y la ultra sale la primera en esa urna o en la siguiente subida de nivel (carta púrpura). Va en un hueco extra, aparte de `max_weapons`.
 
 ## Pasiva (`passives/<id>.json`)
 
@@ -213,7 +217,7 @@ Los eventos (`events`) siguen saliendo aparte, a su hora. Para ver el efecto de 
 
 ## Progresión (`progression.json`)
 
-Votos para pasar del nivel L al siguiente: `xp_first + xp_step·(L−1) + xp_quad·(L−1)²`. `choices` = mejoras ofrecidas; `owned_weight` = cuánto más probable es que te ofrezca mejorar algo que ya tienes frente a algo nuevo (1 = igual); `weapon_weight` = cuánto más salen las armas que las pasivas (se multiplica con el anterior; 2 para que dé tiempo a completar el arsenal y llegar a la ultra); `max_weapons`/`max_passives` = huecos; `max_gems` = papeletas en el suelo; pasado el tope, los votos nuevos se suman a la papeleta más cercana; `gem_tiers` = sprite según valor; `fallback_rewards` = qué se ofrece cuando ya no queda nada por mejorar (`heal` o `votes`).
+Votos para pasar del nivel L al siguiente: `xp_first + xp_step·(L−1) + xp_quad·(L−1)²`. `choices` = mejoras ofrecidas; `owned_weight` = cuánto más probable es que te ofrezca mejorar algo que ya tienes frente a algo nuevo (1 = igual); `weapon_weight` = cuánto más salen las armas que las pasivas (se multiplica con el anterior; 2 para que dé tiempo a completar el arsenal y llegar a la ultra); `common_weight` = multiplica el peso de un arma común cuando se ofrece nueva (menos de 1: salen menos que las específicas; subir de nivel una común que ya llevas pesa igual que cualquier otra); `max_weapons`/`max_passives` = huecos; `max_gems` = papeletas en el suelo; pasado el tope, los votos nuevos se suman a la papeleta más cercana; `gem_tiers` = sprite según valor; `fallback_rewards` = qué se ofrece cuando ya no queda nada por mejorar (`heal` o `votes`).
 
 Objetos del mapa:
 

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Informe de equilibrio (no es un test, no falla):
-##   godot --headless --path game --script res://tests/balance.gd [-- --secs=600 --seeds=2]
+##   godot --headless --path game --script res://tests/balance.gd [-- --secs=600 --seeds=2 --char=perro_farsez]
 ## Juega partidas enteras con el bot de los tests (elige siempre la primera
 ## mejora) y saca, minuto a minuto, enemigos vivos, nivel, vida, bajas y coste
 ## del tick. Sirve para ajustar las curvas de data/stages/<fase>.json.
@@ -21,6 +21,8 @@ func _initialize() -> void:
 	var survived := 0
 	var runs := 0
 	for ch in db.character_list():
+		if args.has("char") and str(ch["id"]) != str(args["char"]):
+			continue
 		for s in seeds:
 			var w := World.new()
 			w.setup(db, str(ch["id"]), stage, 100 + s)
@@ -30,6 +32,7 @@ func _initialize() -> void:
 			var acc_us := 0
 			var worst_us := 0
 			var ticks := 0
+			var ultra_at := -1
 			for i in 60 * secs:
 				var t0 := Time.get_ticks_usec()
 				w.step(1.0 / 60.0, bot.bot_move(w, i))
@@ -42,6 +45,8 @@ func _initialize() -> void:
 					w.apply_choice(w.build_choices()[0])
 				while w.pending_chests > 0:
 					w.open_chest()
+				if ultra_at < 0 and w.get_weapon(w.ultra_id()) != null:
+					ultra_at = int(w.time)
 				if (i + 1) % 3600 == 0 or w.over:
 					print("  %4.1f  %5d  %4d  %5d  %4.0f  %5d  %9d  %7d  %7.2f  %6.1f" % [w.time / 60.0, w.e_count, peak,
 						w.level, w.hp, w.kills, w.g_count, w.recycled, acc_us / 1000.0 / ticks, worst_us / 1000.0])
@@ -55,7 +60,12 @@ func _initialize() -> void:
 			if w.victory or not w.over:
 				survived += 1
 			var how := "GANA" if w.victory else ("MUERE" if w.over else "SIGUE VIVO")
-			print("  => %s a los %d s (le tumba: %s)" % [how, int(w.time), w.killer])
+			print("  => %s a los %d s (le tumba: %s); ultra: %s" % [how, int(w.time), w.killer,
+				("a los %d s" % ultra_at) if ultra_at >= 0 else "no"])
+			var names: Array = []
+			for wp in w.weapons:
+				names.append("%s%s:%d" % ["*" if GameData.is_common(wp.def) else "", wp.id, wp.level])
+			print("     armas (* = común): " + ", ".join(names))
 			w.free()
 	print("\nSobreviven %d de %d" % [survived, runs])
 	bot.free()

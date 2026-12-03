@@ -61,7 +61,7 @@ En Las calles: ~45 enemigos el primer minuto, 200–300 a los 3 min, 250–500 a
 godot --headless --path game --script res://tests/balance.gd -- --seeds=2
 ```
 
-juega partidas de 10 minutos con el bot de los tests (elige siempre la primera mejora) y saca, minuto a minuto, enemigos vivos, nivel, vida, bajas, papeletas, reciclados y coste del tick. Con las curvas actuales el bot aguanta los primeros 5 minutos siempre y llega al final en 5 de 8 partidas.
+juega partidas de 10 minutos con el bot de los tests (elige siempre la primera mejora) y saca, minuto a minuto, enemigos vivos, nivel, vida, bajas, papeletas, reciclados y coste del tick; al final, cuándo llegó la ultra y con qué armas acabó (`*` = común). `--char=<id>` juega solo con ese candidato. Con las curvas actuales el bot aguanta los primeros 5 minutos siempre y llega al final en 5 de 8 partidas.
 
 Los objetos del mapa van en los mismos arrays que las papeletas (`g_kind` 0 = votos; `k` ≥ 1 = `data/pickups` en orden). Los rompibles y los élites son enemigos con una marca, así que las armas les pegan sin código aparte. Si hay una urna y una subida de nivel a la vez, la pantalla de juego abre antes la urna.
 
@@ -87,14 +87,37 @@ Los objetos del mapa van en los mismos arrays que las papeletas (`g_kind` 0 = vo
 
 Los proyectiles (`nearest`, `facing`, `random`) admiten además rebote (`bounces`), bumerán (`returns`), multiplicarse al matar (`split`) y disparo hacia atrás (`back`). Un tipo nuevo se añade en `Weapon.update()` y en `GameData.WEAPON_KINDS`. Todo lo demás (armas concretas, niveles, números, fusiones) es dato.
 
-### Armas de cada personaje, fusiones y ultra fusiones
+### Armas comunes, armas de cada personaje, fusiones y ultra fusiones
 
-Cada candidato tiene **su propio arsenal de 6 armas** (`owner` en los datos) y al subir de nivel o abrir una urna **solo le salen las suyas**. Caben las 6 a la vez (`progression.max_weapons`). Las pasivas son comunes a todos: son estadísticas (área, recarga, vida...) que sirven a cualquier arsenal, así que el personaje se nota en las armas y no hace falta repartir pasivas.
+Hay dos clases de armas (ver `owner` en [data/README.md](data/README.md)):
 
-- **Fusión** (carta dorada): un arma al nivel máximo + su **compañera** (otra arma del mismo personaje, a cualquier nivel) se convierte en la fusión, en el mismo hueco; la compañera se queda. Cada personaje tiene 3. Salen las primeras al subir de nivel y en la urna.
-- **Ultra fusión** (carta púrpura): cuando llevas **las 6 armas del personaje al nivel máximo** (las ya fusionadas cuentan como completas), cae una urna a tus pies con aviso en pantalla; la ultra sale la primera en esa urna o en la siguiente subida de nivel, lo que llegue antes. Va en un hueco extra (no sustituye a ninguna arma) y es la más fuerte de su personaje. Es el premio de final de partida: con el bot de pruebas, eligiendo siempre armas, llega hacia el minuto 9.
+- **Comunes** (sin `owner`): sátira de la política en general. **Le pueden salir a cualquier candidato** al subir de nivel o en una urna. Cuando son nuevas salen algo menos que las específicas (`progression.common_weight`, 0,35) para que cada partida tenga la personalidad de su candidato.
+- **Específicas** (`owner` = el personaje): **solo le salen a él**. Cada candidato tiene 7, cada una con una forma de disparar distinta; empieza con una de ellas.
 
-Todo es sátira con apodos y temas públicos; ningún nombre real.
+Huecos: 6 armas (`progression.max_weapons`), mezclando comunes y específicas como quieras; no caben todas, así que hay que elegir. Las pasivas son de todos: son estadísticas (área, recarga, vida...) que sirven a cualquier arsenal.
+
+- **Fusión** (carta dorada): un arma al nivel máximo + su **compañera** (a cualquier nivel) se convierte en la fusión, en el mismo hueco; la compañera se queda. Las fusiones van siempre entre armas de la misma clase: **específica + específica del mismo candidato** (3 por candidato) o **común + común** (3 fusiones comunes, que puede conseguir cualquiera). No hay fusiones mixtas. Salen las primeras al subir de nivel y en la urna.
+- **Ultra fusión** (carta púrpura): cuando llevas **4 armas específicas del candidato al nivel máximo** (`requires` en la ultra; las ya fusionadas cuentan como completas; **las comunes no cuentan**), cae una urna a tus pies con aviso en pantalla; la ultra sale la primera en esa urna o en la siguiente subida de nivel, lo que llegue antes. Va en un hueco extra y es la más fuerte de su candidato. Con 4 específicas quedan 2 huecos libres para comunes sin renunciar a la ultra. Es el premio de final de partida: el bot de pruebas, que elige mejoras al azar, la consigue en pocas partidas (3 de 24, entre el minuto 6 y el 7,5); quien elige a propósito sus 4 específicas llega antes. Para que el arsenal no se diluya entre tantas armas, lo que ya llevas sale 4 veces más (`owned_weight`).
+
+Todo es sátira con apodos sobre posiciones y temas públicos; ningún nombre real.
+
+#### Armas comunes
+
+| Arma | Tipo | Parodia de |
+|---|---|---|
+| Zasca | proyectil hacia donde miras | los zascas en el escaño y en redes |
+| Derogar | abanico | el «derogaremos» de toda oposición |
+| No me consta | aura que amordaza | «no sabía a qué se dedicaba» |
+| Cortina de humo | aura | la polémica nueva para tapar la de ayer |
+| Escrache | rayo encadenado | las protestas en la puerta |
+| Banderazo | órbita | las banderas en todo mitin |
+| Tasa turística | proyectil al más cercano con rebote | las tasas turísticas municipales |
+
+| Arma al máximo | + Compañera | → Fusión común | Qué hace |
+|---|---|---|---|
+| Zasca | Derogar | **Zasca en toda la boca** | zascas gigantes delante y detrás que lo atraviesan todo. |
+| No me consta | Cortina de humo | **Comisión de investigación** | aura enorme: dura años, no concluye nada; dentro todo va lento y casi no te tocan. |
+| Tasa turística | Escrache | **Moratoria hotelera** | tres maletas que rebotan sin parar durante ocho segundos. |
 
 #### Perro Farsez (El Superviviente)
 
@@ -106,6 +129,7 @@ Todo es sátira con apodos y temas públicos; ningún nombre real.
 | Manual de resistencia | órbita | su libro de memorias |
 | Máquina del fango | charcos | «la máquina del fango» |
 | Cambio de opinión | proyectil al más cercano (bumerán) | los cambios de opinión |
+| Geometría variable | rayo encadenado | los apoyos parlamentarios cambiantes |
 
 | Arma al máximo | + Compañera | → Fusión | Qué hace |
 |---|---|---|---|
@@ -113,7 +137,7 @@ Todo es sátira con apodos y temas públicos; ningún nombre real.
 | Alta velocidad | Cambio de opinión | **Caos ferroviario** | tres trenes por tanda y la mitad chocan de frente. Retrasos en toda la red. |
 | Levantar un muro | Manual de resistencia | **Resistir es vencer** | tres muros seguidos y, mientras se levantan, nadie te toca. |
 
-**Ultra fusión: Falcon presidencial** (cruza la pantalla en línea soltando bombas). el avión oficial cruza la pantalla y suelta una alfombra de explosiones a su paso. Viaje institucional.
+**Ultra fusión: Falcon presidencial** (cruza la pantalla en línea soltando bombas). El avión oficial suelta una alfombra de explosiones a su paso. Viaje institucional.
 
 #### Almendro Truñez Frijol (El Registrador)
 
@@ -124,53 +148,58 @@ Todo es sátira con apodos y temas públicos; ningún nombre real.
 | Sobres en B | minas | la caja B de su partido |
 | Alijo | golpes del cielo | los alijos de las rías |
 | Mayoría absoluta | rayo encadenado | sus mayorías absolutas en casa |
-| No me consta | aura que amordaza | «no sabía a qué se dedicaba» |
+| La lista más votada | anillos | «debe gobernar la lista más votada» |
+| Gaviotas | proyectiles al azar | el pájaro de los carteles de su partido |
 
 | Arma al máximo | + Compañera | → Fusión | Qué hace |
 |---|---|---|---|
 | El yate de un amigo | Planeadora | **Crucero por las rías** | seis yates en dos anillos que no amarran nunca. |
 | Sobres en B | Alijo | **Caja B** | cada sobre que estalla suelta tres sobres más pequeños. |
-| Mayoría absoluta | No me consta | **Ganamos las elecciones** | la descarga se reparte entre dos en cada salto, hasta quince escaños, sin perder fuerza. Gobernar ya es otra cosa. |
+| Mayoría absoluta | La lista más votada | **Ganamos las elecciones** | la descarga se reparte entre dos en cada salto, hasta quince escaños. Fuiste la lista más votada; gobernar ya es otra cosa. |
 
-**Ultra fusión: La foto** (toda la pantalla). cada pocos segundos alguien saca la foto. Destello en toda la pantalla: daño a todos y se quedan de piedra.
+**Ultra fusión: La foto** (toda la pantalla). Cada pocos segundos alguien saca la foto: daño a todos y se quedan de piedra.
 
 #### Sanvago Abrahamscal (El Indignado)
 
 | Arma | Tipo | Parodia de |
 |---|---|---|
-| Zasca (inicial) | proyectil hacia donde miras | los zascas en el escaño |
+| Gorras de importación (inicial) | proyectil hacia donde miras | su cercanía a la derecha de EE. UU. y sus convenciones |
 | Reconquista | cruza la pantalla en línea desde detrás de ti | el vídeo a caballo y la «reconquista» |
-| Banderazo | órbita | las banderas en todo acto |
 | Encierro | proyectiles al azar | la defensa de los toros |
-| Cierre de chiringuitos | golpes del cielo | «cerrar chiringuitos» |
-| Derogar | abanico | «derogaremos» todo |
+| Cierre de chiringuitos | golpes del cielo | «cerrar chiringuitos» (que conoce por dentro) |
+| Internacional patriota | rayo encadenado | las cumbres de nacionalistas de varios países |
+| Apoyo incondicional | aura | su apoyo sin matices al Gobierno israelí |
+| Nómina pública | órbita | la crítica de no haber cotizado fuera de la política |
 
 | Arma al máximo | + Compañera | → Fusión | Qué hace |
 |---|---|---|---|
-| Zasca | Derogar | **Zasca en toda la boca** | zascas gigantes delante y detrás que lo atraviesan todo. |
-| Reconquista | Banderazo | **Covadonga** | cargas de cuatro caballos enormes, una tras otra. Desde aquí empieza todo. |
+| Gorras de importación | Internacional patriota | **Toma de posesión** | invitado (de pie, al fondo) a la toma de posesión del amigo americano: gorras gigantes que lo atraviesan todo. |
+| Reconquista | Apoyo incondicional | **Covadonga** | cargas de cuatro caballos enormes, una tras otra. |
 | Encierro | Cierre de chiringuitos | **Sanfermines** | toros que rebotan, y cada rival que cae suelta otro toro. |
 
-**Ultra fusión: ¡Santiago y cierra!** (muralla que barre la pantalla). una muralla de caballería barre la pantalla de lado a lado una y otra vez.
+**Ultra fusión: ¡Santiago y cierra!** (muralla que barre la pantalla). Una muralla de caballería barre la pantalla de lado a lado una y otra vez.
 
-#### Fumada Colgau (La Desconectada)
+La sátira va contra el político y sus posiciones públicas (alineamiento con gobiernos y líderes extranjeros, su trayectoria en cargos públicos), nunca contra ninguna religión ni pueblo: nada de símbolos religiosos ni estereotipos.
+
+#### Fumada Colgau (La Transversal)
 
 | Arma | Tipo | Parodia de |
 |---|---|---|
-| Cortina de humo (inicial) | aura | el apodo (humo) |
+| Reforma laboral (inicial) | proyectil al más cercano (bumerán) | la reforma laboral y los fijos discontinuos |
 | Superilla | charcos | las supermanzanas y el urbanismo táctico |
 | Macetones | minas | los macetones y bloques en las calles |
-| ¡Sí se puede! | anillos | el «sí se puede» del activismo |
-| Escrache | rayo encadenado | los escraches |
-| Tasa turística | proyectil al más cercano con rebote | la tasa turística |
+| ¡Sí se puede! | anillos | el lema que sobrevive a todas las siglas |
+| Todos y todas | proyectil hacia delante y hacia atrás | el lenguaje inclusivo del feminismo institucional |
+| Proceso de escucha | aura que ralentiza | los procesos de escucha y los discursos largos |
+| Sopa de siglas | órbita | las marcas cambiantes de su espacio político |
 
 | Arma al máximo | + Compañera | → Fusión | Qué hace |
 |---|---|---|---|
-| Cortina de humo | Superilla | **Zona de bajas emisiones** | humo más amplio; dentro se va más lento y se muerde la mitad. Irónico, sí. |
-| ¡Sí se puede! | Escrache | **Marea ciudadana** | cuatro gritos seguidos que crecen hasta media pantalla. |
-| Tasa turística | Macetones | **Moratoria hotelera** | tres maletas que rebotan sin parar durante ocho segundos. |
+| Reforma laboral | Proceso de escucha | **Diálogo social** | cuatro contratos firmados por todas las partes, a la ida y a la vuelta; cada uno que vuelve te cura. |
+| Superilla | Macetones | **Zona de bajas emisiones** | aura amplia: dentro se va a paso de peatón y se muerde la mitad. |
+| ¡Sí se puede! | Todos y todas | **Marea violeta** | cuatro gritos en violeta que crecen hasta media pantalla. |
 
-**Ultra fusión: Superilla total** (toda la pantalla). toda la pantalla es una superilla. Los rivales van a paso de peatón y reciben sin parar.
+**Ultra fusión: Superilla total** (toda la pantalla). Toda la pantalla es una superilla: los rivales van a paso de peatón y reciben sin parar.
 
 ## Abrir y ejecutar
 
@@ -193,7 +222,7 @@ En el export Web los mismos atajos van en la URL, **solo si se sirve desde `loca
 godot --headless --path game --script res://tests/run_tests.gd
 ```
 
-Validan los datos (y que la validación detecta datos rotos), la curva de nivel, los niveles de las armas, que cada tipo de arma mata, los arsenales (6 armas de formas distintas, 3 fusiones y 1 ultra por personaje; a cada uno solo le salen las suyas en subidas y urnas), los trenes que chocan, la muralla de caballería, el avión con bombas, el golpe a toda la pantalla, la ultra fusión (cuándo se desbloquea, urna, hueco extra), las elecciones al subir de nivel (sin repetir, topes de armas/pasivas, consolación), las pasivas, papeletas y su fusión, daño por contacto, invulnerabilidad y muerte, oleadas y eventos, el escalado (curvas, vida por nivel, más daño con el tiempo, densidad a mitad de partida, hordas, enjambres que rodean, tope de enemigos con reciclado y móvil, papeletas que se suman a la más cercana), los objetos del mapa (cada efecto, topes en el suelo, moción con jefes y fuera de pantalla, congelación, aforamiento, sacas y sus proporciones, élites, urnas con sus pesos 1/3/5, ganchos y consolación), una partida simulada de 3 minutos con cada personaje (un bot sencillo) y el rendimiento con 500 enemigos, con el tope lleno y con todas las fusiones y ultras. Salen con código 1 si algo falla.
+Validan los datos (y que la validación detecta datos rotos), la curva de nivel, los niveles de las armas, que cada tipo de arma mata, los arsenales (7 armas específicas de formas distintas, 3 fusiones y 1 ultra por personaje; a cada uno solo le salen las suyas y las comunes en subidas y urnas), la pool común (sus fusiones con cualquier personaje, que sale menos que lo específico y que no cuenta para la ultra), los trenes que chocan, la muralla de caballería, el avión con bombas, el golpe a toda la pantalla, la ultra fusión (cuándo se desbloquea con 4 específicas, urna, hueco extra), las elecciones al subir de nivel (sin repetir, topes de armas/pasivas, consolación), las pasivas, papeletas y su fusión, daño por contacto, invulnerabilidad y muerte, oleadas y eventos, el escalado (curvas, vida por nivel, más daño con el tiempo, densidad a mitad de partida, hordas, enjambres que rodean, tope de enemigos con reciclado y móvil, papeletas que se suman a la más cercana), los objetos del mapa (cada efecto, topes en el suelo, moción con jefes y fuera de pantalla, congelación, aforamiento, sacas y sus proporciones, élites, urnas con sus pesos 1/3/5, ganchos y consolación), una partida simulada de 3 minutos con cada personaje (un bot sencillo) y el rendimiento con 500 enemigos, con el tope lleno y con todas las fusiones y ultras. Salen con código 1 si algo falla.
 
 ## Arte
 
