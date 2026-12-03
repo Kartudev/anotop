@@ -15,5 +15,5 @@
     {"jumps": 2, "desc": "Salta a 2 más"},
     {"damage": 8, "falloff": -0.1, "desc": "+8 daño y no pierde fuerza al saltar"}
   ],
-  "evolution": {"with": "no_me_consta", "into": "ganamos_las_elecciones"}
+  "evolution": {"with": "lista_mas_votada", "into": "ganamos_las_elecciones"}
 }

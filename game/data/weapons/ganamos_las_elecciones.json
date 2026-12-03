@@ -1,7 +1,7 @@
 {
   "id": "ganamos_las_elecciones",
   "name": "Ganamos las elecciones",
-  "description": "Fusión: la descarga se reparte entre dos en cada salto, hasta quince escaños, sin perder fuerza. Gobernar ya es otra cosa.",
+  "description": "Fusión: la descarga se reparte entre dos en cada salto, hasta quince escaños, sin perder fuerza. Fuiste la lista más votada; gobernar ya es otra cosa.",
   "owner": "almendro_trunez_frijol",
   "order": 13,
   "icon": "res://assets/sprites/weapons/mayoria_oro.png",

@@ -1,0 +1,19 @@
+{
+  "id": "lista_mas_votada",
+  "name": "La lista más votada",
+  "description": "Un anillo que sale de ti y aparta a todos: la lista más votada debería gobernar, y el resto, a un lado.",
+  "owner": "almendro_trunez_frijol",
+  "order": 6,
+  "icon": "res://assets/sprites/weapons/lista.png",
+  "sprite": "",
+  "kind": "nova",
+  "colors": ["#24448a", "#6aa0e0"],
+  "base": {"damage": 8, "cooldown": 3.4, "amount": 1, "radius": 72, "speed": 180, "ring_delay": 0.3, "knockback": 90},
+  "levels": [
+    {"damage": 4, "desc": "+4 daño"},
+    {"radius": 20, "desc": "Anillo más amplio"},
+    {"cooldown": -0.8, "desc": "Más a menudo"},
+    {"damage": 6, "desc": "+6 daño"},
+    {"amount": 1, "desc": "Un segundo anillo: segunda vuelta"}
+  ]
+}

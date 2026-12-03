@@ -9,6 +9,7 @@
   "kind": "screen",
   "style": "superilla",
   "ultra": true,
+  "requires": 4,
   "base": {"damage": 20, "cooldown": 0.5, "slow": 0.6, "slow_time": 0.8, "knockback": 0},
   "levels": []
 }

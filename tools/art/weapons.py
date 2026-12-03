@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Proyectiles e iconos de las armas de cada personaje, sus fusiones y sus ultra
-fusiones (lo llama generate.py; también se puede ejecutar solo) -> assets/sprites/weapons/
+"""Proyectiles e iconos de las armas comunes y de las de cada personaje, sus fusiones
+y sus ultra fusiones (lo llama generate.py; también se puede ejecutar solo) -> assets/sprites/weapons/
 
 Mismo sistema que survivors.PROJ: filas de caracteres con la paleta PAL de generate.py
 (k contorno, w blanco, r/R rojo, y/Y amarillo, b/B azul, g/G verde, s/S gris,
@@ -36,6 +36,7 @@ FALCON = ["....kk..........", "....kwk.........", "....kwwk........", ".kkkkkkkk
 PAQUETE = ["..kk..", ".kssk.", "kSSSSk", "kSrrSk", "kSSSSk", ".kkkk."]
 MURO = ["kkkkkkkkk", "knnnknnnk", "kkkkkkkkk", "knnknnnnk", "kkkkkkkkk", "knnnknnnk", "kkkkkkkkk"]
 FANGO = ["..kkkkk...", ".kkntkkkk.", "kktttttnkk", "kntttttttk", ".kttttttk.", "..kk..kk..", "..k....k.."]
+GEOMETRIA = ["....k....", "...krk...", "..krkbk..", ".krk.kbk.", "krk...kbk", "kkkkkkkkk"]
 
 # --- Almendro Truñez Frijol
 YATE = [".....k........", ".....kk.......", "....kkkkk.....", "..kkwbwbwkk...", "kkwwwwwwwwwwkk", ".kwwwwwwwwwwk.",
@@ -45,6 +46,8 @@ FARDO = ["kkkkkkkk", "knnnsnnk", "knnnsnnk", "kssssssk", "knnnsnnk", "knnnsnnk",
 RAYO = ["....kk...", "...kyk...", "..kyk....", ".kyyyyk..", "....kyk..", "...kyk...", "..kyk....", "..kk....."]
 RAYO2 = ["..kk..kk.", ".kyk.kyk.", "kyk.kyk..", "kyyykyyyk", "..kyk.kyk", ".kyk.kyk.", ".kk..kk.."]
 INTERROGANTE = [".kkkkk.", "kwwwwwk", "kwkkkwk", "..kkwwk", "..kwwk.", "..kwk..", "..kkk..", "..kwk..", "..kkk.."]
+LISTA = ["kkkkkkkk", "kwwwwwwk", "kbbwsssk", "kwwwwwwk", "kwwwsssk", "kwwwwwwk", "kwwwsssk", "kkkkkkkk"]
+GAVIOTA = ["kk.......kk", "kwkk...kkwk", ".kwwkkkwwk.", "..kkwywkk..", "....kkk...."]
 CAMARA = ["..kkk....", "kkkwkkkkk", "kSSSSSSSk", "kSSkkkSSk", "kSSkbkSSk", "kSSkkkSSk", "kSSSSSSSk", "kkkkkkkkk"]
 
 # --- Sanvago Abrahamscal
@@ -58,9 +61,21 @@ TORO = [".........w.w", "........kkkk", "..kkkkkkkSSk", ".kSSSSSSSSk.", "kSSSSSS
         "..kSk.kSk...", "..kk..kk...."]
 CHIRINGUITO = ["kkkkkkkkkk", "krwrwrwrwk", "kkkkkkkkkk", ".kn....nk.", ".kn....nk.", ".knnnnnnk.", ".kyyyyyyk.",
                ".knnnnnnk.", ".kkkkkkkk."]
+GORRA = ["..kkkkk....", ".krrrrrk...", "krrwrrrrk..", "krrrrrrrkkk", "kkkkkkkrrrk", ".......kkk."]
+PATRIOTA = ["..kkkk..", ".kbgbbk.", "kbggbgbk", "kbbgggbk", "kgbbgbbk", "kbbbgbbk", ".kbbbbk.", "..kkkk.."]
+APOYO = ["...kk...", "..kek...", "..kek...", "kkkeekkk", "kbkeeeek", "kbkeeeek", "kbkeeeek", "kbkkkkk.", "kkk....."]
+NOMINA = ["kkkkkkk", "kwwwwwk", "kwsssgk", "kwwwwwk", "kwsssgk", "kwwwwwk", "kkkkkkk"]
 SELLO = ["...kkk...", "...knk...", "...knk...", "..kkkkk..", ".knnnnnk.", "kkkkkkkkk", "krrrrrrrk", "kkkkkkkkk"]
 
 # --- Fumada Colgau
+CONTRATO = ["kkkkkkkk", "kwwwwwwk", "kwsssswk", "kwsssswk", "kwwwwwwk", "kwrrwwwk", "kwwrrrwk", "kkkkkkkk"]
+TODES = [".kkkkkkk.", "kwwwwwwwk", "kwwkkkwwk", "kwkwwwkwk", "kwkkkkkwk", "kwkwwwwwk", "kwwkkkwwk", ".kkkkkkk.",
+         "..kk.....", "..k......"]
+OREJA = ["..kkkk..", ".keeeek.", "keekkeek", "kek..kek", "kek.kek.", "keek.k..", ".keek...", "..kek...", "...kk..."]
+SIGLAS = ["kkkkkkk", "kpwwwpk", "kpwpppk", "kpwwwpk", "kpppwpk", "kpwwwpk", "kkkkkkk"]
+
+# --- Comunes
+COMISION = ["..kkkk...", ".kwccwk..", "kwcccck..", "kwcccck..", ".kwccwk..", "..kkkkk..", "......kk.", ".......kk"]
 HUMO = ["...kkk....", "..ksssk...", ".ksssssk..", "ksssssssk.", "ksssssssskk", ".kssssssssk", "..kkkkkkkk."]
 SUPERILLA = [".........", ".yy...bb.", ".yy...bb.", ".........", "....gg...", "....gg...", ".........",
              ".mm...yy.", ".mm...yy."]
@@ -80,18 +95,25 @@ WEAPONS = {
     "carta": CARTA, "carta_oro": recolor(CARTA, GOLD | {"r": "r"}),
     "tren": TREN, "tren_oro": recolor(TREN, {"w": "y", "b": "w", "p": "Y"}),
     "libro": LIBRO, "veleta": CAMBIO, "muro": MURO, "muro_oro": recolor(MURO, {"n": "y"}), "fango": FANGO,
-    "falcon": FALCON, "paquete": PAQUETE,
+    "falcon": FALCON, "paquete": PAQUETE, "geometria": GEOMETRIA,
     # Almendro Truñez Frijol
     "yate": YATE, "yate_oro": recolor(YATE, {"w": "y", "b": "Y"}), "planeadora": PLANEADORA, "fardo": FARDO,
     "mayoria": RAYO, "mayoria_oro": RAYO2, "interrogante": INTERROGANTE, "camara": CAMARA,
+    "lista": LISTA, "gaviota": GAVIOTA,
     # Sanvago Abrahamscal
     "caballo": CABALLO, "caballo_oro": recolor(CABALLO, {"n": "y"}), "caballero": JINETE + CABALLO,
     "bandera": BANDERA, "toro": recolor(TORO, {"S": "n"}), "toro_oro": recolor(TORO, {"S": "y", "w": "r"}),
     "chiringuito": CHIRINGUITO, "sello": SELLO,
+    "gorra": GORRA, "gorra_oro": recolor(GORRA, {"r": "y", "w": "r"}), "patriota": PATRIOTA, "apoyo": APOYO,
+    "nomina": NOMINA,
     # Fumada Colgau
-    "humo": HUMO, "superilla": SUPERILLA, "maceton": MACETON, "megafono_verde": MEGAFONO, "escrache": PUNO,
-    "maleta": MALETA, "maleta_oro": recolor(MALETA, {"b": "y"}), "zbe": ZBE, "marea": MAREA,
-    "superilla_total": SUPERILLA_TOTAL,
+    "superilla": SUPERILLA, "maceton": MACETON, "megafono_verde": MEGAFONO, "zbe": ZBE,
+    "marea_violeta": recolor(MAREA, {"g": "p", "w": "m"}), "superilla_total": SUPERILLA_TOTAL,
+    "contrato": CONTRATO, "contrato_oro": recolor(CONTRATO, {"w": "y", "s": "Y"}), "todes": TODES, "oreja": OREJA,
+    "siglas": SIGLAS,
+    # Comunes (sin dueño): las que eran de alguien conservan su dibujo
+    "humo": HUMO, "escrache": PUNO, "maleta": MALETA, "maleta_oro": recolor(MALETA, {"b": "y"}),
+    "comision": COMISION,
 }
 
 

@@ -1,7 +1,7 @@
 {
   "id": "sanfermines",
   "name": "Sanfermines",
-  "description": "Fusión: toros que rebotan, y cada rival que cae suelta otro toro.",
+  "description": "Fusión: toros que rebotan, y cada rival que cae suelta otro toro. El chiringuito de la fiesta no lo cierra nadie.",
   "owner": "sanvago_abrahamscal",
   "order": 13,
   "icon": "res://assets/sprites/weapons/toro_oro.png",
