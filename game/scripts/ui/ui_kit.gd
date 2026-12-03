@@ -33,18 +33,6 @@ const S2 := 8
 const S3 := 12
 const S4 := 16
 
-const TYPE_COLORS := {
-	"attack": Color("8a2430"),
-	"skill": Color("24447a"),
-	"power": Color("6a3a10"),
-}
-const RARITY_COLORS := {
-	"basic": Color("a89cb0"),
-	"common": Color("f0e8d8"),
-	"uncommon": Color("60b0f0"),
-	"rare": Color("f2c230"),
-	"special": Color("e070b0"),
-}
 
 var font: Font
 var font_x2: Font
@@ -106,12 +94,12 @@ func _ready() -> void:
 
 
 ## Atajos de desarrollo (argumentos tras "--"):
-##   --start=<personaje>  empieza un run y va directo al combate
-##   --act=<n> --level=<n> nivel inicial (0-based) con --start
-##   --scene=<ruta.tscn>  abre esa escena
-##   --shot=<archivo.png> guarda una captura tras --frames=N (60) y sale
-##   --give=<id,id> añade cartas al mazo con --start; --draw=N roba N cartas más;
-##   --stat=<estado:n,...> pone esos estados al jugador y a los enemigos (pruebas de UI)
+##   --start=<personaje>   empieza partida directamente (--stage=<fase> opcional)
+##   --time=<s>            empieza en ese segundo de la fase (oleadas más duras)
+##   --autopick            elige sola la primera mejora al subir de nivel
+##   --god                 el jugador no recibe daño
+##   --scene=<ruta.tscn>   abre esa escena
+##   --shot=<archivo.png>  guarda una captura tras --frames=N (60) y sale
 func _dev_args() -> void:
 	var args := {}
 	for a in OS.get_cmdline_user_args():
@@ -119,39 +107,18 @@ func _dev_args() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	if args.is_empty():
 		return
-	var run := get_node("/root/Run")
+	var session := get_node("/root/Session")
+	session.dev_autopick = args.has("autopick")
+	session.dev_god = args.has("god")
+	session.dev_start_time = float(args.get("time", 0))
 	if args.has("start"):
-		run.start(args["start"])
-		run.act_index = int(args.get("act", 0))
-		run.level_index = int(args.get("level", 0))
-		for cid in str(args.get("give", "")).split(",", false):
-			run.add_card(cid)
-		get_tree().change_scene_to_file(args.get("scene", run.SCENE_COMBAT))
+		session.choose(args["start"], str(args.get("stage", "")))
+		get_tree().change_scene_to_file(session.SCENE_GAME)
 	elif args.has("scene"):
 		get_tree().change_scene_to_file(args["scene"])
 	if args.has("shot"):
 		for i in int(args.get("frames", 60)):
 			await get_tree().process_frame
-		var sc := get_tree().current_scene
-		if sc and "combat" in sc and sc.combat:
-			if args.has("draw"):
-				sc.combat.draw_cards(int(args["draw"]))
-			for kv in str(args.get("stat", "")).split(",", false):
-				var p := kv.split(":")
-				for u in [sc.combat.player] + sc.combat.enemies:
-					u.statuses[p[0]] = int(p[1])
-			sc.combat.changed.emit()
-			for i in 5:
-				await get_tree().process_frame
-		if args.has("click_card"):
-			var s := get_tree().current_scene
-			if s and "combat" in s and s.combat:
-				for i in int(args["click_card"]):
-					if s.combat.hand.is_empty():
-						break
-					s.combat.play_card(s.combat.hand[0], s.combat.alive_enemies()[0] if not s.combat.alive_enemies().is_empty() else null)
-				for i in int(args.get("after", 30)):
-					await get_tree().process_frame
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(args["shot"])
 		get_tree().quit()
@@ -270,7 +237,7 @@ func _make_theme() -> Theme:
 	t.set_stylebox("background", "ProgressBar", box(Color("140e18"), C_BORDER, 1, 0))
 	t.set_stylebox("fill", "ProgressBar", box(C_RED, Color(0, 0, 0, 0), 0, 0))
 	t.set_font_size("font_size", "ProgressBar", FONT_SIZE)
-	# --- Scroll (visor de pilas): barra fina que se ve sobre fondo oscuro
+	# --- Scroll: barra fina que se ve sobre fondo oscuro
 	t.set_stylebox("panel", "ScrollContainer", StyleBoxEmpty.new())
 	var sg := box(C_PANEL, C_BORDER, 1, 0)
 	t.set_stylebox("scroll", "VScrollBar", sg)
@@ -279,7 +246,7 @@ func _make_theme() -> Theme:
 	t.set_stylebox("grabber_pressed", "VScrollBar", box(C_GOLD, C_BORDER, 1, 0))
 	t.set_constant("separation", "VBoxContainer", 4)
 	t.set_constant("separation", "HBoxContainer", 4)
-	# --- Tooltips estándar (los ricos usan TipBox / CardView)
+	# --- Tooltips estándar (los ricos usan TipBox)
 	t.set_stylebox("panel", "TooltipPanel", box(C_BG, C_GOLD, 1, 6))
 	t.set_color("font_color", "TooltipLabel", C_TEXT)
 	t.set_font("font", "TooltipLabel", font)
@@ -441,62 +408,3 @@ func tooltip_panel(title: String, body: String, extra: Array = [], width := 176)
 		l.custom_minimum_size.x = width
 		v.add_child(l)
 	return p
-
-
-## Palabras clave que se resaltan en las descripciones y tienen tooltip.
-func keywords() -> Dictionary:
-	var kw := {
-		"Bloqueo": ["Bloqueo", "Absorbe el daño recibido. Desaparece al empezar tu siguiente turno.", C_BLOCK],
-		"Agotar": ["Agotar", "La carta se retira del combate al jugarla: no vuelve a robarse hasta el siguiente.", C_GOLD],
-		"Etérea": ["Etérea", "Si sigue en la mano al acabar el turno, se agota.", C_GOLD],
-	}
-	var st: Dictionary = get_node("/root/Database").data.statuses
-	for sid in st:
-		var sd: Dictionary = st[sid]
-		var n := str(sd.get("name", sid))
-		kw[n] = [n, str(sd.get("description", "")), C_BUFF if str(sd.get("kind", "buff")) == "buff" else C_DEBUFF]
-	return kw
-
-
-## Descripción en BBCode: números en el color de la carta y palabras clave resaltadas.
-## `on_paper`: oscurece los colores para que se lean sobre papel claro.
-func rich_desc(text: String, num_color: Color, on_paper := true) -> String:
-	var out := text
-	var re := RegEx.new()
-	re.compile("\\d+%?")
-	var matches := re.search_all(out)
-	for i in range(matches.size() - 1, -1, -1):
-		var m := matches[i]
-		out = out.substr(0, m.get_start()) + "[color=#%s]%s[/color]" % [num_color.to_html(false), m.get_string()] + out.substr(m.get_end())
-	var kws := keywords()
-	for k in kws:
-		var col: Color = kws[k][2]
-		if on_paper:
-			col = col.darkened(0.55)
-		out = out.replace(k, "[color=#%s]%s[/color]" % [col.to_html(false), k])
-	return out
-
-
-## Lista [nombre, descripción, color] de las palabras clave que aparecen en un texto.
-func keywords_in(text: String) -> Array:
-	var res: Array = []
-	var kws := keywords()
-	for k in kws:
-		if text.contains(k):
-			res.append(kws[k])
-	return res
-
-
-func type_name(t: String) -> String:
-	return str(get_node("/root/Database").data.vocab.get("types", {}).get(t, t))
-
-
-func rarity_name(r: String) -> String:
-	return str(get_node("/root/Database").data.vocab.get("rarities", {}).get(r, r))
-
-
-func card_tooltip(c: CardInstance) -> String:
-	var s := "%s (%s, %s)\n%s" % [c.display_name(), type_name(c.type()), rarity_name(c.rarity()), c.description()]
-	if c.flavor() != "":
-		s += "\n«%s»" % c.flavor()
-	return s

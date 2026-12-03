@@ -1,57 +1,73 @@
 # Anotop (juego)
 
-Roguelike de cartas por turnos, sátira ficticia de la política española: **sin nombres reales**, solo arquetipos y apodos. Una partida son 3 actos (Las calles, Campaña, La Moncloa) de 3 niveles cada uno; el último nivel de cada acto es un jefe.
+Survivors-like (estilo *Vampire Survivors*) satírico sobre la política española: **sin nombres reales**, solo arquetipos y apodos. Eliges candidato, te mueves por la calle y tus armas disparan solas contra oleadas de trolls, tertulianos y caciques; recoges papeletas (votos = experiencia) y al subir de nivel eliges 1 de 3 mejoras. Aguanta los 10 minutos de la fase para ganar.
 
-- Motor: Godot 4.7.2 (renderer Compatibility/GL, apto para Web).
-- **Pixel art**: viewport base **640x360**, stretch `viewport` + aspecto `keep` + escalado **entero**, filtro de texturas `Nearest`, snap 2D. Ventana de escritorio 1280x720.
-- Fuente bitmap propia (`assets/fonts/anotop_pixel.fnt`, CC0, generada por script), tamaños 11 y 22 (x2).
+> El deckbuilder anterior (v0.3.1) sigue en el historial de git (`main` hasta el commit 65f524e). En local hay una copia en `A:\Otros\Anotop-deckbuilder-archivo\` y la etiqueta local `archivo-deckbuilder`.
+
+- Motor: Godot 4.7.2, renderer Compatibility (GL), export Web **single-thread**.
+- **Pixel art**: viewport base **640x360**, stretch `viewport` + aspecto `keep` + escalado **entero**, filtro `Nearest`, snap 2D. Fuente bitmap propia (CC0).
+- Física a 60 ticks/s (`max_physics_steps_per_frame=4`).
+
+## Controles
+
+| | Teclado | Mando | Táctil |
+|---|---|---|---|
+| Moverse | WASD / flechas | stick izquierdo / cruceta | arrastra el dedo (joystick flotante) |
+| Pausa | Esc / P | Start | botón «II» arriba a la derecha |
+| Menús y mejoras | flechas + Intro, ratón, 1/2/3 | cruceta + A | tocar |
+
+Las acciones se registran por código en `scripts/core/controls.gd` (no en el editor).
 
 ## Estructura
 
 | Carpeta | Contenido |
 |---|---|
-| `cards/` | **Una carta por archivo JSON**. Detección automática. Formato en [`cards/README.md`](cards/README.md). |
-| `data/characters/` | Personajes: retrato, vida, energía, estados iniciales y mazo inicial. |
-| `data/enemies/` | Enemigos: vida, patrón (`cycle`/`random`) e intenciones (con los mismos efectos que las cartas). |
-| `data/acts/` | Actos y niveles: nombre, fondo, enemigos e intro de cada nivel. |
-| `data/statuses.json` | Estados (Fuerza, Cintura, Vulnerable...). |
-| `data/card_vocabulary.json` | Contrato del formato de cartas: acciones, objetivos, eventos, condiciones. |
-| `scripts/core/` | `GameData` (carga y valida todo el JSON), autoloads `Database` y `Run` (estado de la partida). |
-| `scripts/combat/` | Combate sin UI: `combat.gd`, `unit.gd`, bus de eventos tipado (`combat_event*.gd`). |
-| `scripts/cards/` | `CardDef` (definición), `CardInstance` (copia en combate), `PowerInstance`. |
-| `scripts/ui/` | Autoload `UI` (tema compartido, rejilla de espaciado y helpers), `card_view.gd`, `tip_box.gd` (tooltips ricos) y las pantallas en `screens/`. |
-| `scenes/` | Una escena mínima por pantalla: menú, selección de personaje, mapa, combate, recompensa, final. |
-| `assets/` | Arte generado (`portraits/`, `enemies/`, `backgrounds/`, `icons/`, `ui/`, `fonts/`). |
+| `data/` | **Todo el contenido**: personajes, armas, pasivas, enemigos, fases, estadísticas y progresión. Formato en [`data/README.md`](data/README.md). |
+| `scripts/core/` | `GameData` (carga y valida el JSON), autoloads `Database` y `Session` (elección y resultado de la partida, navegación), `Controls`. |
+| `scripts/survivors/` | El motor: `World` (simulación), `Weapon` (tipos de disparo), `WaveDirector` (oleadas y eventos), `WorldView` (dibujo). |
+| `scripts/ui/` | Autoload `UI` (tema, transiciones, helpers), `Hud`, `LevelUpPanel`, `PausePanel`, `TouchJoystick`, `TipBox` y las pantallas en `screens/`. |
+| `scenes/` | Una escena mínima por pantalla: `menu`, `character_select`, `game`, `game_over`. |
+| `assets/` | Arte generado por `tools/art/` (retratos, sprites de campo, armas, papeletas, decorado de fases, iconos, fuente). |
 | `tests/` | Tests headless (no se exportan). |
 
-Flujo: menú → selección de personaje → mapa del acto → combate → recompensa (elige 1 de 3 cartas) → siguiente nivel... → final.
+Flujo: menú → selección de candidato → partida (pausa, subidas de nivel) → fin de partida (estadísticas) → otra vez / cambiar / menú.
 
-### Bus de eventos
+## Motor y rendimiento
 
-Todo cambio de estado del combate pasa por `Combat._emit()`, que lo publica en `CombatEventBus` (señal `event_emitted`, `subscribe(tipo, callable)`, historial) y después dispara los triggers de los poderes. Los tipos están en `CombatEvent.Type` y los payloads tipados en `combat_events.gd` (`Ev.Damage`, `Ev.Card`, `Ev.Status`...). La UI solo escucha el bus.
+Pensado para cientos de enemigos en navegador (single-thread, GDScript):
+
+- **Sin nodos por entidad.** Enemigos, papeletas y números de daño son arrays empaquetados (`PackedVector2Array`, `PackedFloat32Array`...) en `World`; los muertos se compactan una vez por tick. Los disparos son objetos `Shot` reutilizados (pool).
+- **Colisiones = círculos** sobre una **rejilla espacial** de celdas de 32 px centrada en el jugador (listas enlazadas en arrays, se rehace cada tick sin reservar memoria). Las armas preguntan `enemies_in_circle()` y `nearest_enemies()`.
+- La separación entre enemigos es aproximada: la mitad de ellos por tick y como mucho 6 vecinos. Los enemigos que se alejan más de 700 px reaparecen por delante; tope de 600 vivos.
+- **Dibujo inmediato**: `WorldView._draw()` pinta suelo en mosaico (una llamada con `tile`), decorado por trozos deterministas, papeletas, enemigos (solo los visibles), jugador, disparos y números.
+- Medido: ~1 ms por tick con 500 enemigos en escritorio (test de rendimiento); en el export Web, 60 FPS estables en el primer minuto de partida.
+
+`World` no depende de la UI: los tests crean un `World`, llaman a `setup()` y avanzan con `step(dt, dirección)`.
+
+### Tipos de arma (`kind`)
+
+| kind | Comportamiento |
+|---|---|
+| `nearest` | Dispara `amount` proyectiles al enemigo más cercano (hasta 360 px). |
+| `facing` | Dispara hacia donde miras; corrige la puntería si hay un enemigo a menos de 75°. |
+| `random` | Dispara en direcciones al azar. |
+| `orbit` | Objetos que giran a tu alrededor durante `duration` s y descansan `cooldown` s. |
+| `aura` | Daña cada `cooldown` s a todo lo que esté dentro de `radius`. |
+
+Un tipo nuevo se añade en `Weapon.update()` y en `GameData.WEAPON_KINDS`. Todo lo demás (armas concretas, niveles, números) es dato.
 
 ## Abrir y ejecutar
 
 1. Abre Godot 4.7.x, *Importar* y elige `game/project.godot`.
 2. Pulsa F5.
 
-Atajos de desarrollo (argumentos tras `--`):
+Atajos de desarrollo (argumentos tras `--`, solo escritorio):
 
 ```powershell
-godot --path game -- --start=perro_farsez --act=1 --level=0
+godot --path game -- --start=perro_farsez --time=240 --autopick --god
 ```
 
-`--give=<id,id>` añade cartas al mazo, `--draw=N` roba N más y `--stat=<estado:n,...>` pone estados a todos (pruebas de UI); `--start=<personaje>` empieza partida y va directo al combate; `--act`/`--level` (desde 0) eligen el nivel; `--scene=res://scenes/<x>.tscn` abre otra escena; `--shot=<png>` guarda una captura tras `--frames=N` (60) y sale; con `--shot`, `--click_card=N` juega antes las N primeras cartas de la mano.
-
-## Guía de UI
-
-Todo el estilo vive en `UI._make_theme()` (autoload `UI`): botones con variaciones `PrimaryButton` (acción recomendada, tinta sobre dorado) y `GhostButton` (secundaria), etiquetas `TitleLabel`/`HeadingLabel`/`DimLabel`, `PaperPanel` (papel claro con tinta para cartas y notas) y tooltips. Márgenes: múltiplos de 4 (`UI.S1..S4`). Texto sobre fondos de escena siempre en una banda oscura; el texto en papel usa `C_INK`. Los nombres largos pasan por `UI.fit_label` (2 líneas y «…»; el nombre completo sale en el tooltip). Las palabras clave de las cartas (Bloqueo, Agotar y los estados de `statuses.json`) se resaltan solas y se explican en el tooltip.
-
-## Animaciones e intenciones
-
-El combate sigue siendo síncrono; la pantalla de combate engancha el bus de eventos y encola animaciones («cues») que se reproducen en orden (embestida, golpe, números flotantes, bloqueo/curación/estados, muerte y entrada de enemigos, cartas mano↔pilas, carteles de turno). El refresco de la UI va al final de la cola, así que la vida y la mano cambian cuando acaba su animación. Botón «Anim» (normal / rápida / off) y Espacio para saltar la animación en curso. Las transiciones de pantalla son un fundido en `UI.transition_to` (lo usa `Run.goto`).
-
-`IntentInfo.describe()` (solo lectura) genera el detalle de la intención de cada enemigo (icono, daño con golpes, bloqueo, estados que aplica con stacks, invocación) para el chip y su tooltip; tocar al enemigo (táctil) fija el mismo detalle en pantalla.
+`--start=<personaje>` empieza la partida directamente (`--stage=<fase>` opcional); `--time=<s>` empieza en ese segundo (oleadas más duras); `--autopick` elige sola la primera mejora; `--god` no recibes daño; `--scene=res://scenes/<x>.tscn` abre otra escena; `--shot=<png>` guarda una captura tras `--frames=N` (60) y sale.
 
 ## Tests
 
@@ -59,21 +75,21 @@ El combate sigue siendo síncrono; la pantalla de combate engancha el bus de eve
 godot --headless --path game --script res://tests/run_tests.gd
 ```
 
-Valida todos los datos y cartas, comprueba que el vocabulario coincide con el código (acciones y eventos), prueba los poderes de ejemplo y simula combates y una partida completa.
+Validan los datos (y que la validación detecta datos rotos), la curva de nivel, los niveles de las armas, que cada tipo de arma mata, las elecciones al subir de nivel (sin repetir, topes de armas/pasivas, consolación), las pasivas, papeletas y su fusión, daño por contacto, invulnerabilidad y muerte, oleadas y eventos, una partida simulada de 3 minutos con cada personaje (un bot sencillo) y el rendimiento con 500 enemigos. Salen con código 1 si algo falla.
 
 ## Arte
 
-Todo el arte es pixel art generado por script (Pillow), así que se puede regenerar o retocar en código:
+Todo el arte es pixel art generado por script (Pillow):
 
 ```powershell
 python tools/art/generate.py
 ```
 
-Escribe retratos (48x48), enemigos, fondos de nivel (320x180, se dibujan a x2), iconos (9x9), el título y la fuente (`tools/art/font.py`).
+`generate.py` escribe retratos (48x48), fondos de menú (320x180), iconos (9x9), el título y la fuente; al final llama a `survivors.py`, que genera los sprites de campo (tira de 2 fotogramas de 16x24 mirando a la derecha), proyectiles, papeletas, iconos de pasivas y el suelo y decorado de la fase.
 
 ## Exportar a Web (single-thread)
 
-Requiere las plantillas de exportación de la misma versión (Editor > Administrar plantillas de exportación). El preset `Web` ya está en `export_presets.cfg` (sin threads ni extensions, salida a `../web/index.html`). Incluye `cards/*.json` y `data/*.json` (filtro de no-recursos) y excluye `tests/`.
+Requiere las plantillas de exportación de la misma versión. El preset `Web` está en `export_presets.cfg` (sin threads ni extensions, salida a `../web/index.html`). Incluye `data/*.json` (filtro de no-recursos) y excluye `tests/`.
 
 ```powershell
 godot --headless --path game --export-release Web
@@ -83,4 +99,4 @@ No cambies `variant/thread_support` ni `extensions_support`: así no hacen falta
 
 ### Despliegue (.wasm en R2)
 
-El `.wasm` (~38 MB) supera el límite de 25 MiB de Cloudflare static assets, así que no va en el Worker. `tools/post_export.py` (lo ejecuta el CI tras el export) lo mueve a `build/r2/index.<hash>.wasm` y deja `web/index.html` cargándolo desde `https://cdn.anotop.app/` (bucket R2 `anotop-assets`). `web/` es salida generada y no se versiona (solo `_headers` y `.assetsignore`). Para probarlo en local: `python tools/post_export.py` desde la raíz tras exportar (usa `--cdn` para otra URL).
+El `.wasm` (~38 MB) supera el límite de 25 MiB de Cloudflare static assets, así que no va en el Worker. `tools/post_export.py` (lo ejecuta el CI tras el export) lo mueve a `build/r2/index.<hash>.wasm` y deja `web/index.html` cargándolo desde `https://cdn.anotop.app/` (bucket R2 `anotop-assets`). `web/` es salida generada y no se versiona (solo `_headers` y `.assetsignore`). Para probarlo en local sin CDN, sirve `web/` tal cual sale del export (`python -m http.server --directory web`).

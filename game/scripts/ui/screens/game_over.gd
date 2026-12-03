@@ -1,0 +1,90 @@
+extends Control
+## Fin de partida: titular según el resultado, estadísticas (tiempo, nivel,
+## bajas, votos), daño por arma y quién te tumbó. Otra vez / cambiar / menú.
+
+func _ready() -> void:
+	add_child(UI.background("res://assets/backgrounds/menu.png", 0.82))
+	var db: GameData = Database.data
+	var r: Dictionary = Session.last_result
+	if r.is_empty():
+		r = {"character": str(db.character_list()[0]["id"]), "time": 0.0, "level": 1, "kills": 0, "votes": 0, "damage": {}, "killer": ""}
+	var ch: Dictionary = db.characters.get(str(r.get("character", "")), db.character_list()[0])
+	var head := "¡Legislatura completa!" if r.get("victory", false) else ("Retirada a tiempo" if r.get("abandoned", false) else "Dimisión forzada")
+	var title := UI.styled(head, "TitleLabel")
+	title.position = Vector2(UI.S4 + UI.S2, UI.S4)
+	add_child(title)
+	var sub_text := "%s ha aguantado hasta el final." % ch["name"] if r.get("victory", false) else "%s deja la política... por ahora." % ch["name"]
+	var sub := UI.styled(sub_text, "DimLabel")
+	sub.position = Vector2(UI.S4 + UI.S2, 44)
+	add_child(sub)
+
+	# ficha del candidato + números grandes
+	var frame := UI.panel(Color(ch.get("color", "#444444")).darkened(0.3), UI.C_BORDER, 2)
+	frame.position = Vector2(UI.S4 + UI.S2, 68)
+	frame.add_child(UI.image(str(ch.get("portrait", "")), 2))
+	add_child(frame)
+	var t := int(r.get("time", 0))
+	var nums := [["Tiempo", "%02d:%02d" % [t / 60, t % 60]], ["Nivel", str(r.get("level", 1))],
+		["Bajas", str(r.get("kills", 0))], ["Votos", str(r.get("votes", 0))]]
+	for i in nums.size():
+		var x := 136 + (i % 2) * 110
+		var y := 68 + (i / 2) * 48
+		var l := UI.styled(nums[i][0], "DimLabel")
+		l.position = Vector2(x, y)
+		add_child(l)
+		var v := UI.label(nums[i][1], true, UI.C_GOLD)
+		v.position = Vector2(x, y + 14)
+		add_child(v)
+
+	# daño por arma
+	var dl := UI.styled("Daño por arma", "HeadingLabel")
+	dl.position = Vector2(372, 68)
+	add_child(dl)
+	var col := VBoxContainer.new()
+	col.position = Vector2(372, 86)
+	col.add_theme_constant_override("separation", 2)
+	add_child(col)
+	var dmg: Dictionary = r.get("damage", {})
+	var ids := dmg.keys()
+	ids.sort_custom(func(a, b): return int(dmg[a]) > int(dmg[b]))
+	for id in ids:
+		var wd: Dictionary = db.weapons.get(id, {})
+		var h := HBoxContainer.new()
+		var f := Control.new()
+		f.custom_minimum_size = Vector2(14, 12)
+		f.add_child(UI.image(str(wd.get("icon", "")), 1))
+		h.add_child(f)
+		var nm := UI.label(str(wd.get("name", id)), false, UI.C_TEXT)
+		nm.custom_minimum_size.x = 150
+		h.add_child(nm)
+		h.add_child(UI.label(str(dmg[id]), false, UI.C_GOLD))
+		col.add_child(h)
+
+	# quién te tumbó
+	var killer := str(r.get("killer", ""))
+	if not r.get("victory", false) and not r.get("abandoned", false) and db.enemies.has(killer):
+		var ed: Dictionary = db.enemies[killer]
+		var kl := UI.styled("Te tumbó", "HeadingLabel")
+		kl.position = Vector2(UI.S4 + UI.S2, 196)
+		add_child(kl)
+		var kf := UI.panel(Color(UI.C_BG, 0.9), UI.C_BORDER, 2)
+		kf.position = Vector2(UI.S4 + UI.S2, 212)
+		kf.add_child(UI.image(str(ed.get("portrait", "")), 1))
+		add_child(kf)
+		var kn := UI.label(str(ed["name"]), false, UI.C_TEXT)
+		kn.position = Vector2(76, 216)
+		add_child(kn)
+		var kd := UI.styled(str(ed.get("description", "")), "DimLabel", 240)
+		kd.position = Vector2(76, 230)
+		add_child(kd)
+
+	var again := UI.button("Otra vez", func(): Session.goto(Session.SCENE_GAME), 120, "PrimaryButton")
+	again.position = Vector2(640 - 120 - UI.S4, 320)
+	add_child(again)
+	var change := UI.button("Cambiar de candidato", func(): Session.goto(Session.SCENE_SELECT), 150)
+	change.position = Vector2(640 - 120 - UI.S4 - 150 - UI.S2, 320)
+	add_child(change)
+	var menu := UI.button("Menú", func(): Session.goto(Session.SCENE_MENU), 80, "GhostButton")
+	menu.position = Vector2(UI.S4 + UI.S2, 320)
+	add_child(menu)
+	again.grab_focus.call_deferred()
