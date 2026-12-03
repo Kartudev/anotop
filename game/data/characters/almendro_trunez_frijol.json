@@ -1,0 +1,13 @@
+{
+  "order": 2,
+  "id": "almendro_trunez_frijol",
+  "name": "Almendro Truñez Frijol",
+  "title": "El Registrador",
+  "description": "Lo tiene todo apuntado. Lento, pero no hay quien lo tumbe.",
+  "perk": "Blindaje 1 y más vida, a cambio de ir despacio.",
+  "portrait": "res://assets/sprites/characters/almendro_trunez_frijol.png",
+  "sprite": "res://assets/sprites/field/almendro_trunez_frijol.png",
+  "color": "#24448a",
+  "start_weapon": "hemeroteca",
+  "stats": {"max_hp": 125, "move_speed": 62, "armor": 1}
+}

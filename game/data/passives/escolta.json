@@ -1,0 +1,8 @@
+{
+  "id": "escolta",
+  "name": "Escolta",
+  "description": "+1 de blindaje por nivel.",
+  "icon": "res://assets/icons/block.png",
+  "max_level": 3,
+  "per_level": {"armor": 1}
+}

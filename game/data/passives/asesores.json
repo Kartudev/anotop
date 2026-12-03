@@ -1,0 +1,8 @@
+{
+  "id": "asesores",
+  "name": "Asesores",
+  "description": "+1 proyectil en las armas que disparan.",
+  "icon": "res://assets/icons/amount.png",
+  "max_level": 2,
+  "per_level": {"amount": 1}
+}

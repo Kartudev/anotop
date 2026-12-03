@@ -6,6 +6,6 @@ var data: GameData
 
 func _ready() -> void:
 	data = GameData.new().load_all()
-	print("[Database] %d cartas, %d personajes, %d enemigos, %d actos (%d avisos, %d errores)" % [
-		data.cards.size(), data.characters.size(), data.enemies.size(), data.acts.size(),
-		data.warnings.size(), data.errors.size()])
+	print("[Database] %d personajes, %d armas, %d pasivas, %d enemigos, %d fases (%d avisos, %d errores)" % [
+		data.characters.size(), data.weapons.size(), data.passives.size(), data.enemies.size(),
+		data.stages.size(), data.warnings.size(), data.errors.size()])

@@ -1,0 +1,8 @@
+{
+  "id": "cafe_para_todos",
+  "name": "Café para todos",
+  "description": "+20 de vida máxima por nivel (y te cura esos 20).",
+  "icon": "res://assets/icons/heart.png",
+  "max_level": 5,
+  "per_level": {"max_hp": 20}
+}

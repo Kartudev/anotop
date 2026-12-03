@@ -1,0 +1,8 @@
+{
+  "id": "encuestas_cocinadas",
+  "name": "Encuestas cocinadas",
+  "description": "+10 % de votos (experiencia) por nivel.",
+  "icon": "res://assets/icons/growth.png",
+  "max_level": 5,
+  "per_level": {"growth": 0.1}
+}

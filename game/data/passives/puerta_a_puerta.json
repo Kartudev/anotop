@@ -1,0 +1,8 @@
+{
+  "id": "puerta_a_puerta",
+  "name": "Puerta a puerta",
+  "description": "+16 px de alcance para atraer votos por nivel.",
+  "icon": "res://assets/icons/magnet.png",
+  "max_level": 5,
+  "per_level": {"pickup": 16}
+}

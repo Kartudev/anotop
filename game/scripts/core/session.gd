@@ -1,0 +1,34 @@
+extends Node
+## Autoload "Session": qué se ha elegido para la próxima partida, el resultado
+## de la última y la navegación entre pantallas.
+
+const SCENE_MENU := "res://scenes/menu.tscn"
+const SCENE_SELECT := "res://scenes/character_select.tscn"
+const SCENE_GAME := "res://scenes/game.tscn"
+const SCENE_GAME_OVER := "res://scenes/game_over.tscn"
+
+var character_id := ""
+var stage_id := ""
+## Resultado de la última partida (lo rellena la pantalla de juego).
+var last_result: Dictionary = {}
+## Atajos de desarrollo: elige solo las mejoras (--autopick) y no muere (--god).
+var dev_autopick := false
+var dev_god := false
+var dev_start_time := 0.0
+
+
+func _ready() -> void:
+	Controls.register()
+
+
+func choose(char_id: String, stage := "") -> void:
+	character_id = char_id
+	if stage == "":
+		var list: Array = get_node("/root/Database").data.stage_list()
+		stage = str(list[0]["id"]) if not list.is_empty() else ""
+	stage_id = stage
+
+
+func goto(path: String) -> void:
+	get_tree().paused = false
+	get_node("/root/UI").transition_to(path)

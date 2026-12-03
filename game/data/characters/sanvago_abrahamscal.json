@@ -1,0 +1,13 @@
+{
+  "order": 3,
+  "id": "sanvago_abrahamscal",
+  "name": "Sanvago Abrahamscal",
+  "title": "El Indignado",
+  "description": "Siempre a la contra y siempre a gritos. Pega fuerte, aguanta poco.",
+  "perk": "Contundencia +20 % y rapidez, pero menos vida.",
+  "portrait": "res://assets/sprites/characters/sanvago_abrahamscal.png",
+  "sprite": "res://assets/sprites/field/sanvago_abrahamscal.png",
+  "color": "#2a5a34",
+  "start_weapon": "zasca",
+  "stats": {"max_hp": 85, "move_speed": 80, "might": 1.2}
+}

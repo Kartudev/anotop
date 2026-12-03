@@ -1,0 +1,13 @@
+{
+  "order": 1,
+  "id": "perro_farsez",
+  "name": "Perro Farsez",
+  "title": "El Superviviente",
+  "description": "Presidente en funciones de sí mismo. Cae siempre de pie.",
+  "perk": "Se recupera solo: regenera vida desde el principio.",
+  "portrait": "res://assets/sprites/characters/perro_farsez.png",
+  "sprite": "res://assets/sprites/field/perro_farsez.png",
+  "color": "#c8283a",
+  "start_weapon": "rueda_de_prensa",
+  "stats": {"max_hp": 100, "move_speed": 72, "regen": 0.4}
+}

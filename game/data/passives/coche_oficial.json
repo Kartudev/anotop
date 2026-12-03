@@ -1,0 +1,8 @@
+{
+  "id": "coche_oficial",
+  "name": "Coche oficial",
+  "description": "+8 de velocidad por nivel.",
+  "icon": "res://assets/icons/move_speed.png",
+  "max_level": 5,
+  "per_level": {"move_speed": 8}
+}

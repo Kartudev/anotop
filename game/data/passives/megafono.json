@@ -1,0 +1,8 @@
+{
+  "id": "megafono",
+  "name": "Megáfono",
+  "description": "+10 % de área por nivel.",
+  "icon": "res://assets/icons/area.png",
+  "max_level": 5,
+  "per_level": {"area": 0.1}
+}

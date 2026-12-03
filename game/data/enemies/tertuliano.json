@@ -1,0 +1,14 @@
+{
+  "id": "tertuliano",
+  "name": "Tertuliano",
+  "description": "Opina de todo, a gritos y sin parar.",
+  "sprite": "res://assets/sprites/field/tertuliano.png",
+  "portrait": "res://assets/sprites/enemies/tertuliano.png",
+  "scale": 1,
+  "hp": 16,
+  "speed": 40,
+  "damage": 3,
+  "radius": 6,
+  "xp": 1,
+  "knockback_resist": 0.1
+}

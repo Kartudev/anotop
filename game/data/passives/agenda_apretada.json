@@ -1,0 +1,8 @@
+{
+  "id": "agenda_apretada",
+  "name": "Agenda apretada",
+  "description": "Las armas recargan un 8 % antes por nivel.",
+  "icon": "res://assets/icons/cooldown.png",
+  "max_level": 5,
+  "per_level": {"cooldown": -0.08}
+}

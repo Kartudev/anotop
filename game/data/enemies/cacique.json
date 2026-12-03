@@ -1,0 +1,14 @@
+{
+  "id": "cacique",
+  "name": "Cacique",
+  "description": "Lento y duro de pelar. Vale cinco votos.",
+  "sprite": "res://assets/sprites/field/cacique.png",
+  "portrait": "res://assets/sprites/enemies/cacique.png",
+  "scale": 1,
+  "hp": 45,
+  "speed": 30,
+  "damage": 6,
+  "radius": 7,
+  "xp": 5,
+  "knockback_resist": 0.5
+}

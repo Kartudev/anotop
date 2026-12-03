@@ -1,0 +1,22 @@
+{
+  "_doc": "Curva de nivel: votos para pasar del nivel L al L+1 = xp_first + xp_step*(L-1) + xp_quad*(L-1)^2.",
+  "xp_first": 5,
+  "xp_step": 7,
+  "xp_quad": 0.6,
+  "choices": 3,
+  "max_weapons": 4,
+  "max_passives": 4,
+  "player_radius": 6,
+  "invulnerability": 0.5,
+  "max_gems": 300,
+  "gem_tiers": [
+    {"min": 25, "sprite": "res://assets/sprites/pickups/voto_25.png"},
+    {"min": 5,  "sprite": "res://assets/sprites/pickups/voto_5.png"},
+    {"min": 1,  "sprite": "res://assets/sprites/pickups/voto_1.png"}
+  ],
+  "heal_pickup": {"sprite": "res://assets/sprites/pickups/cafe.png", "heal": 25, "drop_chance": 0.012},
+  "fallback_rewards": [
+    {"type": "heal", "amount": 30, "name": "Café con leche", "description": "Recuperas 30 de vida.", "icon": "res://assets/sprites/pickups/cafe.png"},
+    {"type": "votes", "amount": 0, "name": "Encuesta favorable", "description": "Te subes la moral. No hace nada más.", "icon": "res://assets/sprites/pickups/voto_25.png"}
+  ]
+}

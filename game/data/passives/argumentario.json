@@ -1,0 +1,8 @@
+{
+  "id": "argumentario",
+  "name": "Argumentario",
+  "description": "+10 % de contundencia por nivel.",
+  "icon": "res://assets/icons/strength.png",
+  "max_level": 5,
+  "per_level": {"might": 0.1}
+}

@@ -1,133 +1,215 @@
 class_name GameData
 extends RefCounted
-## Carga todos los datos del juego desde JSON:
-##   res://cards/*.json            una carta por archivo (detección automática)
-##   res://data/characters/*.json  personajes jugables
-##   res://data/enemies/*.json     enemigos
-##   res://data/acts/*.json        actos y niveles (ordenados por "order")
-##   res://data/statuses.json      estados (buffs/debuffs)
-##   res://data/card_vocabulary.json  vocabulario del formato de cartas
+## Carga y valida todos los datos del juego (JSON, ver data/README.md):
+##   res://data/stats.json          estadísticas del jugador (nombre, icono, valor por defecto)
+##   res://data/progression.json    curva de nivel, huecos de armas/pasivas, papeletas
+##   res://data/characters/*.json   personajes jugables
+##   res://data/weapons/*.json      armas (tipo de disparo + niveles)
+##   res://data/passives/*.json     mejoras pasivas
+##   res://data/enemies/*.json      enemigos
+##   res://data/stages/*.json       fases: suelo, decorado, oleadas y eventos
 ## Los archivos que empiezan por "_" se ignoran (plantillas, borradores).
 
-const CARDS_DIR := "res://cards"
-const CHARACTERS_DIR := "res://data/characters"
-const ENEMIES_DIR := "res://data/enemies"
-const ACTS_DIR := "res://data/acts"
-const STATUSES_PATH := "res://data/statuses.json"
-const VOCAB_PATH := "res://data/card_vocabulary.json"
+const DATA := "res://data"
+const WEAPON_KINDS := ["nearest", "facing", "random", "orbit", "aura"]
+## Claves de nivel de arma que se suman a "base" (desc es solo texto).
+const WEAPON_KEYS := ["damage", "cooldown", "amount", "speed", "pierce", "duration", "area", "knockback",
+	"spread", "radius", "rot_speed", "hit_interval"]
 
-var cards: Dictionary = {}  # id -> CardDef
-var characters: Dictionary = {}  # id -> Dictionary
-var enemies: Dictionary = {}  # id -> Dictionary
-var acts: Array[Dictionary] = []
-var statuses: Dictionary = {}
-var vocab: Dictionary = {}
+var stats: Dictionary = {}
+var progression: Dictionary = {}
+var characters: Dictionary = {}
+var weapons: Dictionary = {}
+var passives: Dictionary = {}
+var enemies: Dictionary = {}
+var stages: Dictionary = {}
 var errors: PackedStringArray = []
 var warnings: PackedStringArray = []
-var loaded := false
 
 
 func load_all() -> GameData:
 	errors.clear()
 	warnings.clear()
-	vocab = _read_json(VOCAB_PATH)
-	statuses = _read_json(STATUSES_PATH)
-	for d in _read_dir(CHARACTERS_DIR):
-		characters[str(d["id"])] = d
-	for d in _read_dir(ENEMIES_DIR):
-		enemies[str(d["id"])] = d
-	var act_list := _read_dir(ACTS_DIR)
-	act_list.sort_custom(func(a, b): return int(a.get("order", 0)) < int(b.get("order", 0)))
-	acts.assign(act_list)
-	for path in _list_json(CARDS_DIR):
-		var d = _read_json(path)
-		if d is Dictionary and not d.is_empty():
-			var c := CardDef.from_dict(d, path)
-			if cards.has(c.id):
-				errors.append("%s: id de carta duplicado '%s'" % [path, c.id])
-			cards[c.id] = c
-	for c in cards.values():
-		c.validate(vocab, cards, statuses, enemies)
-		for w in c.warnings:
-			warnings.append("%s: %s" % [c.path.get_file(), w])
-	_check_references()
+	stats = _read_json(DATA + "/stats.json")
+	stats.erase("_doc")
+	progression = _read_json(DATA + "/progression.json")
+	characters = _read_dir_by_id(DATA + "/characters")
+	weapons = _read_dir_by_id(DATA + "/weapons")
+	passives = _read_dir_by_id(DATA + "/passives")
+	enemies = _read_dir_by_id(DATA + "/enemies")
+	stages = _read_dir_by_id(DATA + "/stages")
+	_validate()
 	for w in warnings:
 		push_warning("[GameData] " + w)
 	for e in errors:
 		push_error("[GameData] " + e)
-	loaded = true
 	return self
 
 
-func card(id: String) -> CardDef:
-	return cards.get(id)
-
-
-func make_card(id: String, upgraded := false) -> CardInstance:
-	var d: CardDef = cards.get(id)
-	if d == null:
-		push_error("Carta desconocida: " + id)
-		return null
-	return CardInstance.new(d, upgraded)
-
-
-func status_name(id: String) -> String:
-	return str(statuses.get(id, {}).get("name", id))
-
-
 func character_list() -> Array:
-	var ids := characters.keys()
-	ids.sort()
-	# orden fijo si existe "order", si no alfabético
-	var arr := []
-	for i in ids:
-		arr.append(characters[i])
-	arr.sort_custom(func(a, b): return int(a.get("order", 99)) < int(b.get("order", 99)))
-	return arr
+	return _ordered(characters)
 
 
-## Cartas que pueden salir como recompensa para un personaje.
-func reward_pool(character_id: String) -> Array[CardDef]:
-	var out: Array[CardDef] = []
-	for c: CardDef in cards.values():
-		var r := str(c.data.get("rarity", "common"))
-		var ch := str(c.data.get("character", "any"))
-		if r in ["basic", "special"]:
-			continue
-		if ch != "any" and ch != character_id:
-			continue
-		out.append(c)
+func stage_list() -> Array:
+	return _ordered(stages)
+
+
+## Estadísticas iniciales de un personaje: valores por defecto + los suyos.
+func base_stats(character_id: String) -> Dictionary:
+	var out := {}
+	for k in stats:
+		out[k] = float(stats[k].get("default", 0))
+	var own: Dictionary = characters.get(character_id, {}).get("stats", {})
+	for k in own:
+		out[k] = float(own[k])
 	return out
 
 
-func _check_references() -> void:
-	for ch in characters.values():
-		for cid in ch.get("starting_deck", []):
-			if not cards.has(str(cid)):
-				errors.append("personaje %s: carta inicial desconocida '%s'" % [ch["id"], cid])
-	for a in acts:
-		for lv in a.get("levels", []):
-			for eid in lv.get("enemies", []):
-				if not enemies.has(str(eid)):
-					errors.append("acto %s, nivel %s: enemigo desconocido '%s'" % [a["id"], lv.get("id", "?"), eid])
-			if not ResourceLoader.exists(str(lv.get("background", ""))):
-				warnings.append("acto %s, nivel %s: fondo no encontrado %s" % [a["id"], lv.get("id", "?"), lv.get("background", "")])
+## Votos necesarios para pasar del nivel `level` al siguiente.
+func xp_for_level(level: int) -> int:
+	var l := float(level - 1)
+	return int(round(float(progression.get("xp_first", 5)) + float(progression.get("xp_step", 7)) * l
+		+ float(progression.get("xp_quad", 0.0)) * l * l))
 
 
-func _read_dir(dir: String) -> Array:
-	var out := []
+func weapon_max_level(id: String) -> int:
+	return weapons.get(id, {}).get("levels", []).size() + 1
+
+
+func passive_max_level(id: String) -> int:
+	return int(passives.get(id, {}).get("max_level", 1))
+
+
+## Texto corto de un valor de estadística ("+10 %", "+20", "0,25").
+func format_stat(stat: String, v: float, signed := false) -> String:
+	var fmt := str(stats.get(stat, {}).get("format", "dec"))
+	var s := ""
+	match fmt:
+		"pct":
+			s = "%d %%" % int(round(v * 100.0))
+		"int":
+			s = str(int(round(v)))
+		_:
+			s = ("%.2f" % v).rstrip("0").rstrip(".").replace(".", ",")
+	if signed and v > 0:
+		s = "+" + s
+	return s
+
+
+func _ordered(d: Dictionary) -> Array:
+	var arr: Array = d.values()
+	arr.sort_custom(func(a, b):
+		var oa := int(a.get("order", 999))
+		var ob := int(b.get("order", 999))
+		return oa < ob if oa != ob else str(a["id"]) < str(b["id"]))
+	return arr
+
+
+# ---------------------------------------------------------------------------
+# Validación: los errores impiden jugar con ese dato; los avisos no.
+# ---------------------------------------------------------------------------
+
+func _validate() -> void:
+	for k in ["xp_first", "xp_step", "choices", "max_weapons", "max_passives", "gem_tiers"]:
+		if not progression.has(k):
+			errors.append("progression.json: falta '%s'" % k)
+	for t in progression.get("gem_tiers", []):
+		_check_res("progression.json gem_tiers", str(t.get("sprite", "")))
+	for id in characters:
+		var c: Dictionary = characters[id]
+		var where := "personaje %s" % id
+		_need(c, ["name", "portrait", "sprite", "start_weapon"], where)
+		if not weapons.has(str(c.get("start_weapon", ""))):
+			errors.append("%s: arma inicial desconocida '%s'" % [where, c.get("start_weapon", "")])
+		for s in c.get("stats", {}):
+			if not stats.has(s):
+				errors.append("%s: estadística desconocida '%s'" % [where, s])
+		_check_res(where, str(c.get("portrait", "")))
+		_check_res(where, str(c.get("sprite", "")))
+	for id in weapons:
+		var w: Dictionary = weapons[id]
+		var where := "arma %s" % id
+		_need(w, ["name", "description", "kind", "base", "levels"], where)
+		if not str(w.get("kind", "")) in WEAPON_KINDS:
+			errors.append("%s: kind '%s' no es uno de %s" % [where, w.get("kind", ""), WEAPON_KINDS])
+		for k in w.get("base", {}):
+			if not k in WEAPON_KEYS:
+				warnings.append("%s: clave de base desconocida '%s'" % [where, k])
+		for lv in w.get("levels", []):
+			for k in lv:
+				if k != "desc" and not k in WEAPON_KEYS:
+					errors.append("%s: clave de nivel desconocida '%s'" % [where, k])
+		if str(w.get("kind", "")) != "aura":
+			_check_res(where, str(w.get("sprite", "")))
+		_check_res(where, str(w.get("icon", "")))
+	for id in passives:
+		var p: Dictionary = passives[id]
+		var where := "pasiva %s" % id
+		_need(p, ["name", "description", "icon", "max_level", "per_level"], where)
+		for s in p.get("per_level", {}):
+			if not stats.has(s):
+				errors.append("%s: estadística desconocida '%s'" % [where, s])
+		_check_res(where, str(p.get("icon", "")))
+	for id in enemies:
+		var e: Dictionary = enemies[id]
+		var where := "enemigo %s" % id
+		_need(e, ["name", "sprite", "hp", "speed", "damage", "radius", "xp"], where)
+		_check_res(where, str(e.get("sprite", "")))
+	for id in stages:
+		var s: Dictionary = stages[id]
+		var where := "fase %s" % id
+		_need(s, ["name", "duration", "ground", "waves"], where)
+		_check_res(where, str(s.get("ground", "")))
+		for p in s.get("props", []):
+			_check_res(where, str(p.get("sprite", "")))
+		for wv in s.get("waves", []):
+			if float(wv.get("interval", 0)) <= 0:
+				errors.append("%s: oleada con interval <= 0" % where)
+			for eid in wv.get("enemies", {}):
+				if not enemies.has(eid):
+					errors.append("%s: oleada con enemigo desconocido '%s'" % [where, eid])
+		for ev in s.get("events", []):
+			if not enemies.has(str(ev.get("enemy", ""))):
+				errors.append("%s: evento con enemigo desconocido '%s'" % [where, ev.get("enemy", "")])
+			if not str(ev.get("pattern", "ring")) in ["ring", "edge"]:
+				errors.append("%s: patrón de evento desconocido '%s'" % [where, ev.get("pattern", "")])
+	if stages.is_empty():
+		errors.append("no hay ninguna fase en data/stages/")
+
+
+func _need(d: Dictionary, keys: Array, where: String) -> void:
+	for k in keys:
+		if not d.has(k):
+			errors.append("%s: falta '%s'" % [where, k])
+
+
+func _check_res(where: String, path: String) -> void:
+	if path != "" and not ResourceLoader.exists(path):
+		errors.append("%s: recurso no encontrado %s" % [where, path])
+
+
+func _read_dir_by_id(dir: String) -> Dictionary:
+	var out := {}
 	for p in _list_json(dir):
 		var d = _read_json(p)
-		if d is Dictionary and not d.is_empty():
-			out.append(d)
+		if not (d is Dictionary) or d.is_empty():
+			continue
+		var id := str(d.get("id", ""))
+		if id == "":
+			errors.append("%s: falta 'id'" % p)
+		elif id != p.get_file().get_basename():
+			errors.append("%s: el id '%s' no coincide con el nombre del archivo" % [p, id])
+		elif out.has(id):
+			errors.append("%s: id duplicado '%s'" % [p, id])
+		else:
+			out[id] = d
 	return out
 
 
 func _list_json(dir: String) -> PackedStringArray:
 	var out := PackedStringArray()
-	var files := DirAccess.get_files_at(dir)
-	for f in files:
-		# En exports, algunos archivos pueden listarse con sufijo .remap/.import
+	for f in DirAccess.get_files_at(dir):
+		# En exports, algunos archivos pueden listarse con sufijo .remap
 		var name := f.trim_suffix(".remap")
 		if name.get_extension() == "json" and not name.begins_with("_"):
 			out.append(dir.path_join(name))

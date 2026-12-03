@@ -1,0 +1,210 @@
+class_name WorldView
+extends Node2D
+## Dibuja el mundo con llamadas draw_* (sin un nodo por entidad): suelo en
+## mosaico infinito, decorado por trozos deterministas, papeletas, auras,
+## enemigos, jugador, disparos y números de daño.
+
+const CHUNK := 256.0
+const VIEW_HALF := Vector2(336, 196)  # media pantalla (640x360) + margen
+
+var w: World
+var _ground: Texture2D
+var _props: Array = []  # [{tex, weight}]
+var _prop_total := 0.0
+var _chunks: Dictionary = {}  # Vector2i -> Array[[Texture2D, Vector2]]
+var _etex: Array[Texture2D] = []
+var _gem_tiers: Array = []  # [[min, tex]]
+var _cafe: Texture2D
+var _player_tex: Texture2D
+var _shot_tex: Dictionary = {}
+var _font: Font
+
+
+func setup(world: World) -> void:
+	w = world
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_ground = load(str(w.stage["ground"]))
+	for p in w.stage.get("props", []):
+		var t: Texture2D = load(str(p["sprite"]))
+		_props.append([t, float(p.get("weight", 1))])
+		_prop_total += float(p.get("weight", 1))
+	for t in w.etypes:
+		_etex.append(load(str(t["def"]["sprite"])))
+	for g in w.db.progression.get("gem_tiers", []):
+		_gem_tiers.append([int(g["min"]), load(str(g["sprite"]))])
+	_gem_tiers.sort_custom(func(a, b): return a[0] > b[0])
+	var heal: Dictionary = w.db.progression.get("heal_pickup", {})
+	_cafe = load(str(heal.get("sprite", ""))) if heal.has("sprite") else null
+	_player_tex = load(str(w.character["sprite"]))
+	_font = UI.font
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	if w == null:
+		return
+	var view := Rect2(w.ppos - VIEW_HALF, VIEW_HALF * 2.0)
+	_draw_ground(view)
+	_draw_props(view)
+	_draw_gems(view)
+	_draw_auras()
+	_draw_enemies(view)
+	_draw_player()
+	_draw_shots()
+	_draw_numbers()
+
+
+func _draw_ground(view: Rect2) -> void:
+	var ts := _ground.get_size()
+	var start := (view.position / ts).floor() * ts
+	var size := ((view.end - start) / ts).ceil() * ts
+	draw_texture_rect(_ground, Rect2(start, size), true)
+
+
+func _draw_props(view: Rect2) -> void:
+	if _props.is_empty():
+		return
+	var c0 := Vector2i((view.position / CHUNK).floor())
+	var c1 := Vector2i((view.end / CHUNK).floor())
+	for cy in range(c0.y, c1.y + 1):
+		for cx in range(c0.x, c1.x + 1):
+			for it in _chunk(Vector2i(cx, cy)):
+				draw_texture(it[0], it[1])
+
+
+## Decorado de un trozo: siempre el mismo para las mismas coordenadas.
+func _chunk(c: Vector2i) -> Array:
+	if _chunks.has(c):
+		return _chunks[c]
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(Vector3i(c.x, c.y, 7919))
+	var out := []
+	var n := int(float(w.stage.get("props_per_chunk", 1.0)) + r.randf())
+	for k in n:
+		var pick := r.randf() * _prop_total
+		var tex: Texture2D = _props[0][0]
+		for p in _props:
+			pick -= p[1]
+			if pick <= 0.0:
+				tex = p[0]
+				break
+		var pos := Vector2(c) * CHUNK + Vector2(r.randf_range(8, CHUNK - 40), r.randf_range(8, CHUNK - 40))
+		out.append([tex, pos.floor()])
+	if _chunks.size() > 400:
+		_chunks.clear()
+	_chunks[c] = out
+	return out
+
+
+func _draw_gems(view: Rect2) -> void:
+	for i in w.g_count:
+		var p := w.g_pos[i]
+		if not view.has_point(p):
+			continue
+		var tex: Texture2D = _cafe
+		if w.g_kind[i] == 0:
+			tex = _gem_tiers[_gem_tiers.size() - 1][1]
+			for g in _gem_tiers:
+				if w.g_val[i] >= g[0]:
+					tex = g[1]
+					break
+		if tex:
+			draw_texture(tex, (p - tex.get_size() * 0.5).floor())
+
+
+func _draw_auras() -> void:
+	for wp in w.weapons:
+		if wp.kind == "aura":
+			var r := wp.radius(w)
+			draw_circle(w.ppos, r, Color(0.75, 0.7, 0.85, 0.12 + wp.pulse * 1.2))
+			draw_arc(w.ppos, r, 0.0, TAU, 48, Color(0.85, 0.8, 0.95, 0.45), 1.0)
+			# volutas de humo girando
+			for k in 6:
+				var a := w.time * 0.8 + TAU * k / 6.0
+				var q := w.ppos + Vector2.RIGHT.rotated(a) * r * (0.55 + 0.25 * sin(w.time * 2.0 + k))
+				draw_rect(Rect2(q.floor(), Vector2(2, 2)), Color(0.9, 0.85, 1.0, 0.5))
+		elif wp.kind == "orbit":
+			var tex: Texture2D = _shot(wp)
+			if tex:
+				var sc := wp.area(w)
+				for q in wp.orbit_points(w):
+					draw_set_transform(q, 0.0, Vector2(sc, sc))
+					draw_texture(tex, -tex.get_size() * 0.5)
+				draw_set_transform(Vector2.ZERO)
+
+
+func _draw_enemies(view: Rect2) -> void:
+	var grow := view.grow(32)
+	for i in w.e_count:
+		var p := w.e_pos[i]
+		if not grow.has_point(p):
+			continue
+		var t := w.e_type[i]
+		var tex := _etex[t]
+		var sc := float(w.etypes[t]["scale"])
+		var fw := tex.get_width() * 0.5
+		var fh := float(tex.get_height())
+		var frame := (int(w.time * 6.0) + w.e_uid[i]) & 1
+		var sz := Vector2(fw, fh) * sc
+		var dst := Rect2((p - Vector2(sz.x * 0.5, sz.y - 6.0 * sc)).floor(), sz)
+		if w.ppos.x < p.x:  # mira hacia el jugador (el sprite mira a la derecha)
+			dst = Rect2(dst.position.x + sz.x, dst.position.y, -sz.x, sz.y)
+		var mod := Color(4, 4, 4) if w.e_flash[i] > 0.0 else Color.WHITE
+		draw_texture_rect_region(tex, dst, Rect2(frame * fw, 0, fw, fh), mod)
+
+
+func _draw_player() -> void:
+	var p := w.ppos
+	draw_rect(Rect2(p + Vector2(-5, 4), Vector2(10, 3)), Color(0, 0, 0, 0.3))
+	var fw := _player_tex.get_width() * 0.5
+	var fh := float(_player_tex.get_height())
+	var frame := (int(w.time * 8.0) & 1) if w.moving else 0
+	var dst := Rect2((p - Vector2(fw * 0.5, fh - 6.0)).floor(), Vector2(fw, fh))
+	if w.facing.x < -0.01:
+		dst = Rect2(dst.position.x + fw, dst.position.y, -fw, fh)
+	var mod := Color.WHITE
+	if w.hurt_flash > 0.0:
+		mod = Color(1.0, 0.4, 0.4)
+	elif w.invuln > 0.0 and int(w.time * 20.0) % 2 == 0:
+		mod = Color(1, 1, 1, 0.5)
+	draw_texture_rect_region(_player_tex, dst, Rect2(frame * fw, 0, fw, fh), mod)
+	# barra de vida bajo los pies
+	var ratio := clampf(w.hp / float(w.stats["max_hp"]), 0.0, 1.0)
+	var bar := Rect2((p + Vector2(-8, 8)).floor(), Vector2(16, 2))
+	draw_rect(bar.grow(1), UI.C_BORDER)
+	draw_rect(bar, Color("3a1a20"))
+	draw_rect(Rect2(bar.position, Vector2(16.0 * ratio, 2)), UI.C_RED)
+
+
+func _shot(wp: Weapon) -> Texture2D:
+	if not _shot_tex.has(wp.id):
+		var path := str(wp.def.get("sprite", ""))
+		_shot_tex[wp.id] = load(path) if path != "" else null
+	return _shot_tex[wp.id]
+
+
+func _draw_shots() -> void:
+	for s in w.shots:
+		var tex := _shot(s.weapon)
+		if tex == null:
+			draw_circle(s.pos, s.radius, UI.C_GOLD)
+			continue
+		var rot := s.vel.angle() if s.weapon.kind != "random" else w.time * 10.0
+		draw_set_transform(s.pos, rot, Vector2(s.area, s.area))
+		draw_texture(tex, -tex.get_size() * 0.5)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_numbers() -> void:
+	for i in World.MAX_NUMBERS:
+		if w.n_t[i] <= 0.0:
+			continue
+		var a := clampf(w.n_t[i] / 0.3, 0.0, 1.0)
+		var txt := str(w.n_val[i])
+		var p := w.n_pos[i].floor()
+		draw_string(_font, p + Vector2(1, 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT_SIZE, Color(UI.C_BORDER, a))
+		draw_string(_font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT_SIZE, Color(1, 1, 1, a))

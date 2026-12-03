@@ -1,0 +1,621 @@
+class_name World
+extends Node2D
+## Simulación de una partida survivors (sin UI). Pensada para cientos de enemigos
+## en navegador: los enemigos, papeletas y números de daño son arrays empaquetados
+## (sin un nodo por entidad), las colisiones son círculos sobre una rejilla de
+## celdas centrada en el jugador y todo se dibuja en WorldView con draw_* .
+##
+## Uso: setup(datos, personaje, fase, semilla) y luego step(dt, dirección) cada
+## tick físico (lo hace _physics_process; los tests llaman a step directamente).
+
+signal leveled_up
+signal died
+signal won
+signal announced(text: String)
+
+const CELL := 32.0
+const GRID_W := 40  # 1280 px de ancho
+const GRID_H := 30  # 960 px de alto
+const MAX_ENEMIES := 600
+const DESPAWN_DIST := 700.0
+const SPAWN_MIN := 380.0
+const SPAWN_MAX := 440.0
+const MAX_NUMBERS := 48
+const GEM_SPEED := 240.0
+
+var db: GameData
+var rng := RandomNumberGenerator.new()
+var character: Dictionary = {}
+var stage: Dictionary = {}
+var duration := 600.0
+var time := 0.0
+var over := false
+var victory := false
+var god := false
+var director: WaveDirector
+
+# --- Jugador
+var ppos := Vector2.ZERO
+var facing := Vector2.RIGHT
+var moving := false
+var stats: Dictionary = {}
+var hp := 100.0
+var invuln := 0.0
+var hurt_flash := 0.0
+var player_radius := 6.0
+var level := 1
+var xp := 0.0
+var xp_next := 5
+var pending_levels := 0
+var weapons: Array[Weapon] = []
+var passives: Dictionary = {}  # id -> nivel
+var kills := 0
+var votes := 0
+var damage_dealt: Dictionary = {}  # id de arma -> daño total
+var killer := ""
+
+# --- Enemigos (estructura de arrays; índices compactos 0..e_count-1)
+var etypes: Array[Dictionary] = []
+var etype_idx: Dictionary = {}
+var e_count := 0
+var e_pos := PackedVector2Array()
+var e_kb := PackedVector2Array()
+var e_hp := PackedFloat32Array()
+var e_rad := PackedFloat32Array()
+var e_flash := PackedFloat32Array()
+var e_type := PackedInt32Array()
+var e_uid := PackedInt32Array()
+var _uid := 0
+var _dead_any := false
+var _frame := 0
+
+# --- Rejilla (listas enlazadas en arrays, se rehace cada tick)
+var _cell_head := PackedInt32Array()
+var _cell_next := PackedInt32Array()
+var _grid_origin := Vector2.ZERO
+
+# --- Disparos (pocos: objetos reutilizados)
+var shots: Array[Shot] = []
+var _shot_pool: Array[Shot] = []
+
+# --- Papeletas y objetos del suelo. kind 0 = votos, 1 = café (cura)
+var g_count := 0
+var g_pos := PackedVector2Array()
+var g_val := PackedInt32Array()
+var g_kind := PackedByteArray()
+var g_mag := PackedByteArray()
+
+# --- Números de daño (anillo de MAX_NUMBERS)
+var n_pos := PackedVector2Array()
+var n_val := PackedInt32Array()
+var n_t := PackedFloat32Array()
+var _n_next := 0
+
+
+class Shot:
+	var weapon: Weapon
+	var pos: Vector2
+	var vel: Vector2
+	var damage: float
+	var pierce: int
+	var life: float
+	var area: float
+	var radius: float
+	var kb: float
+	var hits := PackedInt32Array()
+
+
+func setup(data: GameData, character_id: String, stage_id: String, seed_value := -1) -> void:
+	db = data
+	if seed_value >= 0:
+		rng.seed = seed_value
+	else:
+		rng.randomize()
+	character = db.characters[character_id]
+	stage = db.stages[stage_id]
+	duration = float(stage.get("duration", 600))
+	player_radius = float(db.progression.get("player_radius", 6))
+	for id in db.enemies:
+		var d: Dictionary = db.enemies[id]
+		etype_idx[id] = etypes.size()
+		etypes.append({
+			"id": id, "def": d, "name": str(d.get("name", id)),
+			"hp": float(d["hp"]), "speed": float(d["speed"]), "damage": float(d["damage"]),
+			"radius": float(d["radius"]), "xp": int(d["xp"]), "scale": float(d.get("scale", 1)),
+			"kb_resist": clampf(float(d.get("knockback_resist", 0)), 0.0, 1.0),
+		})
+	_cell_head.resize(GRID_W * GRID_H)
+	_cell_head.fill(-1)
+	n_pos.resize(MAX_NUMBERS)
+	n_val.resize(MAX_NUMBERS)
+	n_t.resize(MAX_NUMBERS)
+	n_t.fill(0.0)
+	_recompute_stats()
+	hp = float(stats["max_hp"])
+	xp_next = db.xp_for_level(1)
+	add_weapon(str(character["start_weapon"]))
+	director = WaveDirector.new(stage, self)
+
+
+## Salta al segundo `t` (atajo de desarrollo): no lanza los eventos ya pasados.
+func skip_to(t: float) -> void:
+	time = t
+	director.skip_to(t)
+
+
+func step(dt: float, move: Vector2) -> void:
+	if over:
+		return
+	time += dt
+	_frame += 1
+	_update_player(dt, move)
+	director.update(dt)
+	for w in weapons:
+		w.update(dt, self)
+	_update_shots(dt)
+	_update_enemies(dt)
+	_compact_enemies()
+	# La rejilla se rehace al final: así las consultas entre ticks (y las del
+	# siguiente) ven índices válidos; las posiciones van, como mucho, un tick tarde.
+	_rebuild_grid()
+	_update_gems(dt)
+	for i in MAX_NUMBERS:
+		if n_t[i] > 0.0:
+			n_t[i] -= dt
+			n_pos[i].y -= 18.0 * dt
+	if hp <= 0.0 and not god:
+		hp = 0.0
+		over = true
+		died.emit()
+	elif time >= duration:
+		over = true
+		victory = true
+		won.emit()
+
+
+func _physics_process(delta: float) -> void:
+	step(delta, input_vector())
+
+
+func input_vector() -> Vector2:
+	var v := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if TouchJoystick.vector.length() > 0.05:
+		v = TouchJoystick.vector
+	return v.limit_length(1.0)
+
+
+# ---------------------------------------------------------------------------
+# Jugador, estadísticas y mejoras
+# ---------------------------------------------------------------------------
+
+func _update_player(dt: float, move: Vector2) -> void:
+	move = move.limit_length(1.0)
+	moving = move.length() > 0.1
+	if moving:
+		facing = move.normalized()
+	ppos += move * float(stats["move_speed"]) * dt
+	hp = minf(float(stats["max_hp"]), hp + float(stats["regen"]) * dt)
+	invuln = maxf(0.0, invuln - dt)
+	hurt_flash = maxf(0.0, hurt_flash - dt)
+
+
+func _recompute_stats() -> void:
+	stats = db.base_stats(str(character["id"]))
+	for pid in passives:
+		var per: Dictionary = db.passives[pid].get("per_level", {})
+		for k in per:
+			stats[k] = float(stats.get(k, 0.0)) + float(per[k]) * int(passives[pid])
+	stats["cooldown"] = maxf(0.2, float(stats["cooldown"]))
+	stats["max_hp"] = maxf(1.0, float(stats["max_hp"]))
+
+
+func get_weapon(id: String) -> Weapon:
+	for w in weapons:
+		if w.id == id:
+			return w
+	return null
+
+
+func add_weapon(id: String) -> Weapon:
+	var w := get_weapon(id)
+	if w:
+		w.level_up()
+		return w
+	w = Weapon.new(db.weapons[id])
+	weapons.append(w)
+	damage_dealt[id] = 0.0
+	return w
+
+
+func add_passive(id: String) -> void:
+	var before := float(stats["max_hp"])
+	passives[id] = mini(int(passives.get(id, 0)) + 1, db.passive_max_level(id))
+	_recompute_stats()
+	hp = minf(float(stats["max_hp"]), hp + maxf(0.0, float(stats["max_hp"]) - before))
+
+
+func add_xp(amount: int) -> void:
+	votes += amount
+	xp += amount * float(stats["growth"])
+	var gained := 0
+	while xp >= xp_next:
+		xp -= xp_next
+		level += 1
+		xp_next = db.xp_for_level(level)
+		gained += 1
+	if gained > 0:
+		pending_levels += gained
+		leveled_up.emit()
+
+
+## Hasta `progression.choices` mejoras distintas al azar: armas nuevas (si queda
+## hueco), subir de nivel armas/pasivas que ya tienes o pasivas nuevas. Si no
+## queda nada, recompensas de consolación (progression.fallback_rewards).
+func build_choices() -> Array:
+	var pool: Array = []
+	var maxw := int(db.progression.get("max_weapons", 4))
+	var maxp := int(db.progression.get("max_passives", 4))
+	for id in db.weapons:
+		var d: Dictionary = db.weapons[id]
+		var w := get_weapon(id)
+		if w:
+			if w.level < w.max_level():
+				pool.append({"type": "weapon", "id": id, "level": w.level + 1, "new": false, "name": str(d["name"]),
+					"desc": str(d["levels"][w.level - 1].get("desc", "Mejora")), "icon": str(d.get("icon", ""))})
+		elif weapons.size() < maxw:
+			pool.append({"type": "weapon", "id": id, "level": 1, "new": true, "name": str(d["name"]),
+				"desc": str(d["description"]), "icon": str(d.get("icon", ""))})
+	for id in db.passives:
+		var d: Dictionary = db.passives[id]
+		var lv := int(passives.get(id, 0))
+		if (lv > 0 and lv < db.passive_max_level(id)) or (lv == 0 and passives.size() < maxp):
+			pool.append({"type": "passive", "id": id, "level": lv + 1, "new": lv == 0, "name": str(d["name"]),
+				"desc": str(d["description"]), "icon": str(d.get("icon", ""))})
+	for i in range(pool.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+	var n := int(db.progression.get("choices", 3))
+	var out: Array = pool.slice(0, n)
+	if out.is_empty():
+		for f in db.progression.get("fallback_rewards", []):
+			var c: Dictionary = f.duplicate()
+			c["desc"] = str(f.get("description", ""))
+			c["level"] = 0
+			c["new"] = false
+			out.append(c)
+	return out
+
+
+func apply_choice(c: Dictionary) -> void:
+	match str(c.get("type", "")):
+		"weapon":
+			add_weapon(str(c["id"]))
+		"passive":
+			add_passive(str(c["id"]))
+		"heal":
+			hp = minf(float(stats["max_hp"]), hp + float(c.get("amount", 0)))
+		"votes":
+			add_xp(int(c.get("amount", 0)))
+	pending_levels = maxi(0, pending_levels - 1)
+
+
+# ---------------------------------------------------------------------------
+# Enemigos
+# ---------------------------------------------------------------------------
+
+func spawn_enemy(type_id: String, pos: Vector2, hp_mult := 1.0) -> int:
+	if e_count >= MAX_ENEMIES or not etype_idx.has(type_id):
+		return -1
+	var t: int = etype_idx[type_id]
+	var i := e_count
+	if i >= e_pos.size():
+		var cap := maxi(64, e_pos.size() * 2)
+		# (los Packed*Array se copian al meterlos en un Array: se redimensionan uno a uno)
+		e_pos.resize(cap)
+		e_kb.resize(cap)
+		e_hp.resize(cap)
+		e_rad.resize(cap)
+		e_flash.resize(cap)
+		e_type.resize(cap)
+		e_uid.resize(cap)
+	e_pos[i] = pos
+	e_kb[i] = Vector2.ZERO
+	e_hp[i] = float(etypes[t]["hp"]) * hp_mult
+	e_rad[i] = float(etypes[t]["radius"])
+	e_flash[i] = 0.0
+	e_type[i] = t
+	_uid += 1
+	e_uid[i] = _uid
+	e_count += 1
+	return i
+
+
+## Punto aleatorio en el anillo de aparición (fuera de la pantalla).
+func spawn_point(min_r := SPAWN_MIN, max_r := SPAWN_MAX, dir_bias := Vector2.ZERO) -> Vector2:
+	var a := rng.randf() * TAU
+	if dir_bias != Vector2.ZERO:
+		a = dir_bias.angle() + rng.randf_range(-PI * 0.5, PI * 0.5)
+	return ppos + Vector2.RIGHT.rotated(a) * rng.randf_range(min_r, max_r)
+
+
+func damage_enemy(i: int, amount: float, weapon_id: String, kb := Vector2.ZERO) -> void:
+	if i < 0 or i >= e_count or e_hp[i] <= 0.0:
+		return
+	var t: Dictionary = etypes[e_type[i]]
+	e_hp[i] -= amount
+	e_flash[i] = 0.1
+	e_kb[i] += kb * (1.0 - float(t["kb_resist"]))
+	damage_dealt[weapon_id] = float(damage_dealt.get(weapon_id, 0.0)) + amount
+	_add_number(e_pos[i] + Vector2(rng.randf_range(-4, 4), -10), amount)
+	if e_hp[i] <= 0.0:
+		kills += 1
+		_dead_any = true
+		drop_gem(e_pos[i], int(t["xp"]), 0)
+		var heal: Dictionary = db.progression.get("heal_pickup", {})
+		if rng.randf() < float(heal.get("drop_chance", 0.0)):
+			drop_gem(e_pos[i] + Vector2(6, 0), int(heal.get("heal", 20)), 1)
+
+
+func _update_enemies(dt: float) -> void:
+	var contact := 0.0
+	var contact_type := -1
+	var parity := _frame & 1
+	var despawn2 := DESPAWN_DIST * DESPAWN_DIST
+	for i in e_count:
+		if e_hp[i] <= 0.0:
+			continue
+		var t: Dictionary = etypes[e_type[i]]
+		var p := e_pos[i]
+		var to := ppos - p
+		var d2 := to.length_squared()
+		if d2 > despawn2:
+			# demasiado lejos: reaparece por delante del jugador
+			e_pos[i] = spawn_point(SPAWN_MIN, SPAWN_MAX, facing if moving else Vector2.ZERO)
+			continue
+		var d := sqrt(d2)
+		var v := e_kb[i]
+		if d > 0.5:
+			v += to / d * float(t["speed"])
+		e_kb[i] = e_kb[i].move_toward(Vector2.ZERO, 500.0 * dt)
+		p += v * dt
+		# separación suave (mitad de los enemigos por tick, como mucho 6 vecinos)
+		if (i & 1) == parity:
+			var c := _cell_of(p)
+			if c >= 0:
+				var j := _cell_head[c]
+				var checks := 0
+				while j >= 0 and checks < 6:
+					if j != i and j < e_count:
+						var dv := p - e_pos[j]
+						var rr := e_rad[i] + e_rad[j]
+						var dd := dv.length_squared()
+						if dd < rr * rr and dd > 0.0001:
+							var dl := sqrt(dd)
+							p += dv / dl * minf(rr - dl, 2.0) * 0.5
+					checks += 1
+					j = _cell_next[j]
+		# no se meten dentro del jugador: se quedan pegados a su borde
+		var r := e_rad[i] + player_radius
+		var pd := p - ppos
+		var pl := pd.length()
+		if pl < r:
+			p = ppos + (pd / pl if pl > 0.01 else Vector2.RIGHT) * r
+		e_pos[i] = p
+		e_flash[i] = maxf(0.0, e_flash[i] - dt)
+		if pl < r + 1.0 and float(t["damage"]) > contact:
+			contact = float(t["damage"])
+			contact_type = e_type[i]
+	if contact > 0.0 and invuln <= 0.0:
+		var dmg := maxf(1.0, contact - float(stats["armor"]))
+		if not god:
+			hp -= dmg
+		invuln = float(db.progression.get("invulnerability", 0.4))
+		hurt_flash = 0.2
+		killer = str(etypes[contact_type]["id"])
+
+
+func _compact_enemies() -> void:
+	if not _dead_any:
+		return
+	_dead_any = false
+	var j := 0
+	for i in e_count:
+		if e_hp[i] > 0.0:
+			if i != j:
+				e_pos[j] = e_pos[i]
+				e_kb[j] = e_kb[i]
+				e_hp[j] = e_hp[i]
+				e_rad[j] = e_rad[i]
+				e_flash[j] = e_flash[i]
+				e_type[j] = e_type[i]
+				e_uid[j] = e_uid[i]
+			j += 1
+	e_count = j
+
+
+# ---------------------------------------------------------------------------
+# Rejilla espacial y consultas
+# ---------------------------------------------------------------------------
+
+func _rebuild_grid() -> void:
+	_grid_origin = ppos - Vector2(GRID_W, GRID_H) * CELL * 0.5
+	_cell_head.fill(-1)
+	if _cell_next.size() < e_pos.size():
+		_cell_next.resize(e_pos.size())
+	for i in e_count:
+		_cell_next[i] = -1
+		if e_hp[i] <= 0.0:
+			continue
+		var c := _cell_of(e_pos[i])
+		if c >= 0:
+			_cell_next[i] = _cell_head[c]
+			_cell_head[c] = i
+
+
+func _cell_of(p: Vector2) -> int:
+	var x := int(floor((p.x - _grid_origin.x) / CELL))
+	var y := int(floor((p.y - _grid_origin.y) / CELL))
+	if x < 0 or y < 0 or x >= GRID_W or y >= GRID_H:
+		return -1
+	return y * GRID_W + x
+
+
+## Índices de enemigos vivos cuyo círculo toca el círculo (p, r).
+func enemies_in_circle(p: Vector2, r: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var reach := r + 16.0  # radio máximo de enemigo razonable
+	var x0 := maxi(0, int(floor((p.x - reach - _grid_origin.x) / CELL)))
+	var x1 := mini(GRID_W - 1, int(floor((p.x + reach - _grid_origin.x) / CELL)))
+	var y0 := maxi(0, int(floor((p.y - reach - _grid_origin.y) / CELL)))
+	var y1 := mini(GRID_H - 1, int(floor((p.y + reach - _grid_origin.y) / CELL)))
+	for cy in range(y0, y1 + 1):
+		for cx in range(x0, x1 + 1):
+			var j := _cell_head[cy * GRID_W + cx]
+			while j >= 0:
+				if e_hp[j] > 0.0:
+					var rr := r + e_rad[j]
+					if p.distance_squared_to(e_pos[j]) <= rr * rr:
+						out.append(j)
+				j = _cell_next[j]
+	return out
+
+
+## Los `n` enemigos vivos más cercanos a `p` dentro de `max_dist` (del más cercano al más lejano).
+func nearest_enemies(p: Vector2, n: int, max_dist: float) -> PackedInt32Array:
+	var best_i := PackedInt32Array()
+	var best_d := PackedFloat32Array()
+	var lim := max_dist * max_dist
+	for i in e_count:
+		if e_hp[i] <= 0.0:
+			continue
+		var d := p.distance_squared_to(e_pos[i])
+		if d > lim:
+			continue
+		var k := best_d.size()
+		while k > 0 and best_d[k - 1] > d:
+			k -= 1
+		if k < n:
+			best_d.insert(k, d)
+			best_i.insert(k, i)
+			if best_d.size() > n:
+				best_d.resize(n)
+				best_i.resize(n)
+	return best_i
+
+
+# ---------------------------------------------------------------------------
+# Disparos
+# ---------------------------------------------------------------------------
+
+func spawn_shot(w: Weapon, pos: Vector2, vel: Vector2, damage: float, pierce: int, life: float, area: float, kb: float) -> void:
+	var s: Shot = _shot_pool.pop_back() if not _shot_pool.is_empty() else Shot.new()
+	s.weapon = w
+	s.pos = pos
+	s.vel = vel
+	s.damage = damage
+	s.pierce = maxi(1, pierce)
+	s.life = life
+	s.area = area
+	s.radius = 4.0 * area
+	s.kb = kb
+	s.hits.clear()
+	shots.append(s)
+
+
+func _update_shots(dt: float) -> void:
+	var i := 0
+	while i < shots.size():
+		var s := shots[i]
+		s.pos += s.vel * dt
+		s.life -= dt
+		if s.life > 0.0:
+			for e in enemies_in_circle(s.pos, s.radius):
+				if s.hits.has(e_uid[e]):
+					continue
+				s.hits.append(e_uid[e])
+				damage_enemy(e, s.damage, s.weapon.id, s.vel.normalized() * s.kb)
+				s.pierce -= 1
+				if s.pierce <= 0:
+					break
+		if s.life <= 0.0 or s.pierce <= 0:
+			shots[i] = shots[shots.size() - 1]
+			shots.pop_back()
+			_shot_pool.append(s)
+		else:
+			i += 1
+
+
+# ---------------------------------------------------------------------------
+# Papeletas (votos = experiencia) y café (cura)
+# ---------------------------------------------------------------------------
+
+func drop_gem(pos: Vector2, value: int, kind: int) -> void:
+	if kind == 0 and g_count >= int(db.progression.get("max_gems", 300)):
+		# demasiadas en el suelo: se suman a una que ya exista
+		var k := rng.randi_range(0, g_count - 1)
+		for tries in 8:
+			if g_kind[k] == 0:
+				break
+			k = (k + 1) % g_count
+		if g_kind[k] == 0:
+			g_val[k] += value
+			return
+	if g_count >= g_pos.size():
+		var cap := maxi(64, g_pos.size() * 2)
+		g_pos.resize(cap)
+		g_val.resize(cap)
+		g_kind.resize(cap)
+		g_mag.resize(cap)
+	g_pos[g_count] = pos
+	g_val[g_count] = value
+	g_kind[g_count] = kind
+	g_mag[g_count] = 0
+	g_count += 1
+
+
+func _update_gems(dt: float) -> void:
+	var pr := float(stats["pickup"])
+	var pr2 := pr * pr
+	var i := 0
+	while i < g_count:
+		var to := ppos - g_pos[i]
+		var d2 := to.length_squared()
+		if g_mag[i] == 0 and d2 < pr2:
+			g_mag[i] = 1
+		if g_mag[i] == 1:
+			var d := sqrt(d2)
+			if d < 8.0:
+				if g_kind[i] == 0:
+					add_xp(g_val[i])
+				else:
+					hp = minf(float(stats["max_hp"]), hp + g_val[i])
+				g_count -= 1
+				g_pos[i] = g_pos[g_count]
+				g_val[i] = g_val[g_count]
+				g_kind[i] = g_kind[g_count]
+				g_mag[i] = g_mag[g_count]
+				continue
+			g_pos[i] += to / d * minf(d, GEM_SPEED * dt)
+		i += 1
+
+
+func _add_number(p: Vector2, v: float) -> void:
+	n_pos[_n_next] = p
+	n_val[_n_next] = maxi(1, int(round(v)))
+	n_t[_n_next] = 0.6
+	_n_next = (_n_next + 1) % MAX_NUMBERS
+
+
+## Resumen para la pantalla final.
+func result() -> Dictionary:
+	var dmg := {}
+	for id in damage_dealt:
+		dmg[id] = int(damage_dealt[id])
+	return {
+		"character": str(character["id"]), "stage": str(stage["id"]), "victory": victory,
+		"time": time, "level": level, "kills": kills, "votes": votes, "damage": dmg,
+		"weapons": weapons.map(func(w): return [w.id, w.level]),
+		"passives": passives.duplicate(), "killer": killer,
+	}

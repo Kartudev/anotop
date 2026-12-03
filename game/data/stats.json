@@ -1,0 +1,13 @@
+{
+  "_doc": "Estadísticas del jugador. 'default' es el valor si el personaje no lo define; las mejoras pasivas suman a estos valores. 'format': pct = multiplicador mostrado como %, int/dec = número.",
+  "max_hp":     {"name": "Vida máxima",        "icon": "res://assets/icons/heart.png",      "default": 100, "format": "int", "description": "Vida con la que empiezas y tope de curación."},
+  "move_speed": {"name": "Velocidad",          "icon": "res://assets/icons/move_speed.png", "default": 70,  "format": "int", "description": "Píxeles por segundo al moverte."},
+  "might":      {"name": "Contundencia",       "icon": "res://assets/icons/strength.png",   "default": 1.0, "format": "pct", "description": "Multiplica el daño de todas tus armas."},
+  "cooldown":   {"name": "Recarga",            "icon": "res://assets/icons/cooldown.png",   "default": 1.0, "format": "pct", "description": "Multiplica el tiempo de espera de las armas (menos es mejor)."},
+  "area":       {"name": "Área",               "icon": "res://assets/icons/area.png",       "default": 1.0, "format": "pct", "description": "Multiplica el tamaño de proyectiles, auras y órbitas."},
+  "amount":     {"name": "Cantidad",           "icon": "res://assets/icons/amount.png",     "default": 0,   "format": "int", "description": "Proyectiles extra por disparo."},
+  "armor":      {"name": "Blindaje",           "icon": "res://assets/icons/block.png",      "default": 0,   "format": "int", "description": "Resta daño a cada golpe recibido (mínimo 1)."},
+  "regen":      {"name": "Regeneración",       "icon": "res://assets/icons/regen.png",      "default": 0.0, "format": "dec", "description": "Vida que recuperas por segundo."},
+  "pickup":     {"name": "Alcance de votos",   "icon": "res://assets/icons/magnet.png",     "default": 48,  "format": "int", "description": "Radio (px) desde el que atraes las papeletas."},
+  "growth":     {"name": "Crecimiento",        "icon": "res://assets/icons/growth.png",     "default": 1.0, "format": "pct", "description": "Multiplica los votos (experiencia) que recoges."}
+}

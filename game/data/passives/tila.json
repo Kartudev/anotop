@@ -1,0 +1,8 @@
+{
+  "id": "tila",
+  "name": "Tila",
+  "description": "+0,25 de vida por segundo por nivel.",
+  "icon": "res://assets/icons/regen.png",
+  "max_level": 5,
+  "per_level": {"regen": 0.25}
+}

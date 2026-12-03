@@ -1,0 +1,35 @@
+{
+  "order": 1,
+  "id": "las_calles",
+  "name": "Las calles",
+  "subtitle": "Acto I",
+  "description": "Plaza, mercadillo y bar. Aguanta diez minutos de precampaña.",
+  "duration": 600,
+  "ground": "res://assets/stage/calles/suelo.png",
+  "props": [
+    {"sprite": "res://assets/stage/calles/farola.png", "weight": 3},
+    {"sprite": "res://assets/stage/calles/banco.png", "weight": 2},
+    {"sprite": "res://assets/stage/calles/papelera.png", "weight": 2},
+    {"sprite": "res://assets/stage/calles/urna.png", "weight": 1},
+    {"sprite": "res://assets/stage/calles/cartel_rojo.png", "weight": 1},
+    {"sprite": "res://assets/stage/calles/cartel_azul.png", "weight": 1},
+    {"sprite": "res://assets/stage/calles/cartel_morado.png", "weight": 1}
+  ],
+  "props_per_chunk": 1.6,
+  "hp_growth_per_minute": 0.15,
+  "waves": [
+    {"from": 0,   "to": 60,  "interval": 1.2,  "count": 2, "max_alive": 20,  "enemies": {"troll": 3, "tertuliano": 1}},
+    {"from": 45,  "to": 150, "interval": 1.0,  "count": 3, "max_alive": 50,  "enemies": {"tertuliano": 3, "troll": 1}},
+    {"from": 60,  "to": 200, "interval": 0.7,  "count": 4, "max_alive": 110, "enemies": {"troll": 4}},
+    {"from": 150, "to": 330, "interval": 0.8,  "count": 4, "max_alive": 160, "enemies": {"tertuliano": 3, "cacique": 1, "troll": 2}},
+    {"from": 300, "to": 460, "interval": 0.55, "count": 5, "max_alive": 260, "enemies": {"tertuliano": 2, "cacique": 2, "troll": 3}},
+    {"from": 450, "to": 600, "interval": 0.45, "count": 6, "max_alive": 380, "enemies": {"cacique": 3, "tertuliano": 2, "troll": 3}}
+  ],
+  "events": [
+    {"time": 90,  "enemy": "troll", "count": 24, "pattern": "ring", "announce": "¡Ataque de bots!"},
+    {"time": 180, "enemy": "cacique", "count": 10, "pattern": "ring", "announce": "Llegan los caciques"},
+    {"time": 240, "enemy": "baron_de_los_pactos", "count": 1, "pattern": "edge", "announce": "¡Aparece el Barón de los Pactos!"},
+    {"time": 360, "enemy": "troll", "count": 40, "pattern": "ring", "announce": "¡Tendencia en redes!"},
+    {"time": 480, "enemy": "baron_de_los_pactos", "count": 2, "pattern": "edge", "announce": "¡Pacto de barones!"}
+  ]
+}

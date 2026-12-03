@@ -1,0 +1,14 @@
+{
+  "id": "troll",
+  "name": "Troll",
+  "description": "Rápido, frágil y pesado. Viene en manada.",
+  "sprite": "res://assets/sprites/field/troll.png",
+  "portrait": "res://assets/sprites/enemies/troll.png",
+  "scale": 1,
+  "hp": 6,
+  "speed": 54,
+  "damage": 2,
+  "radius": 5,
+  "xp": 1,
+  "knockback_resist": 0
+}

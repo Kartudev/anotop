@@ -1,0 +1,14 @@
+{
+  "id": "baron_de_los_pactos",
+  "name": "Barón de los Pactos",
+  "description": "Jefe. Cada pacto le hace más gordo.",
+  "sprite": "res://assets/sprites/field/baron_de_los_pactos.png",
+  "portrait": "res://assets/sprites/enemies/baron_de_los_pactos.png",
+  "scale": 2,
+  "hp": 700,
+  "speed": 36,
+  "damage": 12,
+  "radius": 13,
+  "xp": 25,
+  "knockback_resist": 0.9
+}

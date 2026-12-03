@@ -1,0 +1,16 @@
+{
+  "id": "rueda_de_prensa",
+  "name": "Rueda de prensa",
+  "description": "Lanza micrófonos al rival más cercano.",
+  "icon": "res://assets/sprites/weapons/microfono.png",
+  "sprite": "res://assets/sprites/weapons/microfono.png",
+  "kind": "nearest",
+  "base": {"damage": 10, "cooldown": 1.1, "amount": 1, "speed": 190, "pierce": 1, "duration": 1.6, "area": 1.0, "knockback": 40, "spread": 10},
+  "levels": [
+    {"amount": 1, "desc": "+1 micrófono"},
+    {"damage": 5, "desc": "+5 daño"},
+    {"cooldown": -0.2, "desc": "Dispara más a menudo"},
+    {"amount": 1, "pierce": 1, "desc": "+1 micrófono, atraviesa a uno más"},
+    {"damage": 8, "desc": "+8 daño"}
+  ]
+}
