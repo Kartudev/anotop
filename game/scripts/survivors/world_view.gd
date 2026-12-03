@@ -22,6 +22,8 @@ var _ptex: Array[Texture2D] = []  # textura por kind - 1 (data/pickups)
 var _pointer: PackedByteArray = []  # por kind - 1: 1 si lleva flecha fuera de pantalla
 var _player_tex: Texture2D
 var _shot_tex: Dictionary = {}
+var _zone_tex: Dictionary = {}
+var _colors: Dictionary = {}  # id de arma -> [Color, Color] ("colors" en sus datos)
 var _font: Font
 ## Lo que tardó el último _draw (µs, sin la GPU) y cuántos enemigos se pintaron.
 var draw_us := 0
@@ -157,6 +159,8 @@ func _draw_auras() -> void:
 			for k in 3:
 				var a := w.time * 6.0 + TAU * k / 3.0
 				draw_line(w.ppos, w.ppos + Vector2.RIGHT.rotated(a) * reach, Color(UI.C_PAPER, 0.35), 3.0)
+		elif wp.kind == "screen":
+			_draw_screen_weapon(wp)
 		elif wp.kind == "orbit":
 			var tex: Texture2D = _shot(wp)
 			if tex:
@@ -165,6 +169,40 @@ func _draw_auras() -> void:
 					draw_set_transform(q, 0.0, Vector2(sc, sc))
 					draw_texture(tex, -tex.get_size() * 0.5)
 				draw_set_transform(Vector2.ZERO)
+
+
+## Ultra que golpea toda la pantalla: "superilla" pinta el suelo de lunares de
+## colores (urbanismo táctico); "flash" deja el marco de una foto.
+func _draw_screen_weapon(wp: Weapon) -> void:
+	var half := Vector2(320, 180)
+	match str(wp.def.get("style", "")):
+		"superilla":
+			var cols := [Color("f2c230"), Color("4a8ae0"), Color("50c050"), Color("e05a8a")]
+			var step := 48.0
+			var o := (w.ppos - half).snapped(Vector2(step, step))
+			var a := 0.16 + wp.pulse * 0.5
+			for y in range(-1, 9):
+				for x in range(-1, 15):
+					var q := o + Vector2(x, y) * step + Vector2(24, 24) * float((x + y) & 1)
+					draw_circle(q, 7.0, Color(cols[(x * 3 + y) & 3], a))
+			# bloques de hormigón pintados en las esquinas de la superilla
+			for k in 4:
+				var c: Vector2 = w.ppos + Vector2(1 if k & 1 else -1, 1 if k & 2 else -1) * (half - Vector2(30, 24))
+				draw_rect(Rect2((c - Vector2(8, 5)).floor(), Vector2(16, 10)), Color(0.8, 0.8, 0.78, 0.8))
+				draw_rect(Rect2((c - Vector2(8, 5)).floor(), Vector2(16, 3)), Color(cols[k], 0.9))
+		"flash":
+			if wp.pulse > 0.0:
+				# marco de foto que se cierra sobre la pantalla
+				var m := 6.0 + 30.0 * wp.pulse
+				var r := Rect2(w.ppos - half + Vector2(m, m), half * 2.0 - Vector2(m, m) * 2.0)
+				draw_rect(r, Color(1, 1, 1, wp.pulse * 2.0), false, 3.0)
+
+
+func _colors_of(wp: Weapon, a: Color, b: Color) -> Array:
+	if not _colors.has(wp.id):
+		var c: Array = wp.def.get("colors", [])
+		_colors[wp.id] = [Color(str(c[0])), Color(str(c[1]))] if c.size() >= 2 else [a, b]
+	return _colors[wp.id]
 
 
 const C_TAR := Color(0.05, 0.04, 0.07, 0.38)
@@ -180,14 +218,17 @@ func _draw_zones(view: Rect2) -> void:
 			World.Z_PUDDLE:
 				var fade := clampf(z.life / 0.4, 0.0, 1.0) * clampf((z.life0 - z.life) / 0.2, 0.0, 1.0)
 				var r := z.radius * (0.6 + 0.4 * fade)
-				draw_circle(z.pos, r, Color(C_TAR, C_TAR.a * fade))
-				draw_circle(z.pos + Vector2(r * 0.4, r * 0.2), r * 0.45, Color(C_TAR, C_TAR.a * fade))
-				draw_arc(z.pos, r, 0.0, TAU, 24, Color(C_TAR_HI, 0.5 * fade), 1.0)
+				var pc := _colors_of(z.weapon, C_TAR, C_TAR_HI)
+				var tar: Color = pc[0]
+				var hi: Color = pc[1]
+				draw_circle(z.pos, r, Color(tar, tar.a * fade))
+				draw_circle(z.pos + Vector2(r * 0.4, r * 0.2), r * 0.45, Color(tar, tar.a * fade))
+				draw_arc(z.pos, r, 0.0, TAU, 24, Color(hi, 0.5 * fade), 1.0)
 				# brillos y burbujas
 				for k in 3:
 					var q: Vector2 = z.pos + Vector2(cos(k * 2.1 + z.life0), sin(k * 1.7)) * r * 0.5
 					var bub := 1.0 + float((int(w.time * 4.0) + k) % 3 == 0)
-					draw_rect(Rect2(q.floor(), Vector2(bub, bub)), Color(C_TAR_HI, C_TAR_HI.a * fade))
+					draw_rect(Rect2(q.floor(), Vector2(bub, bub)), Color(hi, hi.a * fade))
 			World.Z_MINE:
 				if z.done:
 					continue
@@ -206,17 +247,18 @@ func _draw_zones(view: Rect2) -> void:
 				var k := 1.0 - clampf(z.t / maxf(0.01, z.weapon.g("delay", 0.6)), 0.0, 1.0)
 				draw_circle(z.pos, z.radius * (0.4 + 0.6 * k), Color(0, 0, 0, 0.15 + 0.25 * k))
 				draw_arc(z.pos, z.radius, 0.0, TAU, 24, Color(UI.C_GOLD, 0.35), 1.0)
-				var tex := _shot(z.weapon)
+				var tex := _ztex(z.weapon)
 				if tex:
 					var p: Vector2 = z.pos - Vector2(0, 120.0 * (1.0 - k))
 					draw_texture(tex, (p - tex.get_size() * 0.5).floor())
 			World.Z_NOVA:
-				# cinta de cordón a rayas rojas y blancas
+				# cinta a rayas (roja y blanca salvo que el arma diga "colors")
 				var r := z.r_now
 				var segs := 28
+				var nc := _colors_of(z.weapon, UI.C_RED, Color("f0f0e8"))
 				for k in segs:
 					var a0 := TAU * k / segs + w.time
-					var col := UI.C_RED if k % 2 == 0 else Color("f0f0e8")
+					var col: Color = nc[0] if k % 2 == 0 else nc[1]
 					draw_arc(z.pos, r, a0, a0 + TAU / segs, 3, col, 2.0)
 
 
@@ -334,14 +376,30 @@ func _shot(wp: Weapon) -> Texture2D:
 	return _shot_tex[wp.id]
 
 
+## Lo que cae en los golpes del cielo: "zone_sprite" si lo hay (las bombas del avión), si no "sprite".
+func _ztex(wp: Weapon) -> Texture2D:
+	if not _zone_tex.has(wp.id):
+		var path := str(wp.def.get("zone_sprite", ""))
+		_zone_tex[wp.id] = load(path) if path != "" else _shot(wp)
+	return _zone_tex[wp.id]
+
+
 func _draw_shots() -> void:
+	var view := Rect2(w.ppos - VIEW_HALF, VIEW_HALF * 2.0).grow(48)
 	for s in w.shots:
+		if not view.has_point(s.pos):
+			continue
 		var tex := _shot(s.weapon)
 		if tex == null:
 			draw_circle(s.pos, s.radius, UI.C_GOLD)
 			continue
 		var spin := s.weapon.kind == "random" or s.returns or s.weapon.g("bounces") > 0.0
 		var rot := s.vel.angle() if not spin else w.time * 12.0
+		if s.weapon.kind == "line" and s.vel.x < -0.01:
+			# los que van hacia la izquierda, en espejo (no boca abajo)
+			draw_set_transform(s.pos, rot - PI, Vector2(-s.area, s.area))
+			draw_texture(tex, -tex.get_size() * 0.5)
+			continue
 		draw_set_transform(s.pos, rot, Vector2(s.area, s.area))
 		draw_texture(tex, -tex.get_size() * 0.5)
 	draw_set_transform(Vector2.ZERO)

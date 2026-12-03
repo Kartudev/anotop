@@ -168,14 +168,8 @@ def char_field_spec(cid):
 # Proyectiles, papeletas e iconos
 # ---------------------------------------------------------------------------
 PROJ = {
-    # micrófono de rueda de prensa
-    "microfono": ["..kkk..", ".kssSk.", ".kswSk.", ".kSSSk.", "..kkk..", "...knk.", "....knk", ".....kk"],
-    # periódico doblado (hemeroteca)
-    "periodico": ["kkkkkkkkk", "kwwwwwwwk", "kwSSwSSwk", "kwwwwwwwk", "kwSSSSSwk", "kwwwwwwwk", "kkkkkkkkk"],
-    # zasca: golpe en abanico
+    # zasca: golpe en abanico (el resto de armas, en weapons.py)
     "zasca": ["..kkkkk....", ".kyyyyykk..", "kwwwwwwyyk.", ".kyyyyykk..", "..kkkkk...."],
-    # bulo: bocadillo rojo con exclamación
-    "bulo": [".kkkkkk.", "krrwrrrk", "krrwrrrk", "krrwrrrk", "krrrrrrk", "krrwrrrk", ".kkkkkk.", "..kk...."],
 }
 PICKUPS = {
     # papeletas: 1 voto, 5 votos, 25 votos

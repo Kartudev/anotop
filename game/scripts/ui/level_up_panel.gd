@@ -63,8 +63,16 @@ func _option(i: int, c: Dictionary) -> Button:
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(func(): _pick(i))
-	var evo := str(c.get("type", "")) == "evolution"
-	if evo:
+	var ultra := str(c.get("type", "")) == "ultra"
+	var evo := ultra or str(c.get("type", "")) == "evolution"
+	if ultra:
+		# carta ultra: púrpura con borde de oro
+		var u := UI.box(Color("4a1a5a"), UI.C_GOLD, 3, 4)
+		b.add_theme_stylebox_override("normal", u)
+		var uh := UI.box(Color("6a2a80"), Color("fff0a0"), 3, 4)
+		b.add_theme_stylebox_override("hover", uh)
+		b.add_theme_stylebox_override("focus", uh)
+	elif evo:
 		# carta dorada: fondo y borde de oro
 		var gold := UI.box(Color("4a3a14"), UI.C_GOLD, 2, 4)
 		b.add_theme_stylebox_override("normal", gold)
@@ -93,7 +101,9 @@ func _option(i: int, c: Dictionary) -> Button:
 	var nm := UI.label("%d. %s" % [i + 1, c.get("name", "")], false, UI.C_GOLD)
 	top.add_child(nm)
 	var tag := ""
-	if evo:
+	if ultra:
+		tag = "¡ULTRA FUSIÓN!"
+	elif evo:
 		tag = "¡Fusión!"
 	elif c.get("new", false):
 		tag = "¡Nuevo!" if c.get("type") == "passive" else "¡Arma nueva!"

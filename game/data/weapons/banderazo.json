@@ -1,0 +1,18 @@
+{
+  "id": "banderazo",
+  "name": "Banderazo",
+  "description": "Banderas que ondean a tu alrededor y golpean al que se acerca.",
+  "owner": "sanvago_abrahamscal",
+  "order": 3,
+  "icon": "res://assets/sprites/weapons/bandera.png",
+  "sprite": "res://assets/sprites/weapons/bandera.png",
+  "kind": "orbit",
+  "base": {"damage": 10, "cooldown": 2.5, "duration": 3.0, "amount": 2, "radius": 32, "rot_speed": 230, "area": 1.0, "hit_interval": 0.5, "knockback": 30},
+  "levels": [
+    {"amount": 1, "desc": "+1 bandera"},
+    {"damage": 5, "desc": "+5 daño"},
+    {"duration": 1.0, "radius": 8, "desc": "Ondean más tiempo y más amplio"},
+    {"amount": 1, "desc": "+1 bandera"},
+    {"cooldown": -1.0, "damage": 5, "desc": "Casi sin arriarlas, +5 daño"}
+  ]
+}

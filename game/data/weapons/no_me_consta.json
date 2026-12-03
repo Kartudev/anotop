@@ -1,0 +1,18 @@
+{
+  "id": "no_me_consta",
+  "name": "No me consta",
+  "description": "Un aura de no saber nada: daña poco a poco y los que entran pegan más flojo.",
+  "owner": "almendro_trunez_frijol",
+  "order": 6,
+  "icon": "res://assets/sprites/weapons/interrogante.png",
+  "sprite": "",
+  "kind": "aura",
+  "base": {"damage": 4, "cooldown": 0.7, "radius": 40, "muffle": 0.25, "knockback": 5, "area": 1.0},
+  "levels": [
+    {"muffle": 0.1, "desc": "Te tocan aún menos"},
+    {"damage": 3, "desc": "+3 daño"},
+    {"radius": 10, "desc": "Más amplia"},
+    {"muffle": 0.1, "damage": 2, "desc": "Te tocan menos, +2 daño"},
+    {"cooldown": -0.25, "damage": 3, "desc": "Más rápida, +3 daño"}
+  ]
+}

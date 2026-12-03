@@ -1,0 +1,20 @@
+{
+  "id": "levantar_un_muro",
+  "name": "Levantar un muro",
+  "description": "Un muro en anillo que sale de ti y aparta a todo el que viene por el otro lado.",
+  "owner": "perro_farsez",
+  "order": 3,
+  "icon": "res://assets/sprites/weapons/muro.png",
+  "sprite": "",
+  "kind": "nova",
+  "colors": ["#a04a2a", "#e0c090"],
+  "base": {"damage": 8, "cooldown": 3.5, "amount": 1, "radius": 70, "speed": 180, "ring_delay": 0.3, "knockback": 80},
+  "levels": [
+    {"damage": 4, "desc": "+4 daño"},
+    {"radius": 20, "desc": "Anillo más amplio"},
+    {"cooldown": -0.8, "desc": "Más a menudo"},
+    {"damage": 6, "desc": "+6 daño"},
+    {"amount": 1, "desc": "Un segundo anillo detrás"}
+  ],
+  "evolution": {"with": "manual_de_resistencia", "into": "resistir_es_vencer"}
+}

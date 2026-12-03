@@ -1,0 +1,13 @@
+{
+  "id": "ganamos_las_elecciones",
+  "name": "Ganamos las elecciones",
+  "description": "Fusión: la descarga se reparte entre dos en cada salto, hasta quince escaños, sin perder fuerza. Gobernar ya es otra cosa.",
+  "owner": "almendro_trunez_frijol",
+  "order": 13,
+  "icon": "res://assets/sprites/weapons/mayoria_oro.png",
+  "sprite": "",
+  "kind": "chain",
+  "evolved": true,
+  "base": {"damage": 26, "cooldown": 1.1, "jumps": 14, "branch": 2, "range": 160, "jump_range": 85, "falloff": 0, "knockback": 5},
+  "levels": []
+}

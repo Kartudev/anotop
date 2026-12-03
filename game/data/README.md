@@ -46,24 +46,29 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
 
 ```json
 {
-  "id": "rueda_de_prensa",
-  "name": "Rueda de prensa",
-  "description": "Lanza micrófonos al rival más cercano.",
-  "icon": "res://assets/sprites/weapons/microfono.png",
-  "sprite": "res://assets/sprites/weapons/microfono.png",
+  "id": "carta_a_la_ciudadania",
+  "name": "Carta a la ciudadanía",
+  "description": "Cartas a la ciudadanía directas al rival más cercano.",
+  "owner": "perro_farsez",
+  "order": 1,
+  "icon": "res://assets/sprites/weapons/carta.png",
+  "sprite": "res://assets/sprites/weapons/carta.png",
   "kind": "nearest",
   "base": {"damage": 10, "cooldown": 1.1, "amount": 1, "speed": 190, "pierce": 1, "duration": 1.6, "area": 1.0, "knockback": 40, "spread": 10},
   "levels": [
-    {"amount": 1, "desc": "+1 micrófono"},
+    {"amount": 1, "desc": "+1 carta"},
     {"damage": 5, "desc": "+5 daño"}
-  ]
+  ],
+  "evolution": {"with": "maquina_del_fango", "into": "cinco_dias_de_reflexion"}
 }
 ```
 
+- `owner`: id del personaje al que pertenece. **A cada personaje solo le salen sus armas** (al subir de nivel y en las urnas); sin `owner`, el arma sería de todos. Su arma inicial debe ser suya y su arsenal (armas con su `owner`, sin fusiones ni ultra) debe caber en `progression.max_weapons`. `order` ordena el arsenal en la ficha del personaje.
 - `kind`: cómo dispara (tabla de abajo y en `game/README.md`).
 - `base`: valores del nivel 1. Cada entrada de `levels` es el paso al nivel siguiente y **suma** sus valores a los acumulados (`desc` es el texto que se ve al elegirla). Nivel máximo = `levels` + 1.
-- `sprite` es la imagen del proyectil, de la mina o del saco que cae (puede ir vacío en `aura`, `chain`, `cone` y `nova`, que se dibujan solos); `icon` la de la interfaz.
-- `evolution` (opcional): `{"passive": "<id de pasiva>", "into": "<id de arma fusionada>"}`. Ver «Fusiones».
+- `sprite` es la imagen del proyectil, de la mina, de lo que cae o de lo que cruza la pantalla (puede ir vacío en `aura`, `chain`, `cone`, `nova` y `screen`, que se dibujan solos); `icon` la de la interfaz. Los de `line` miran a la derecha (se ponen en espejo al ir a la izquierda).
+- Opcionales de dibujo: `zone_sprite` (lo que cae en los golpes del cielo si no es `sprite`; las bombas del avión), `colors` (`["#rrggbb[aa]", "#rrggbb"]`: relleno y brillo del charco, o las dos rayas del anillo), `style` (`screen`: `"flash"` destello de foto, `"superilla"` lunares pintados en el suelo).
+- `evolution` (opcional): `{"with": "<id de otra arma del mismo personaje>", "into": "<id de la fusión>"}`; también admite `"passive": "<id>"` en lugar de `with` o además. Ver «Fusiones».
 
 | kind | Qué hace | Claves propias |
 |---|---|---|
@@ -78,6 +83,8 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
 | `mine` | `amount` minas a tus pies; estallan si un enemigo pasa a `trigger` px; duran `duration` s | `radius` (explosión), `max_active`, `child` (minas pequeñas que suelta al estallar) |
 | `strike` | `amount` golpes del cielo sobre enemigos a 260 px o menos, `delay` s después de la sombra | `radius` |
 | `nova` | `amount` anillos separados `ring_delay` s que crecen hasta `radius` a `speed` px/s | `shield` (s de invulnerabilidad al lanzar) |
+| `line` | `amount` cuerpos que cruzan la pantalla en línea recta a `speed` px/s y atraviesan a todos; pasan junto a un enemigo cercano (a menos de `spread` px de ti si no hay) | `crash` (0..1: probabilidad de que una pareja vaya de frente por la misma vía y estalle al cruzarse, `crash_radius` px, daño × `crash_damage`), `aim` 1 (salen de detrás de ti hacia donde miras), `wall` 1 (los `amount` en columna separados `wall_gap` px, de lado a lado), `bombs` n (golpes del cielo de `radius` px a lo largo del camino, `delay` s tras pasar) |
+| `screen` | Golpe a todos los enemigos en pantalla (no a los rompibles) cada `cooldown` s | `slow` + `slow_time` (s), `muffle` |
 
 Claves comunes: `damage`, `cooldown` (s), `amount`, `area` (escala), `knockback` (empuje). Comportamientos extra de los proyectiles (`nearest`, `facing`, `random`):
 
@@ -89,13 +96,17 @@ Todas las claves numéricas se pueden subir en `levels`. Están en `GameData.WEA
 
 ### Fusiones
 
-Un arma fusionada es otro archivo de `weapons/` con `"evolved": true` y `"levels": []`. Nunca sale como arma nueva al subir de nivel. Se llega a ella desde el arma base:
+Un arma fusionada es otro archivo de `weapons/` con `"evolved": true`, `"levels": []` y el mismo `owner`. Nunca sale como arma nueva al subir de nivel. Se llega a ella desde el arma base:
 
 ```json
-"evolution": {"passive": "megafono", "into": "comparecencia_en_plasma"}
+"evolution": {"with": "maquina_del_fango", "into": "cinco_dias_de_reflexion"}
 ```
 
-Cuando el arma base está al nivel máximo y tienes esa pasiva (a cualquier nivel), la siguiente subida de nivel ofrece la fusión como primera opción (carta dorada). Al elegirla sustituye al arma en su hueco. La validación comprueba que la pasiva y el arma existan, que la fusión lleve `evolved` y que no haya dos armas que lleven a la misma fusión; ningún personaje puede empezar con una fusión.
+Cuando el arma base está al nivel máximo y llevas su compañera `with` (a cualquier nivel, o ya fusionada), la siguiente subida de nivel ofrece la fusión como primera opción (carta dorada) y la urna la entrega la primera. Al elegirla sustituye al arma en su hueco; la compañera se queda y el arma base ya no vuelve a salir. Con `"passive"` hace falta además esa pasiva (a cualquier nivel). La validación comprueba que la compañera, la pasiva y la fusión existan, que la compañera y la fusión sean del mismo personaje, que la fusión lleve `evolved` y que no haya dos armas que lleven a la misma fusión; ningún personaje puede empezar con una fusión.
+
+### Ultra fusión
+
+Un arma con `"ultra": true`, `"levels": []` y `owner` (una por personaje). Se desbloquea al llevar **todas las armas del arsenal del personaje al nivel máximo** (las ya fusionadas cuentan como completas): cae una urna a tus pies con aviso, y la ultra sale la primera en esa urna o en la siguiente subida de nivel (carta púrpura). Va en un hueco extra, aparte de `max_weapons`.
 
 ## Pasiva (`passives/<id>.json`)
 
@@ -202,7 +213,7 @@ Los eventos (`events`) siguen saliendo aparte, a su hora. Para ver el efecto de 
 
 ## Progresión (`progression.json`)
 
-Votos para pasar del nivel L al siguiente: `xp_first + xp_step·(L−1) + xp_quad·(L−1)²`. `choices` = mejoras ofrecidas; `owned_weight` = cuánto más probable es que te ofrezca mejorar algo que ya tienes frente a algo nuevo (1 = igual); `max_weapons`/`max_passives` = huecos; `max_gems` = papeletas en el suelo; pasado el tope, los votos nuevos se suman a la papeleta más cercana; `gem_tiers` = sprite según valor; `fallback_rewards` = qué se ofrece cuando ya no queda nada por mejorar (`heal` o `votes`).
+Votos para pasar del nivel L al siguiente: `xp_first + xp_step·(L−1) + xp_quad·(L−1)²`. `choices` = mejoras ofrecidas; `owned_weight` = cuánto más probable es que te ofrezca mejorar algo que ya tienes frente a algo nuevo (1 = igual); `weapon_weight` = cuánto más salen las armas que las pasivas (se multiplica con el anterior; 2 para que dé tiempo a completar el arsenal y llegar a la ultra); `max_weapons`/`max_passives` = huecos; `max_gems` = papeletas en el suelo; pasado el tope, los votos nuevos se suman a la papeleta más cercana; `gem_tiers` = sprite según valor; `fallback_rewards` = qué se ofrece cuando ya no queda nada por mejorar (`heal` o `votes`).
 
 Objetos del mapa:
 
@@ -217,7 +228,7 @@ Objetos del mapa:
 
 - `kill_drops`: cada baja (no los rompibles) tira cada entrada con su probabilidad.
 - `elite`: multiplicador de vida, escala (sprite y radio) y objetos que suelta un élite.
-- `chest`: la urna da `count` mejoras, elegido por peso. Si hay una fusión disponible (arma al máximo + su pasiva), la da la primera; el resto sube armas y pasivas que ya llevas; si no queda nada que mejorar, aplica los objetos de `fallback`.
+- `chest`: la urna da `count` mejoras, elegido por peso. Si está la ultra fusión disponible, la da la primera; si no, una fusión disponible (arma al máximo + su compañera); el resto sube armas y pasivas que ya llevas; si no queda nada que mejorar, aplica los objetos de `fallback`.
 
 ## Objeto del mapa (`pickups/<id>.json`)
 

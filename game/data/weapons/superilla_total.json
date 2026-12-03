@@ -1,0 +1,14 @@
+{
+  "id": "superilla_total",
+  "name": "Superilla total",
+  "description": "ULTRA: toda la pantalla es una superilla. Los rivales van a paso de peatón y reciben sin parar.",
+  "owner": "fumada_colgau",
+  "order": 30,
+  "icon": "res://assets/sprites/weapons/superilla_total.png",
+  "sprite": "",
+  "kind": "screen",
+  "style": "superilla",
+  "ultra": true,
+  "base": {"damage": 20, "cooldown": 0.5, "slow": 0.6, "slow_time": 0.8, "knockback": 0},
+  "levels": []
+}

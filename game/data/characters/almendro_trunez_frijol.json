@@ -8,6 +8,6 @@
   "portrait": "res://assets/sprites/characters/almendro_trunez_frijol.png",
   "sprite": "res://assets/sprites/field/almendro_trunez_frijol.png",
   "color": "#24448a",
-  "start_weapon": "hemeroteca",
+  "start_weapon": "yate_de_un_amigo",
   "stats": {"max_hp": 125, "move_speed": 62, "armor": 1}
 }

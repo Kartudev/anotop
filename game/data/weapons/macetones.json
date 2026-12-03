@@ -1,0 +1,18 @@
+{
+  "id": "macetones",
+  "name": "Macetones",
+  "description": "Vas dejando macetones en mitad de la calle. Al que se los come, le revientan.",
+  "owner": "fumada_colgau",
+  "order": 3,
+  "icon": "res://assets/sprites/weapons/maceton.png",
+  "sprite": "res://assets/sprites/weapons/maceton.png",
+  "kind": "mine",
+  "base": {"damage": 12, "cooldown": 2.0, "amount": 1, "radius": 22, "trigger": 10, "duration": 10, "max_active": 4, "knockback": 40},
+  "levels": [
+    {"amount": 1, "max_active": 2, "desc": "+1 macetón"},
+    {"damage": 6, "desc": "+6 daño"},
+    {"radius": 6, "desc": "Revientan más amplio"},
+    {"amount": 1, "max_active": 2, "desc": "+1 macetón"},
+    {"cooldown": -0.5, "damage": 6, "desc": "Más rápido, +6 daño"}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "encierro",
+  "name": "Encierro",
+  "description": "Toros desbocados en todas direcciones. No se paran ante nada.",
+  "owner": "sanvago_abrahamscal",
+  "order": 4,
+  "icon": "res://assets/sprites/weapons/toro.png",
+  "sprite": "res://assets/sprites/weapons/toro.png",
+  "kind": "random",
+  "base": {"damage": 8, "cooldown": 1.4, "amount": 2, "speed": 140, "pierce": 6, "duration": 2.4, "area": 1.0, "knockback": 20},
+  "levels": [
+    {"amount": 1, "desc": "+1 bulo"},
+    {"damage": 4, "desc": "+4 daño"},
+    {"amount": 2, "desc": "+2 bulos"},
+    {"cooldown": -0.4, "desc": "Se difunden más a menudo"},
+    {"damage": 6, "pierce": 4, "desc": "+6 daño, atraviesa a 4 más"}
+  ],
+  "evolution": {"with": "cierre_de_chiringuitos", "into": "sanfermines"}
+}

@@ -1,0 +1,19 @@
+{
+  "id": "alta_velocidad",
+  "name": "Alta velocidad",
+  "description": "Trenes que cruzan la pantalla en línea recta y arrollan a todo el que pilla la vía. A veces dos van por la misma vía de frente.",
+  "owner": "perro_farsez",
+  "order": 2,
+  "icon": "res://assets/sprites/weapons/tren.png",
+  "sprite": "res://assets/sprites/weapons/tren.png",
+  "kind": "line",
+  "base": {"damage": 16, "cooldown": 2.6, "amount": 1, "speed": 300, "area": 1.6, "knockback": 60, "spread": 90, "crash": 0.25, "crash_radius": 50, "crash_damage": 3},
+  "levels": [
+    {"amount": 1, "desc": "+1 tren"},
+    {"damage": 4, "desc": "+4 daño"},
+    {"crash": 0.2, "crash_radius": 10, "desc": "Más choques de frente, y más gordos"},
+    {"amount": 1, "desc": "+1 tren"},
+    {"cooldown": -0.4, "damage": 4, "desc": "Más frecuencias, +4 daño"}
+  ],
+  "evolution": {"with": "cambio_de_opinion", "into": "caos_ferroviario"}
+}

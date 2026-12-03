@@ -6,11 +6,15 @@ extends RefCounted
 ## Los proyectiles (nearest, facing, random) admiten comportamientos extra por
 ## claves de datos: bounces (rebota), returns (bumerán), split (se multiplica al
 ## matar), back (también dispara hacia atrás). Ver data/README.md.
+## "line" cruza la pantalla en línea recta (trenes, caballería, el avión que
+## bombardea); "screen" golpea a todo lo que hay en pantalla.
 
 ## Ángulo (grados) dentro del cual las armas "facing"/"cone" corrigen la puntería.
 const AIM_CONE := 75.0
 ## Tope de enemigos que toca un rayo encadenado (por disparo).
 const MAX_CHAIN := 24
+## Distancia (px) desde el punto de paso a la que aparece un cuerpo "line": fuera de la pantalla.
+const LINE_REACH := 460.0
 
 var id := ""
 var def: Dictionary
@@ -110,6 +114,11 @@ func update(dt: float, w) -> void:
 			_tick(dt, w, _strike)
 		"nova":
 			_nova(dt, w)
+		"line":
+			_tick(dt, w, _line)
+		"screen":
+			pulse = maxf(0.0, pulse - dt)
+			_tick(dt, w, _screen)
 
 
 func _tick(dt: float, w, f: Callable) -> void:
@@ -380,3 +389,94 @@ func _ring(w) -> void:
 	var r := radius(w)
 	var z = w.spawn_zone(self, World.Z_NOVA, w.ppos, r, r / maxf(1.0, g("speed", 180.0)))
 	z.r_now = 4.0
+
+
+## Cuerpos que cruzan la pantalla en línea recta y lo atraviesan todo (trenes,
+## caballos, el avión). Pasan por un punto cerca de un enemigo (o de ti) a
+## menos de "spread" px. Opciones:
+##   aim 1      salen de detrás de ti hacia donde miras.
+##   wall 1     los "amount" cuerpos van en columna (separados "wall_gap" px),
+##              de un lado a otro de la pantalla.
+##   crash p    probabilidad de que una pareja salga por la misma vía en
+##              sentido contrario: al encontrarse estallan ("crash_radius" px,
+##              daño x "crash_damage").
+##   bombs n    van soltando n golpes del cielo a lo largo del camino
+##              ("radius" px, "delay" s tras pasar).
+func _line(w) -> void:
+	var n := amount(w)
+	var sp := g("speed", 260.0)
+	if g("wall") > 0.0:
+		var dir := Vector2.RIGHT if w.rng.randf() < 0.5 else Vector2.LEFT
+		if g("aim") > 0.0 and absf(w.facing.x) > 0.1:
+			dir = Vector2(signf(w.facing.x), 0)
+		var gap := g("wall_gap", 40.0)
+		var mid: Vector2 = w.ppos + Vector2(0, w.rng.randf_range(-20.0, 20.0))
+		for i in n:
+			var off := (float(i) - float(n - 1) * 0.5) * gap
+			_line_body(w, mid + Vector2(0, off), dir, sp)
+		return
+	for i in n:
+		var through := _line_point(w)
+		var dir: Vector2
+		if g("aim") > 0.0:
+			dir = _aim(w, LINE_REACH)
+		else:
+			# vías rectas: horizontal, vertical o en diagonal
+			dir = Vector2.RIGHT.rotated(PI * 0.25 * w.rng.randi_range(0, 7))
+		if g("crash") > 0.0 and w.rng.randf() < g("crash"):
+			# dos por la misma vía de frente: se encuentran justo en `through`
+			var a = _line_body(w, through, dir, sp)
+			var b = _line_body(w, through, -dir, sp)
+			w.pair_shots(a, b)
+		else:
+			_line_body(w, through, dir, sp)
+
+
+## Punto por el que pasa un cuerpo "line": junto a un enemigo cercano o junto a ti.
+func _line_point(w) -> Vector2:
+	var spread := g("spread", 90.0)
+	if g("aim") > 0.0:
+		var side := Vector2(-w.facing.y, w.facing.x)
+		return w.ppos + side * w.rng.randf_range(-spread, spread) * 0.3
+	var cand: PackedInt32Array = w.enemies_in_circle(w.ppos, 220.0)
+	if not cand.is_empty():
+		return w.e_pos[cand[w.rng.randi_range(0, cand.size() - 1)]]
+	return w.ppos + Vector2(w.rng.randf_range(-spread, spread), w.rng.randf_range(-spread, spread))
+
+
+## Un cuerpo que pasa por `through` en la dirección `dir` (sale de fuera de la pantalla).
+func _line_body(w, through: Vector2, dir: Vector2, sp: float):
+	var start := through - dir * LINE_REACH
+	var life := LINE_REACH * 2.0 / maxf(1.0, sp)
+	var s = w.spawn_shot(self, start, dir * sp, damage(w), 9999, life, area(w), g("knockback"))
+	var bombs := int(g("bombs"))
+	if bombs > 0:
+		# golpes a lo largo del tramo visible, en orden de paso
+		var span := 320.0
+		for k in bombs:
+			var f := (float(k) + 0.5) / float(bombs)
+			var p := through + dir * (f * 2.0 - 1.0) * span
+			var t := (LINE_REACH - span + f * span * 2.0) / maxf(1.0, sp) + g("delay", 0.3)
+			var z = w.spawn_zone(self, World.Z_STRIKE, p + Vector2(w.rng.randf_range(-8, 8), w.rng.randf_range(-8, 8)),
+				radius(w), t + 0.25)
+			z.t = t
+	return s
+
+
+## Golpe a todos los enemigos en pantalla (no a los rompibles): daño, y
+## "slow" durante "slow_time" s. Con "style" "flash" la pantalla destella.
+func _screen(w) -> void:
+	var slow := g("slow")
+	var hold := g("slow_time", 1.0)
+	var mute := g("muffle")
+	var dmg := damage(w)
+	var kb := g("knockback")
+	for e in w.enemies_on_screen():
+		w.damage_enemy(e, dmg, id, (w.e_pos[e] - w.ppos).normalized() * kb)
+		if slow > 0.0:
+			w.slow_enemy(e, slow, hold)
+		if mute > 0.0:
+			w.mute_enemy(e, mute, hold)
+	pulse = 0.35
+	if str(def.get("style", "")) == "flash":
+		w.flash_t = maxf(w.flash_t, 0.12)

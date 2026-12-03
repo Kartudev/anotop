@@ -105,7 +105,8 @@ func _accept() -> void:
 
 
 func _row(c: Dictionary) -> Control:
-	var p := UI.panel(Color(UI.C_PANEL, 0.95), UI.C_GOLD if c.get("type") != "pickup" else UI.C_BORDER, 4)
+	var ultra := str(c.get("type", "")) == "ultra"
+	var p := UI.panel(Color("4a1a5a") if ultra else Color(UI.C_PANEL, 0.95), UI.C_GOLD if c.get("type") != "pickup" else UI.C_BORDER, 4)
 	p.custom_minimum_size = Vector2(300, 0)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", UI.S2)
@@ -121,7 +122,11 @@ func _row(c: Dictionary) -> Control:
 	h.add_child(v)
 	var top := HBoxContainer.new()
 	top.add_child(UI.label(str(c.get("name", "")), false, UI.C_GOLD))
-	if int(c.get("level", 0)) > 0:
+	if ultra:
+		top.add_child(UI.label("¡ULTRA FUSIÓN!", false, UI.C_BUFF))
+	elif str(c.get("type", "")) == "evolution":
+		top.add_child(UI.label("¡Fusión!", false, UI.C_BUFF))
+	elif int(c.get("level", 0)) > 0:
 		top.add_child(UI.label("Nv %d" % int(c["level"]), false, UI.C_BUFF))
 	v.add_child(top)
 	var d := UI.label(str(c.get("desc", "")), false, UI.C_TEXT)
