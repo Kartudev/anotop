@@ -15,6 +15,7 @@ boot_splash/show_image=false
 Database="*res://scripts/core/database.gd"
 Session="*res://scripts/core/session.gd"
 UI="*res://scripts/ui/ui_kit.gd"
+Settings="*res://scripts/core/settings.gd"
 
 [display]
 

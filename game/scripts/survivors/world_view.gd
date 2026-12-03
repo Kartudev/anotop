@@ -25,6 +25,7 @@ var _shot_tex: Dictionary = {}
 var _zone_tex: Dictionary = {}
 var _colors: Dictionary = {}  # id de arma -> [Color, Color] ("colors" en sus datos)
 var _font: Font
+var _font_x2: Font
 ## Lo que tardó el último _draw (µs, sin la GPU) y cuántos enemigos se pintaron.
 var draw_us := 0
 var drawn_enemies := 0
@@ -51,6 +52,7 @@ func setup(world: World) -> void:
 		_pointer.append(1 if p.get("pointer", false) else 0)
 	_player_tex = load(str(w.character["sprite"]))
 	_font = UI.font
+	_font_x2 = UI.font_x2
 
 
 func _process(_delta: float) -> void:
@@ -405,15 +407,29 @@ func _draw_shots() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
+## Números de daño según Opciones (Settings.damage_numbers): apagados,
+## discretos (más transparentes y breves), normales o grandes (fuente x2).
 func _draw_numbers() -> void:
+	var mode: int = Settings.damage_numbers
+	if mode == Settings.NUMBERS_OFF:
+		return
+	var font := _font_x2 if mode == Settings.NUMBERS_BIG else _font
+	var size := UI.FONT_SIZE_X2 if mode == Settings.NUMBERS_BIG else UI.FONT_SIZE
+	var sh := Vector2(2, 2) if mode == Settings.NUMBERS_BIG else Vector2(1, 1)
+	var alpha := 0.55 if mode == Settings.NUMBERS_SUBTLE else 1.0
+	var fade := 0.45 if mode == Settings.NUMBERS_SUBTLE else 0.3
 	for i in World.MAX_NUMBERS:
 		if w.n_t[i] <= 0.0:
 			continue
-		var a := clampf(w.n_t[i] / 0.3, 0.0, 1.0)
+		var a := clampf(w.n_t[i] / fade, 0.0, 1.0) * alpha
+		if a <= 0.01:
+			continue
 		var txt := str(w.n_val[i])
 		var p := w.n_pos[i].floor()
-		draw_string(_font, p + Vector2(1, 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT_SIZE, Color(UI.C_BORDER, a))
-		draw_string(_font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT_SIZE, Color(1, 1, 1, a))
+		if mode == Settings.NUMBERS_BIG:
+			p -= Vector2(floorf(txt.length() * 5.0), 6)
+		draw_string(font, p + sh, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(UI.C_BORDER, a))
+		draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(1, 1, 1, a))
 
 
 ## Flecha en el borde de la pantalla hacia los objetos con "pointer" que no se ven.
