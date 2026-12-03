@@ -29,6 +29,10 @@ func _initialize() -> void:
 	test_gems_and_merge()
 	test_contact_damage_and_death()
 	test_waves_and_events()
+	test_scaling_curves()
+	test_density_hordes_swarms()
+	test_enemy_cap_and_recycling()
+	test_gem_merge_nearest()
 	test_pickup_data()
 	test_pickup_effects()
 	test_nuke()
@@ -39,6 +43,7 @@ func _initialize() -> void:
 		test_simulated_run(str(ch["id"]))
 	test_performance()
 	test_performance_evolved()
+	test_performance_cap()
 	print("\n%d comprobaciones, %d fallos" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -95,6 +100,20 @@ func test_data() -> void:
 	bad.enemies = db.enemies
 	bad._validate()
 	check(bad.errors.size() >= 3, "la validación detecta kind, clave de nivel y arma inicial erróneos (%d)" % bad.errors.size())
+	var bad2 := GameData.new()
+	bad2.stats = db.stats
+	bad2.progression = db.progression
+	bad2.weapons = db.weapons
+	bad2.characters = db.characters
+	bad2.enemies = db.enemies
+	var st: Dictionary = db.stage_list()[0].duplicate(true)
+	st["scaling"] = {"hp": [[60, 2.0], [0, 1.0]], "densidad": 2}
+	st["swarms"] = {"every": 30, "count": [[0, 5]], "enemies": {"nadie": 1}}
+	st["hordes"] = {"every": 5, "duration": 10}
+	bad2.stages = {str(st["id"]): st}
+	bad2._validate()
+	var stage_errs := Array(bad2.errors).filter(func(e): return str(e).begins_with("fase "))
+	check(stage_errs.size() == 4, "la validación detecta curva desordenada, clave de scaling, enemigo de enjambre y horda imposible %s" % [stage_errs])
 
 
 func test_xp_curve() -> void:
@@ -437,6 +456,165 @@ func test_waves_and_events() -> void:
 	check(w2.director.hp_mult() > 1.5, "la vida de los enemigos crece con el tiempo")
 
 
+# ---------------------------------------------------------------------------
+# Escalado: curvas, densidad, hordas, enjambres, tope y reciclado
+# ---------------------------------------------------------------------------
+
+func test_scaling_curves() -> void:
+	var c := [[0, 1.0], [60, 2.0], [120, 4.0]]
+	check(is_equal_approx(WaveDirector.eval_curve(c, -5.0), 1.0), "la curva antes del primer punto vale el primero")
+	check(is_equal_approx(WaveDirector.eval_curve(c, 30.0), 1.5), "la curva interpola entre puntos")
+	check(is_equal_approx(WaveDirector.eval_curve(c, 90.0), 3.0), "la curva interpola en el segundo tramo")
+	check(is_equal_approx(WaveDirector.eval_curve(c, 999.0), 4.0), "la curva después del último punto vale el último")
+	check(is_equal_approx(WaveDirector.eval_curve([], 10.0, 7.0), 7.0), "sin curva, el valor por defecto")
+	var w := new_world()
+	quiet(w)
+	var d := w.director
+	check(is_equal_approx(d.hp_mult(), 1.0) and is_equal_approx(d.damage_mult(), 1.0), "al empezar no hay escalado")
+	var hp0 := d.hp_mult()
+	w.time = 300.0
+	var hp5 := d.hp_mult()
+	check(hp5 > 2.0 and d.damage_mult() > 1.1 and d.speed_mult() > 1.0 and d.density() > 1.5,
+		"a los 5 min hay más vida (x%.2f), daño (x%.2f), velocidad (x%.2f) y densidad (x%.2f)" % [hp5, d.damage_mult(), d.speed_mult(), d.density()])
+	w.level = 21
+	check(d.hp_mult() > hp5 * 1.3, "con nivel alto los enemigos salen con más vida (x%.2f)" % d.hp_mult())
+	var i := w.spawn_enemy("tertuliano", Vector2(100, 0), d.hp_mult())
+	check(w.e_hp[i] > float(db.enemies["tertuliano"]["hp"]) * hp5, "el enemigo nace con la vida escalada")
+	# el daño de contacto y la velocidad se escalan en el momento
+	var hurt := func(t: float) -> float:
+		var v := new_world("sanvago_abrahamscal")
+		quiet(v)
+		v.weapons.clear()
+		v.time = t
+		v.spawn_enemy("cacique", Vector2(3, 0))
+		var h := v.hp
+		v.step(1.0 / 60.0, Vector2.ZERO)
+		return h - v.hp
+	check(hurt.call(540.0) > hurt.call(0.0), "los enemigos pegan más fuerte con el tiempo")
+	check(hp0 < hp5, "la vida crece con el tiempo")
+
+
+## Cuántos enemigos salen en `secs` segundos desde `t0` (sin armas, sin morir).
+func spawned_between(t0: float, secs: float, no_hordes := true, no_swarms := true) -> int:
+	var w := new_world("perro_farsez", 5)
+	w.god = true
+	w.weapons.clear()
+	w.director.events = []
+	w.director.breakables = {}
+	if no_hordes:
+		w.director.hordes = {}
+		w.director._next_horde = INF
+	if no_swarms:
+		w.director.swarms = {}
+		w.director._next_swarm = INF
+	w.skip_to(t0)
+	var uid0 := w._uid
+	step_n(w, int(secs * 60))
+	return w._uid - uid0
+
+
+func test_density_hordes_swarms() -> void:
+	var st: Dictionary = db.stage_list()[0]
+	var early := spawned_between(5.0, 20.0)
+	var mid := spawned_between(310.0, 20.0)
+	check(mid > early * 3, "a mitad de partida salen muchos más enemigos (%d frente a %d en 20 s)" % [mid, early])
+	# a mitad de partida se juntan varios cientos (sin armas que los maten)
+	var w := new_world("perro_farsez", 6)
+	w.god = true
+	w.weapons.clear()
+	w.skip_to(300.0)
+	step_n(w, 60 * 30)
+	check(w.e_count >= 300, "a los 5 min hay varios cientos de enemigos a la vez (%d)" % w.e_count)
+	check(w.e_count <= w.max_enemies, "nunca se pasa del tope (%d de %d)" % [w.e_count, w.max_enemies])
+	# horda: anuncio y más enemigos mientras dura
+	var hd: Dictionary = st.get("hordes", {})
+	check(not hd.is_empty(), "la fase tiene hordas")
+	var h0 := float(hd["from"])
+	var calm := spawned_between(h0 - 12.0, 10.0, true)
+	var horde := spawned_between(h0, 10.0, false)
+	check(horde > calm * 1.5, "durante una horda salen más enemigos (%d frente a %d)" % [horde, calm])
+	var hw := new_world()
+	hw.god = true
+	hw.director.events = []
+	var ann := []
+	hw.announced.connect(func(t): ann.append(t))
+	hw.skip_to(h0 - 0.5)
+	step_n(hw, 60)
+	check(hw.director.in_horde() and ann.size() == 1, "la horda empieza y se anuncia")
+	step_n(hw, int(float(hd["duration"]) * 60))
+	check(not hw.director.in_horde(), "la horda se acaba")
+	# enjambre: un corro alrededor del jugador
+	var sw: Dictionary = st.get("swarms", {})
+	check(not sw.is_empty(), "la fase tiene enjambres")
+	var ew := new_world()
+	ew.god = true
+	ew.weapons.clear()
+	quiet(ew)
+	ew.director.swarms = sw
+	ew.director._next_swarm = float(sw["from"])
+	ew.skip_to(float(sw["from"]) - 0.1)
+	ew.director._next_swarm = float(sw["from"])
+	var n0 := ew.e_count
+	step_n(ew, 12)
+	var ring := 0
+	var quad := [0, 0, 0, 0]
+	for i in ew.e_count:
+		var dv := ew.e_pos[i] - ew.ppos
+		if absf(dv.length() - float(sw["radius"])) < 30.0:
+			ring += 1
+			quad[(1 if dv.x > 0 else 0) + (2 if dv.y > 0 else 0)] += 1
+	var want := int(WaveDirector.eval_curve(sw["count"], float(sw["from"])))
+	check(ew.e_count - n0 >= want and ring >= want, "el enjambre sale en corro (%d en el anillo, %d esperados)" % [ring, want])
+	check(quad.min() > 0, "el enjambre rodea al jugador por los cuatro lados %s" % [quad])
+
+
+func test_enemy_cap_and_recycling() -> void:
+	var w := new_world()
+	quiet(w)
+	w.weapons.clear()
+	w.max_enemies = 60
+	for i in 40:
+		w.spawn_enemy("troll", Vector2.RIGHT.rotated(i * 0.3) * 120.0)
+	for i in 20:
+		w.spawn_enemy("troll", Vector2.RIGHT.rotated(i * 0.3) * 600.0)
+	var b := w.spawn_enemy("baron_de_los_pactos", Vector2(650, 0))
+	check(b == -1 or w.recycled == 1, "con el tope lleno, el jefe recicla a uno lejano")
+	w._frame += 1
+	var got := 0
+	for i in 30:
+		if w.spawn_enemy("tertuliano", Vector2(0, 400)) >= 0:
+			got += 1
+	check(w.e_count == 60, "con el tope lleno no hay más enemigos (%d)" % w.e_count)
+	check(got + (1 if b >= 0 else 0) == 20, "solo se reciclan los lejanos (%d reciclados)" % w.recycled)
+	var near := 0
+	for i in w.e_count:
+		if w.ppos.distance_to(w.e_pos[i]) < 200.0:
+			near += 1
+	check(near == 40, "los cercanos siguen en su sitio")
+	# los jefes y los élites no se reciclan
+	var v := new_world()
+	quiet(v)
+	v.max_enemies = 3
+	v.spawn_enemy("baron_de_los_pactos", Vector2(600, 0))
+	v.spawn_enemy("cacique", Vector2(0, 600), 1.0, true)
+	v.spawn_enemy("saca_de_correos", Vector2(-600, 0))
+	check(v.spawn_enemy("troll", Vector2(0, 400)) == -1, "jefes, élites y rompibles no se reciclan")
+
+
+func test_gem_merge_nearest() -> void:
+	var w := new_world()
+	quiet(w)
+	var maxg := int(db.progression["max_gems"])
+	for i in maxg:
+		w.drop_gem(Vector2(3000 + (i % 2) * 2000, 3000), 1, 0)
+	w.drop_gem(Vector2(5010, 3000), 7, 0)
+	var at := 0
+	for i in w.g_count:
+		if w.g_pos[i].x > 4000 and w.g_val[i] == 8:
+			at += 1
+	check(w.g_count == maxg and at == 1, "pasado el tope, la papeleta se suma a la más cercana")
+
+
 ## Partida simulada de 3 minutos con un "bot" sencillo (huye si le rodean,
 ## recoge papeletas cercanas, se acerca al enemigo más próximo para apuntarle o
 ## lo rodea) que elige siempre la primera mejora. Un jugador de verdad lo hace
@@ -756,6 +934,25 @@ func _levels(w: World) -> int:
 	for pid in w.passives:
 		n += int(w.passives[pid])
 	return n
+
+## El tope de la fase (900 en Las calles) lleno, con 4 armas: tiempo por tick.
+func test_performance_cap() -> void:
+	var w := new_world("perro_farsez", 8)
+	quiet(w)
+	w.god = true
+	for id in ["hemeroteca", "zasca", "cortina_de_humo"]:
+		w.add_weapon(id)
+	for i in w.max_enemies:
+		w.spawn_enemy(["troll", "tertuliano", "cacique"][i % 3], Vector2.RIGHT.rotated(i * 0.7) * (40.0 + i * 0.4), 200.0)
+	var t0 := Time.get_ticks_usec()
+	var n := 120
+	for i in n:
+		w.step(1.0 / 60.0, Vector2(1, 0))
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / n
+	print("  rendimiento tope: %.2f ms por tick con %d enemigos" % [ms, w.e_count])
+	check(w.e_count >= w.max_enemies * 0.9, "el tope se mantiene lleno (%d)" % w.e_count)
+	check(ms < 8.0, "un tick con el tope lleno tarda menos de 8 ms en escritorio (%.2f)" % ms)
+
 
 ## Peor caso: 8 fusiones a la vez (más de las 4 que caben) con 600 enemigos.
 func test_performance_evolved() -> void:

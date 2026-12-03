@@ -209,12 +209,60 @@ func _validate() -> void:
 				errors.append("%s: evento con enemigo desconocido '%s'" % [where, ev.get("enemy", "")])
 			if not str(ev.get("pattern", "ring")) in ["ring", "edge"]:
 				errors.append("%s: patrón de evento desconocido '%s'" % [where, ev.get("pattern", "")])
+		_validate_scaling(s, where)
 	if stages.is_empty():
 		errors.append("no hay ninguna fase en data/stages/")
 	_validate_pickups()
 
 
 ## Objetos del mapa y todo lo que los suelta (bajas, enemigos, élites, urnas, rompibles).
+## Escalado de una fase: curvas [[s, valor], ...] ordenadas, hordas y enjambres.
+func _validate_scaling(s: Dictionary, where: String) -> void:
+	var sc: Dictionary = s.get("scaling", {})
+	for k in sc:
+		if k in ["hp", "damage", "speed", "density"]:
+			_check_curve(sc[k], "%s: scaling.%s" % [where, k])
+		elif k in ["hp_per_level", "max_enemies"]:
+			if float(sc[k]) < 0.0:
+				errors.append("%s: scaling.%s negativo" % [where, k])
+		else:
+			errors.append("%s: clave de scaling desconocida '%s'" % [where, k])
+	if sc.has("max_enemies") and int(sc["max_enemies"]) < 50:
+		errors.append("%s: scaling.max_enemies demasiado bajo (mínimo 50)" % where)
+	var h: Dictionary = s.get("hordes", {})
+	if not h.is_empty():
+		if float(h.get("every", 0)) <= float(h.get("duration", 0)):
+			errors.append("%s: hordes.every debe ser mayor que hordes.duration" % where)
+		if float(h.get("rate", 1)) <= 0.0 or float(h.get("alive_mult", 1)) <= 0.0:
+			errors.append("%s: hordes.rate y hordes.alive_mult deben ser positivos" % where)
+	var sw: Dictionary = s.get("swarms", {})
+	if not sw.is_empty():
+		if float(sw.get("every", 0)) <= 0.0:
+			errors.append("%s: swarms.every debe ser positivo" % where)
+		_check_curve(sw.get("count", []), "%s: swarms.count" % where)
+		for eid in sw.get("enemies", {}):
+			if not enemies.has(eid):
+				errors.append("%s: enjambre con enemigo desconocido '%s'" % [where, eid])
+
+
+func _check_curve(c, where: String) -> void:
+	if not c is Array or c.is_empty():
+		errors.append("%s: la curva debe ser una lista de [segundo, valor]" % where)
+		return
+	var last := -INF
+	for p in c:
+		if not p is Array or p.size() != 2:
+			errors.append("%s: cada punto es [segundo, valor]" % where)
+			return
+		if float(p[0]) < last:
+			errors.append("%s: los segundos deben ir en orden" % where)
+			return
+		if float(p[1]) < 0.0:
+			errors.append("%s: valor negativo" % where)
+			return
+		last = float(p[0])
+
+
 func _validate_pickups() -> void:
 	for id in pickups:
 		var p: Dictionary = pickups[id]

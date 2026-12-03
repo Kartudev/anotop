@@ -20,8 +20,12 @@ signal picked(id: String)
 const CELL := 32.0
 const GRID_W := 40  # 1280 px de ancho
 const GRID_H := 30  # 960 px de alto
+## Tope por defecto de enemigos activos (la fase puede cambiarlo: scaling.max_enemies).
 const MAX_ENEMIES := 600
 const DESPAWN_DIST := 700.0
+## Con el tope lleno, un enemigo nuevo reutiliza el hueco de uno que esté a más
+## de esta distancia (fuera de pantalla y por detrás del anillo de aparición).
+const RECYCLE_DIST := 470.0
 const SPAWN_MIN := 380.0
 const SPAWN_MAX := 440.0
 const MAX_NUMBERS := 48
@@ -89,7 +93,21 @@ var e_uid := PackedInt32Array()
 var e_elite := PackedByteArray()
 var e_maxhp := PackedFloat32Array()
 var type_breakable := PackedByteArray()  # por tipo: 1 si es rompible
+# por tipo, copiados de etypes para no leer diccionarios en los bucles calientes
+var type_speed := PackedFloat32Array()
+var type_damage := PackedFloat32Array()
+var type_kb_keep := PackedFloat32Array()  # 1 - knockback_resist
+var type_recyclable := PackedByteArray()  # 1 = se puede reciclar (ni jefe ni rompible)
 var breakables_alive := 0
+## Tope de enemigos activos (del director) y cuántos se han reciclado.
+var max_enemies := MAX_ENEMIES
+var recycled := 0
+var _recycle := PackedInt32Array()
+var _recycle_frame := -1
+var _elite_cfg: Dictionary = {}
+## Multiplicadores del escalado (WaveDirector), se actualizan cada tick.
+var dmg_mult := 1.0
+var speed_mult := 1.0
 ## Ralentizado (0..1) y amordazado (fracción de daño de contacto que se quita),
 ## cada uno con el instante en que se le pasa.
 var e_slow := PackedFloat32Array()
@@ -97,6 +115,8 @@ var e_slow_until := PackedFloat32Array()
 var e_mute := PackedFloat32Array()
 var e_mute_until := PackedFloat32Array()
 var _uid := 0
+## Lo que tardó el último tick (µs), para el medidor de rendimiento.
+var step_us := 0
 var _dead_any := false
 var _frame := 0
 
@@ -200,6 +220,11 @@ func setup(data: GameData, character_id: String, stage_id: String, seed_value :=
 			"drops": d.get("drops", {}), "drop_table": d.get("drop_table", []),
 		})
 		type_breakable.append(1 if d.get("breakable", false) else 0)
+		type_speed.append(float(d["speed"]))
+		type_damage.append(float(d["damage"]))
+		type_kb_keep.append(1.0 - clampf(float(d.get("knockback_resist", 0)), 0.0, 1.0))
+		type_recyclable.append(0 if d.get("breakable", false) or d.get("boss", false) else 1)
+	_elite_cfg = db.progression.get("elite", {})
 	for p in db.pickup_list():
 		ptypes.append(p)
 		ptype_kind[str(p["id"])] = ptypes.size()
@@ -214,6 +239,7 @@ func setup(data: GameData, character_id: String, stage_id: String, seed_value :=
 	xp_next = db.xp_for_level(1)
 	add_weapon(str(character["start_weapon"]))
 	director = WaveDirector.new(stage, self)
+	max_enemies = director.max_enemies()
 	# la urna entrega primero una fusión si hay alguna disponible
 	chest_hooks.append(func(w):
 		var evo: Array = w.evolution_choices()
@@ -238,6 +264,8 @@ func step(dt: float, move: Vector2) -> void:
 	shield_t = maxf(0.0, shield_t - dt)
 	flash_t = maxf(0.0, flash_t - dt)
 	_update_player(dt, move)
+	dmg_mult = director.damage_mult()
+	speed_mult = director.speed_mult()
 	director.update(dt)
 	for w in weapons:
 		w.update(dt, self)
@@ -265,7 +293,9 @@ func step(dt: float, move: Vector2) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
 	step(delta, input_vector())
+	step_us = Time.get_ticks_usec() - t0
 
 
 func input_vector() -> Vector2:
@@ -434,12 +464,19 @@ func apply_choice(c: Dictionary) -> void:
 # ---------------------------------------------------------------------------
 
 ## `elite`: más vida, más grande y suelta lo de progression.elite.drops.
+## Con `max_enemies` vivos, reutiliza el hueco de un enemigo lejano (ver
+## _recycle_slot); si no hay ninguno, no sale (devuelve -1).
 func spawn_enemy(type_id: String, pos: Vector2, hp_mult := 1.0, elite := false) -> int:
-	if e_count >= MAX_ENEMIES or not etype_idx.has(type_id):
+	if not etype_idx.has(type_id):
 		return -1
 	var t: int = etype_idx[type_id]
 	var i := e_count
-	if i >= e_pos.size():
+	if e_count >= max_enemies:
+		i = _recycle_slot()
+		if i < 0:
+			return -1
+		recycled += 1
+	elif i >= e_pos.size():
 		var cap := maxi(64, e_pos.size() * 2)
 		# (los Packed*Array se copian al meterlos en un Array: se redimensionan uno a uno)
 		e_pos.resize(cap)
@@ -455,7 +492,7 @@ func spawn_enemy(type_id: String, pos: Vector2, hp_mult := 1.0, elite := false) 
 		e_slow_until.resize(cap)
 		e_mute.resize(cap)
 		e_mute_until.resize(cap)
-	var el: Dictionary = db.progression.get("elite", {})
+	var el := _elite_cfg
 	if type_breakable[t] == 1:
 		hp_mult = 1.0
 		elite = false
@@ -476,8 +513,28 @@ func spawn_enemy(type_id: String, pos: Vector2, hp_mult := 1.0, elite := false) 
 	e_mute_until[i] = 0.0
 	_uid += 1
 	e_uid[i] = _uid
-	e_count += 1
+	if i == e_count:
+		e_count += 1
 	return i
+
+
+## Hueco de un enemigo normal (ni jefe, ni élite, ni rompible) a más de
+## RECYCLE_DIST del jugador: desaparece sin soltar nada. La lista se hace una
+## vez por tick (un recorrido) y se va gastando.
+func _recycle_slot() -> int:
+	if _recycle_frame != _frame:
+		_recycle_frame = _frame
+		_recycle.clear()
+		var lim := RECYCLE_DIST * RECYCLE_DIST
+		for i in e_count:
+			if e_hp[i] > 0.0 and e_elite[i] == 0 and type_recyclable[e_type[i]] == 1 					and ppos.distance_squared_to(e_pos[i]) > lim:
+				_recycle.append(i)
+	while not _recycle.is_empty():
+		var i := _recycle[_recycle.size() - 1]
+		_recycle.resize(_recycle.size() - 1)
+		if i < e_count and e_hp[i] > 0.0 and ppos.distance_squared_to(e_pos[i]) > RECYCLE_DIST * RECYCLE_DIST:
+			return i
+	return -1
 
 
 ## Punto aleatorio en el anillo de aparición (fuera de la pantalla).
@@ -492,10 +549,9 @@ func spawn_point(min_r := SPAWN_MIN, max_r := SPAWN_MAX, dir_bias := Vector2.ZER
 func damage_enemy(i: int, amount: float, weapon_id: String, kb := Vector2.ZERO) -> void:
 	if i < 0 or i >= e_count or e_hp[i] <= 0.0:
 		return
-	var t: Dictionary = etypes[e_type[i]]
 	e_hp[i] -= amount
 	e_flash[i] = 0.1
-	e_kb[i] += kb * (1.0 - float(t["kb_resist"]))
+	e_kb[i] += kb * type_kb_keep[e_type[i]]
 	if weapon_id != "":
 		damage_dealt[weapon_id] = float(damage_dealt.get(weapon_id, 0.0)) + amount
 	_add_number(e_pos[i] + Vector2(rng.randf_range(-4, 4), -10), amount)
@@ -579,7 +635,7 @@ func _update_enemies(dt: float) -> void:
 				_dead_any = true
 				breakables_alive -= 1
 			continue
-		var t: Dictionary = etypes[e_type[i]]
+		var et := e_type[i]
 		var p := e_pos[i]
 		var to := ppos - p
 		var d2 := to.length_squared()
@@ -590,7 +646,7 @@ func _update_enemies(dt: float) -> void:
 		var d := sqrt(d2)
 		var v := e_kb[i]
 		if d > 0.5:
-			var sp := float(t["speed"])
+			var sp := type_speed[et] * speed_mult
 			if e_slow_until[i] > time:
 				sp *= 1.0 - e_slow[i]
 			v += to / d * sp
@@ -620,12 +676,12 @@ func _update_enemies(dt: float) -> void:
 			p = ppos + (pd / pl if pl > 0.01 else Vector2.RIGHT) * r
 		e_pos[i] = p
 		e_flash[i] = maxf(0.0, e_flash[i] - dt)
-		var hurt := float(t["damage"])
+		var hurt := type_damage[et] * dmg_mult
 		if e_mute_until[i] > time:
 			hurt *= 1.0 - e_mute[i]
 		if pl < r + 1.0 and hurt > contact:
 			contact = hurt
-			contact_type = e_type[i]
+			contact_type = et
 	if contact > 0.0 and invuln <= 0.0 and shield_t <= 0.0:
 		var dmg := maxf(1.0, contact - float(stats["armor"]))
 		if not god:
@@ -1088,13 +1144,18 @@ func _owned_upgrades() -> Array:
 
 func drop_gem(pos: Vector2, value: int, kind: int) -> void:
 	if kind == 0 and g_count >= int(db.progression.get("max_gems", 300)):
-		# demasiadas en el suelo: se suman a una que ya exista
-		var k := rng.randi_range(0, g_count - 1)
-		for tries in 8:
-			if g_kind[k] == 0:
-				break
-			k = (k + 1) % g_count
-		if g_kind[k] == 0:
+		# demasiadas en el suelo: se suman a la papeleta más cercana
+		var k := -1
+		var best := INF
+		for j in g_count:
+			if g_kind[j] == 0:
+				var d := pos.distance_squared_to(g_pos[j])
+				if d < best:
+					best = d
+					k = j
+					if d < 256.0:
+						break
+		if k >= 0:
 			g_val[k] += value
 			return
 	if g_count >= g_pos.size():

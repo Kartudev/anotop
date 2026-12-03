@@ -15,12 +15,17 @@ var _props: Array = []  # [{tex, weight}]
 var _prop_total := 0.0
 var _chunks: Dictionary = {}  # Vector2i -> Array[[Texture2D, Vector2]]
 var _etex: Array[Texture2D] = []
+var _escale := PackedFloat32Array()  # escala del sprite por tipo de enemigo
+var _elite_scale := 1.5
 var _gem_tiers: Array = []  # [[min, tex]]
 var _ptex: Array[Texture2D] = []  # textura por kind - 1 (data/pickups)
 var _pointer: PackedByteArray = []  # por kind - 1: 1 si lleva flecha fuera de pantalla
 var _player_tex: Texture2D
 var _shot_tex: Dictionary = {}
 var _font: Font
+## Lo que tardó el último _draw (µs, sin la GPU) y cuántos enemigos se pintaron.
+var draw_us := 0
+var drawn_enemies := 0
 
 
 func setup(world: World) -> void:
@@ -34,6 +39,8 @@ func setup(world: World) -> void:
 		_prop_total += float(p.get("weight", 1))
 	for t in w.etypes:
 		_etex.append(load(str(t["def"]["sprite"])))
+		_escale.append(float(t["scale"]))
+	_elite_scale = float(w.db.progression.get("elite", {}).get("scale", 1.5))
 	for g in w.db.progression.get("gem_tiers", []):
 		_gem_tiers.append([int(g["min"]), load(str(g["sprite"]))])
 	_gem_tiers.sort_custom(func(a, b): return a[0] > b[0])
@@ -51,6 +58,7 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	if w == null:
 		return
+	var t0 := Time.get_ticks_usec()
 	var view := Rect2(w.ppos - VIEW_HALF, VIEW_HALF * 2.0)
 	_draw_ground(view)
 	_draw_props(view)
@@ -65,6 +73,7 @@ func _draw() -> void:
 	_draw_pointers()
 	if w.flash_t > 0.0:
 		draw_rect(view.grow(8), Color(1, 1, 1, clampf(w.flash_t * 2.5, 0.0, 0.75)))
+	draw_us = Time.get_ticks_usec() - t0
 
 
 func _draw_ground(view: Rect2) -> void:
@@ -252,36 +261,42 @@ func _draw_fx() -> void:
 
 func _draw_enemies(view: Rect2) -> void:
 	var grow := view.grow(32)
+	var anim := int(w.time * 6.0)
+	var frozen := w.freeze_t > 0.0
+	var px := w.ppos.x
+	var n := 0
 	for i in w.e_count:
 		var p := w.e_pos[i]
 		if not grow.has_point(p):
 			continue
+		n += 1
 		var t := w.e_type[i]
 		var tex := _etex[t]
-		var sc := float(w.etypes[t]["scale"])
+		var sc := _escale[t]
 		var elite := w.e_elite[i] == 1
 		if elite:
-			sc *= float(w.db.progression.get("elite", {}).get("scale", 1.5))
+			sc *= _elite_scale
 			# aro dorado bajo los pies
 			var pulse := 0.5 + 0.3 * sin(w.time * 6.0)
 			draw_arc(p + Vector2(0, 4), w.e_rad[i] + 2.0, 0.0, TAU, 20, Color(UI.C_GOLD, pulse), 2.0)
 		var fw := tex.get_width() * 0.5
 		var fh := float(tex.get_height())
-		var frame := (int(w.time * 6.0) + w.e_uid[i]) & 1
+		var frame := (anim + w.e_uid[i]) & 1
 		var sz := Vector2(fw, fh) * sc
 		var dst := Rect2((p - Vector2(sz.x * 0.5, sz.y - 6.0 * sc)).floor(), sz)
-		if w.ppos.x < p.x and w.type_breakable[t] == 0:  # mira hacia el jugador (el sprite mira a la derecha)
+		if px < p.x and w.type_breakable[t] == 0:  # mira hacia el jugador (el sprite mira a la derecha)
 			# Ancho negativo = volteo en el sitio: Godot dibuja en la misma x.
 			dst.size.x = -sz.x
 		var mod := Color.WHITE
 		if w.e_flash[i] > 0.0:
 			mod = Color(4, 4, 4)
-		elif w.freeze_t > 0.0 and w.type_breakable[t] == 0:
+		elif frozen and w.type_breakable[t] == 0:
 			mod = Color(0.6, 0.8, 1.4)
 			frame = 0
 		elif elite:
 			mod = Color(1.25, 1.1, 0.7)
 		draw_texture_rect_region(tex, dst, Rect2(frame * fw, 0, fw, fh), mod)
+	drawn_enemies = n
 
 
 func _draw_player() -> void:

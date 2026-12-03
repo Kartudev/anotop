@@ -102,14 +102,19 @@ func _ready() -> void:
 ##   --passives=<id[:nivel],...> empieza con esas pasivas
 ##   --scene=<ruta.tscn>   abre esa escena
 ##   --shot=<archivo.png>  guarda una captura tras --frames=N (60) y sale
+##   --perf                medidor de rendimiento (también con F3 en partida)
+## En el export Web van en la URL (?start=perro_farsez&time=300&god&autopick&perf),
+## pero solo si la página se sirve desde localhost o 127.0.0.1.
 func _dev_args() -> void:
 	var args := {}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
+	args.merge(_web_dev_args())
 	if args.is_empty():
 		return
 	var session := get_node("/root/Session")
+	session.dev_perf = args.has("perf")
 	session.dev_autopick = args.has("autopick")
 	session.dev_god = args.has("god")
 	session.dev_start_time = float(args.get("time", 0))
@@ -126,6 +131,21 @@ func _dev_args() -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(args["shot"])
 		get_tree().quit()
+
+
+## Parámetros de desarrollo en la URL del export Web, solo en local.
+func _web_dev_args() -> Dictionary:
+	var args := {}
+	if not OS.has_feature("web"):
+		return args
+	var host := str(JavaScriptBridge.eval("location.hostname", true))
+	if host != "localhost" and host != "127.0.0.1":
+		return args
+	var q := str(JavaScriptBridge.eval("location.search", true)).trim_prefix("?")
+	for part in q.split("&", false):
+		var kv := part.split("=", true, 1)
+		args[kv[0].uri_decode()] = kv[1].uri_decode() if kv.size() > 1 else ""
+	return args
 
 
 func tex(path: String) -> Texture2D:

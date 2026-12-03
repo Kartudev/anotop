@@ -60,9 +60,11 @@ func _ready() -> void:
 	layer.add_child(chest_panel)
 	pause_panel = PausePanel.new().setup(world)
 	layer.add_child(pause_panel)
+	var perf := PerfOverlay.new().setup(world, view, Session.dev_perf)
+	layer.add_child(perf)
 
 	# los Control bajo un CanvasLayer no heredan el tema de la ventana
-	for c: Control in [joy, hud, level_panel, chest_panel, pause_panel]:
+	for c: Control in [joy, hud, level_panel, chest_panel, pause_panel, perf]:
 		c.theme = UI.theme
 	hud.pause_pressed.connect(_toggle_pause)
 	pause_panel.resume.connect(_toggle_pause)

@@ -1,0 +1,62 @@
+extends SceneTree
+## Informe de equilibrio (no es un test, no falla):
+##   godot --headless --path game --script res://tests/balance.gd [-- --secs=600 --seeds=2]
+## Juega partidas enteras con el bot de los tests (elige siempre la primera
+## mejora) y saca, minuto a minuto, enemigos vivos, nivel, vida, bajas y coste
+## del tick. Sirve para ajustar las curvas de data/stages/<fase>.json.
+
+const Tests := preload("res://tests/run_tests.gd")
+
+
+func _initialize() -> void:
+	var args := {}
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=", true, 1)
+		args[kv[0]] = kv[1] if kv.size() > 1 else ""
+	var secs := int(args.get("secs", 600))
+	var seeds := int(args.get("seeds", 1))
+	var db := GameData.new().load_all()
+	var stage := str(db.stage_list()[0]["id"])
+	var bot = Tests.new()
+	var survived := 0
+	var runs := 0
+	for ch in db.character_list():
+		for s in seeds:
+			var w := World.new()
+			w.setup(db, str(ch["id"]), stage, 100 + s)
+			print("%s (semilla %d)" % [ch["id"], 100 + s])
+			print("   min  vivos  máx  nivel  vida  bajas  papeletas  recicl.  ms/tick  ms máx")
+			var peak := 0
+			var acc_us := 0
+			var worst_us := 0
+			var ticks := 0
+			for i in 60 * secs:
+				var t0 := Time.get_ticks_usec()
+				w.step(1.0 / 60.0, bot.bot_move(w, i))
+				var us := Time.get_ticks_usec() - t0
+				acc_us += us
+				worst_us = maxi(worst_us, us)
+				ticks += 1
+				peak = maxi(peak, w.e_count)
+				while w.pending_levels > 0:
+					w.apply_choice(w.build_choices()[0])
+				while w.pending_chests > 0:
+					w.open_chest()
+				if (i + 1) % 3600 == 0 or w.over:
+					print("  %4.1f  %5d  %4d  %5d  %4.0f  %5d  %9d  %7d  %7.2f  %6.1f" % [w.time / 60.0, w.e_count, peak,
+						w.level, w.hp, w.kills, w.g_count, w.recycled, acc_us / 1000.0 / ticks, worst_us / 1000.0])
+					peak = 0
+					acc_us = 0
+					worst_us = 0
+					ticks = 0
+				if w.over:
+					break
+			runs += 1
+			if w.victory or not w.over:
+				survived += 1
+			var how := "GANA" if w.victory else ("MUERE" if w.over else "SIGUE VIVO")
+			print("  => %s a los %d s (le tumba: %s)" % [how, int(w.time), w.killer])
+			w.free()
+	print("\nSobreviven %d de %d" % [survived, runs])
+	bot.free()
+	quit(0)

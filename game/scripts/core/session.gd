@@ -15,6 +15,8 @@ var last_result: Dictionary = {}
 var dev_autopick := false
 var dev_god := false
 var dev_start_time := 0.0
+## Medidor de rendimiento en partida (--perf o F3): FPS, enemigos, coste del tick.
+var dev_perf := false
 ## Armas y pasivas iniciales de prueba ("id:nivel,id..."; --weapons, --passives).
 var dev_weapons := ""
 var dev_passives := ""

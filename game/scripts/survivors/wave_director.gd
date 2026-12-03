@@ -1,14 +1,24 @@
 class_name WaveDirector
 extends RefCounted
-## Oleadas y eventos de una fase (data/stages/<id>.json):
+## Oleadas, eventos, hordas, enjambres y escalado de una fase (data/stages/<id>.json):
 ##   waves:  entre "from" y "to" (s), cada "interval" s aparecen "count" enemigos
 ##           elegidos por peso de "enemies" (si hay menos de "max_alive" vivos).
+##           "count" y "max_alive" se multiplican por la curva scaling.density.
 ##   events: en "time" aparecen "count" de "enemy" de golpe, en corro ("ring")
 ##           alrededor del jugador o por un borde ("edge"); "announce" se muestra.
 ##           Con "elite": true salen como élites (ver progression.elite).
+##   hordes: picos periódicos: cada "every" s (desde "from") durante "duration"
+##           s las oleadas salen "rate" veces más rápido y caben "alive_mult"
+##           veces más enemigos. Se anuncian con "announce" (lista, en rueda).
+##   swarms: enjambres periódicos: cada "every" s (desde "from") un corro de
+##           "count" (curva por tiempo) enemigos a "radius" px que se cierra.
 ##   breakables: mantiene hasta "max" rompibles ("enemy") a entre "min_dist" y
 ##           "max_dist" px, uno cada "interval" s, por delante si te mueves.
-## La vida de los enemigos crece con el tiempo: x(1 + hp_growth_per_minute * min).
+##   scaling: curvas por tiempo [[s, valor], ...] (interpolación lineal):
+##           hp, damage, speed (multiplicadores) y density (más enemigos);
+##           hp_per_level suma vida por cada nivel del jugador por encima del 1;
+##           max_enemies = tope de enemigos activos (los lejanos se reciclan).
+## Sin "scaling.hp", la vida crece como antes: x(1 + hp_growth_per_minute * min).
 
 const RING_RADIUS := 300.0
 
@@ -16,10 +26,19 @@ var w  # World
 var waves: Array = []
 var events: Array = []
 var hp_growth := 0.0
+var scaling: Dictionary = {}
+var hordes: Dictionary = {}
+var swarms: Dictionary = {}
 var _acc := PackedFloat32Array()
+var _carry := PackedFloat32Array()  # parte fraccionaria de count × densidad
 var _next_event := 0
 var breakables: Dictionary = {}
 var _br_acc := 0.0
+var _next_horde := INF
+var _horde_left := 0.0
+var _horde_n := 0
+var _next_swarm := INF
+var _swarm_n := 0
 
 
 func _init(stage: Dictionary, world) -> void:
@@ -28,19 +47,81 @@ func _init(stage: Dictionary, world) -> void:
 	events = stage.get("events", []).duplicate()
 	events.sort_custom(func(a, b): return float(a["time"]) < float(b["time"]))
 	hp_growth = float(stage.get("hp_growth_per_minute", 0.0))
+	scaling = stage.get("scaling", {})
+	hordes = stage.get("hordes", {})
+	swarms = stage.get("swarms", {})
+	if not hordes.is_empty():
+		_next_horde = float(hordes.get("from", 60))
+	if not swarms.is_empty():
+		_next_swarm = float(swarms.get("from", 60))
 	breakables = stage.get("breakables", {})
 	_br_acc = float(breakables.get("interval", 0.0))  # el primero sale enseguida
 	_acc.resize(waves.size())
 	_acc.fill(0.0)
+	_carry.resize(waves.size())
+	_carry.fill(0.0)
 
 
 func skip_to(t: float) -> void:
 	while _next_event < events.size() and float(events[_next_event]["time"]) < t:
 		_next_event += 1
+	if not hordes.is_empty():
+		var every := maxf(1.0, float(hordes.get("every", 60)))
+		while _next_horde < t:
+			_next_horde += every
+			_horde_n += 1
+	if not swarms.is_empty():
+		var every := maxf(1.0, float(swarms.get("every", 40)))
+		while _next_swarm < t:
+			_next_swarm += every
+			_swarm_n += 1
 
 
+## Valor de la curva `curve` ([[t, v], ...], ordenada por t) en el segundo `t`:
+## interpolación lineal; antes del primer punto o después del último, el extremo.
+static func eval_curve(curve: Array, t: float, default := 1.0) -> float:
+	if curve.is_empty():
+		return default
+	if t <= float(curve[0][0]):
+		return float(curve[0][1])
+	for k in range(1, curve.size()):
+		var t1 := float(curve[k][0])
+		if t <= t1:
+			var t0 := float(curve[k - 1][0])
+			var v0 := float(curve[k - 1][1])
+			return v0 + (float(curve[k][1]) - v0) * (t - t0) / maxf(0.0001, t1 - t0)
+	return float(curve[curve.size() - 1][1])
+
+
+func curve(id: String, default := 1.0) -> float:
+	return eval_curve(scaling.get(id, []), w.time, default)
+
+
+## Multiplicador de vida de los enemigos que salen ahora (tiempo y nivel del jugador).
 func hp_mult() -> float:
-	return 1.0 + hp_growth * w.time / 60.0
+	var m: float = curve("hp") if scaling.has("hp") else 1.0 + hp_growth * w.time / 60.0
+	return m * (1.0 + float(scaling.get("hp_per_level", 0.0)) * maxi(0, int(w.level) - 1))
+
+
+func damage_mult() -> float:
+	return curve("damage")
+
+
+func speed_mult() -> float:
+	return curve("speed")
+
+
+func density() -> float:
+	return curve("density")
+
+
+func in_horde() -> bool:
+	return _horde_left > 0.0
+
+
+## Tope de enemigos activos (scaling.max_enemies; por defecto World.MAX_ENEMIES).
+func max_enemies() -> int:
+	return int(scaling.get("max_enemies", World.MAX_ENEMIES))
 
 
 func update(dt: float) -> void:
@@ -48,18 +129,59 @@ func update(dt: float) -> void:
 	while _next_event < events.size() and float(events[_next_event]["time"]) <= t:
 		_event(events[_next_event])
 		_next_event += 1
+	_update_hordes(dt)
+	if t >= _next_swarm:
+		_swarm()
+		_next_swarm += maxf(1.0, float(swarms.get("every", 40)))
+	var dens := density()
+	var rate := float(hordes.get("rate", 1.0)) if in_horde() else 1.0
+	var alive_mult := dens * (float(hordes.get("alive_mult", 1.0)) if in_horde() else 1.0)
+	var alive: int = int(w.e_count) - int(w.breakables_alive)
 	for i in waves.size():
 		var wv: Dictionary = waves[i]
 		if t < float(wv.get("from", 0)) or t >= float(wv.get("to", 1e9)):
 			continue
-		_acc[i] += dt
+		_acc[i] += dt * rate
 		var iv := float(wv["interval"])
 		while _acc[i] >= iv:
 			_acc[i] -= iv
-			var room := int(wv.get("max_alive", 100)) - (int(w.e_count) - int(w.breakables_alive))
-			for k in mini(int(wv.get("count", 1)), room):
-				w.spawn_enemy(_pick(wv.get("enemies", {})), w.spawn_point(), hp_mult())
+			var room := int(float(wv.get("max_alive", 100)) * alive_mult) - alive
+			var want := float(wv.get("count", 1)) * dens + _carry[i]
+			var n := int(want)
+			_carry[i] = want - n
+			for k in mini(n, room):
+				if w.spawn_enemy(_pick(wv.get("enemies", {})), w.spawn_point(), hp_mult()) >= 0:
+					alive += 1
 	_update_breakables(dt)
+
+
+func _update_hordes(dt: float) -> void:
+	if hordes.is_empty():
+		return
+	_horde_left = maxf(0.0, _horde_left - dt)
+	if w.time >= _next_horde:
+		_horde_left = float(hordes.get("duration", 8))
+		_next_horde += maxf(1.0, float(hordes.get("every", 60)))
+		var ann: Array = hordes.get("announce", [])
+		if not ann.is_empty():
+			w.announced.emit(str(ann[_horde_n % ann.size()]))
+		_horde_n += 1
+
+
+## Corro de enemigos alrededor del jugador, fuera de la pantalla, que se cierra.
+func _swarm() -> void:
+	var n := int(round(eval_curve(swarms.get("count", []), w.time, 12.0)))
+	var r := float(swarms.get("radius", 360))
+	var a0: float = w.rng.randf() * TAU
+	var weights: Dictionary = swarms.get("enemies", {"troll": 1})
+	var hm := hp_mult()
+	for k in n:
+		var a := a0 + TAU * k / maxf(1.0, n)
+		w.spawn_enemy(_pick(weights), w.ppos + Vector2.RIGHT.rotated(a) * (r + w.rng.randf_range(-12.0, 12.0)), hm)
+	var ann: Array = swarms.get("announce", [])
+	if not ann.is_empty():
+		w.announced.emit(str(ann[_swarm_n % ann.size()]))
+	_swarm_n += 1
 
 
 func _update_breakables(dt: float) -> void:
