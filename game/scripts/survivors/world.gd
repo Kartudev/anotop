@@ -83,6 +83,16 @@ var pickups_taken: Dictionary = {}  # id -> veces recogido
 var chest_hooks: Array[Callable] = []
 ## Ya se ha avisado (y soltado la urna) de que la ultra fusión está lista.
 var ultra_announced := false
+## Contadores para el sonido: la simulación solo suma (barato, sin señales por
+## golpe) y la pantalla de juego los gasta y los pone a 0 cada fotograma.
+var snd_hits := 0
+var snd_kills := 0
+var snd_votes := 0
+var snd_pickups := 0
+var snd_hurt := 0
+var snd_boss := 0
+## Jefes vivos ahora mismo (para la música del jefe).
+var bosses_alive := 0
 var _pair := 0
 
 # --- Enemigos (estructura de arrays; índices compactos 0..e_count-1)
@@ -372,6 +382,7 @@ func add_passive(id: String) -> void:
 
 func add_xp(amount: int) -> void:
 	votes += amount
+	snd_votes += 1
 	xp += amount * float(stats["growth"])
 	var gained := 0
 	while xp >= xp_next:
@@ -610,6 +621,9 @@ func spawn_enemy(type_id: String, pos: Vector2, hp_mult := 1.0, elite := false) 
 		breakables_alive += 1
 	if elite:
 		hp_mult *= float(el.get("hp_mult", 5.0))
+	if etypes[t]["boss"]:
+		bosses_alive += 1
+		snd_boss += 1
 	e_pos[i] = pos
 	e_kb[i] = Vector2.ZERO
 	e_hp[i] = float(etypes[t]["hp"]) * hp_mult
@@ -662,6 +676,7 @@ func damage_enemy(i: int, amount: float, weapon_id: String, kb := Vector2.ZERO) 
 		return
 	e_hp[i] -= amount
 	e_flash[i] = 0.1
+	snd_hits += 1
 	e_kb[i] += kb * type_kb_keep[e_type[i]]
 	if weapon_id != "":
 		damage_dealt[weapon_id] = float(damage_dealt.get(weapon_id, 0.0)) + amount
@@ -684,6 +699,9 @@ func _on_death(i: int) -> void:
 		_drop_from_table(p, t["drop_table"])
 	else:
 		kills += 1
+		snd_kills += 1
+		if t["boss"]:
+			bosses_alive -= 1
 		for d in db.progression.get("kill_drops", []):
 			if rng.randf() < float(d.get("chance", 0.0)):
 				drop_pickup(str(d["pickup"]), p + Vector2(6, 0))
@@ -808,6 +826,7 @@ func _update_enemies(dt: float) -> void:
 		var dmg := maxf(1.0, contact - float(stats["armor"]))
 		if not god:
 			hp -= dmg
+		snd_hurt += 1
 		invuln = float(db.progression.get("invulnerability", 0.4))
 		hurt_flash = 0.2
 		killer = str(etypes[contact_type]["id"])
@@ -1209,6 +1228,7 @@ func pickups_on_floor(id: String) -> int:
 func collect_pickup(id: String) -> void:
 	var p: Dictionary = ptypes[int(ptype_kind[id]) - 1]
 	pickups_taken[id] = int(pickups_taken.get(id, 0)) + 1
+	snd_pickups += 1
 	match str(p["effect"]):
 		"heal":
 			hp = minf(float(stats["max_hp"]), hp + float(p.get("amount", 0)))

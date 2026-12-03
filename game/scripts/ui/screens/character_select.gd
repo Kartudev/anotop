@@ -4,6 +4,7 @@ extends Control
 ## estadísticas, su rasgo y las armas que le pueden salir (propias y comunes,
 ## leídas de los datos). Señalar un arma (ratón, foco o dedo) la describe en un
 ## recuadro fijo; con el ratón sale además la ficha completa en un tooltip.
+## Al elegir uno, su frase ("quote") sale en un bocadillo de cómic junto al retrato.
 
 const LIST_X := 16
 const LIST_W := 170
@@ -14,10 +15,12 @@ var selected_id := ""
 var rows: Dictionary = {}  # id -> Button
 var detail_root: Control
 var start_btn: Button
+var bubble: SpeechBubble
 var _armed := false
 
 
 func _ready() -> void:
+	Audio.screen("select")
 	add_child(UI.background("res://assets/backgrounds/menu.png", 0.78))
 	var title := UI.styled("Elige candidato", "TitleLabel")
 	title.position = Vector2(LIST_X, UI.S2)
@@ -37,6 +40,9 @@ func _ready() -> void:
 	detail_root = Control.new()
 	detail_root.position = Vector2(DETAIL_X, 40)
 	add_child(detail_root)
+
+	bubble = SpeechBubble.new()
+	add_child(bubble)
 
 	var back := UI.button("Volver", func(): Session.goto(Session.SCENE_MENU), 80, "GhostButton")
 	back.position = Vector2(LIST_X, 334)
@@ -94,6 +100,7 @@ func _row(ch: Dictionary) -> Button:
 
 
 func _select(id: String) -> void:
+	var changed := id != selected_id
 	selected_id = id
 	start_btn.disabled = false
 	for k in rows:
@@ -151,6 +158,8 @@ func _select(id: String) -> void:
 	# armas: propias y comunes (las que le pueden salir); señala una para verla
 	_weapons_section(db, id, ch, W)
 	# fase
+	if changed:
+		bubble.say(str(ch.get("quote", "")), Vector2(DETAIL_X + 100, 4), Vector2(DETAIL_X + 84, 50))
 	var stage: Dictionary = db.stage_list()[0]
 	var sl := UI.styled("%s · %s: %s" % [stage.get("subtitle", ""), stage.get("name", ""), stage.get("description", "")], "DimLabel", W)
 	sl.position = Vector2(0, 270)
@@ -256,3 +265,71 @@ func _start() -> void:
 		return
 	Session.choose(selected_id)
 	Session.goto(Session.SCENE_GAME)
+
+
+## Bocadillo de cómic: papel con borde de tinta y un pico que apunta a quien habla.
+## Aparece con un pequeño salto y suena al cambiar de frase.
+class SpeechBubble:
+	extends Control
+
+	const PAD := Vector2(8, 5)
+	const MAX_W := 300.0
+	var text := ""
+	var tail_to := Vector2.ZERO  # punta del pico, en coordenadas de la pantalla
+	var _lines: PackedStringArray = []
+	var _box := Vector2.ZERO
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hide()
+
+	func say(t: String, at: Vector2, tail: Vector2) -> void:
+		text = t
+		if t == "":
+			hide()
+			return
+		_lines = _wrap(t)
+		var w := 0.0
+		for l in _lines:
+			w = maxf(w, UI.font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT_SIZE).x)
+		_box = Vector2(w, _lines.size() * 12) + PAD * 2
+		position = at
+		size = _box
+		tail_to = tail
+		pivot_offset = Vector2(0, _box.y)
+		show()
+		queue_redraw()
+		if UI.anim_mode < 2:
+			scale = Vector2(0.6, 0.6)
+			var tw := create_tween()
+			tw.tween_property(self, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		Audio.sfx("ui_bocadillo")
+
+	func _wrap(t: String) -> PackedStringArray:
+		var out: PackedStringArray = []
+		var line := ""
+		for word in t.split(" "):
+			var cand := word if line == "" else line + " " + word
+			if line != "" and UI.font.get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT_SIZE).x > MAX_W - PAD.x * 2:
+				out.append(line)
+				line = word
+			else:
+				line = cand
+		if line != "":
+			out.append(line)
+		return out
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, _box)
+		# pico: sale del borde de abajo, cerca de la izquierda, hacia quien habla
+		var tip := tail_to - position
+		var base_a := Vector2(8, _box.y - 2)
+		var base_b := Vector2(26, _box.y - 2)
+		var mid := base_a.lerp(base_b, 0.5)
+		draw_colored_polygon(PackedVector2Array([base_a + Vector2(-1, 0), base_b + Vector2(1, 0), tip]), UI.C_INK)
+		draw_rect(r.grow(1), UI.C_INK)
+		draw_rect(r, UI.C_PAPER)
+		# relleno del pico (2 px dentro de la tinta) y unión con el papel
+		draw_colored_polygon(PackedVector2Array([base_a + Vector2(1, 0), base_b + Vector2(-1, 0), tip + (mid - tip).normalized() * 3.0]), UI.C_PAPER)
+		for i in _lines.size():
+			draw_string(UI.font, PAD + Vector2(0, 10 + i * 12), _lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT_SIZE, UI.C_INK)

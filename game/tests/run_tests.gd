@@ -4,7 +4,8 @@ extends SceneTree
 ## simulada de cada personaje, los objetos del mapa (efectos, rompibles, élites
 ## y urnas) y el rendimiento con cientos de enemigos.
 ## También los textos de la UI de información (InfoText: stats, siguiente nivel,
-## fusiones, objeto del suelo) y el archivo de opciones.
+## fusiones, objeto del suelo), el archivo de opciones y el audio (datos,
+## archivos, límites de efectos y contadores de sonido del mundo).
 ## Sale con código 1 si algo falla.
 
 var fails := 0
@@ -51,13 +52,22 @@ func _initialize() -> void:
 	test_info_fusions()
 	test_ground_item_at()
 	test_settings_file()
+	test_audio_data()
+	test_world_sound_counters()
 	for ch in db.character_list():
 		test_simulated_run(str(ch["id"]))
 	test_performance()
 	test_performance_evolved()
 	test_performance_cap()
+
+
+## Lo que necesita el árbol de escena en marcha (reproducir audio) va en el primer
+## fotograma; luego se sale.
+func _process(_delta: float) -> bool:
+	test_audio_limits()
 	print("\n%d comprobaciones, %d fallos" % [checks, fails])
 	quit(1 if fails > 0 else 0)
+	return true
 
 
 func check(cond: bool, what: String) -> void:
@@ -1388,6 +1398,116 @@ func test_settings_file() -> void:
 	b.load_file()
 	check(b.damage_numbers == b.NUMBERS_BIG and b.transitions == 2, "opciones: se guardan y se leen")
 	check(b.is_discovered(fusion) and b.discovered.size() == 1, "opciones: solo fusiones en la guía (%s)" % str(b.discovered))
+	check(b.volumes["Musica"] == b.VOLUME_DEFAULT and b.volumes["Efectos"] == b.VOLUME_DEFAULT, "opciones: volumen por defecto")
+	b.set_volume("Musica", 0)
+	b.set_volume("Efectos", 99)
+	b.set_volume("Nada", 1)
+	var c: Node = load("res://scripts/core/settings.gd").new()
+	c.path = path
+	c.load_file()
+	check(c.volumes["Musica"] == 0 and c.volumes["Efectos"] == c.VOLUMES.size() - 1 and not c.volumes.has("Nada"), "opciones: el volumen se guarda y se acota")
+	c.free()
 	a.free()
 	b.free()
 	DirAccess.remove_absolute(path)
+
+
+## Todo lo que nombra data/audio.json existe; cada efecto que usa el código está
+## definido; los créditos citan cada archivo.
+func test_audio_data() -> void:
+	var cfg = JSON.parse_string(FileAccess.get_file_as_string("res://data/audio.json"))
+	check(cfg is Dictionary, "audio: audio.json se lee")
+	if not cfg is Dictionary:
+		return
+	var credits := FileAccess.get_file_as_string("res://assets/audio/CREDITS.md")
+	for kind in ["music", "sfx"]:
+		for id in cfg[kind]:
+			var f := str(cfg[kind][id]["file"])
+			check(ResourceLoader.exists(f), "audio: existe %s" % f)
+			check(credits.contains(f.get_file()), "audio: %s está en CREDITS.md" % f.get_file())
+	for id in cfg["screens"].values() + cfg["stages"].values() + [cfg["boss"]]:
+		check(cfg["music"].has(id), "audio: la pista %s existe" % id)
+	for st in db.stages:
+		check(cfg["stages"].has(st) or cfg["stages"].has("default"), "audio: la fase %s tiene música" % st)
+	# los ids que usa el código (Audio.sfx("...")) están en audio.json
+	var used := {}
+	var re := RegEx.create_from_string("sfx[(]\"([a-z_]+)\"")
+	for dir in ["res://scripts/ui/", "res://scripts/ui/screens/", "res://scripts/core/"]:
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".gd"):
+				for m in re.search_all(FileAccess.get_file_as_string(dir + f)):
+					used[m.get_string(1)] = true
+	check(used.size() >= 10, "audio: se encuentran los usos de sfx() (%d)" % used.size())
+	for id in used:
+		check(cfg["sfx"].has(id), "audio: el efecto %s está definido" % id)
+
+
+## Tope de copias, tiempo mínimo, grupos con prioridad, autoplay y buses.
+func test_audio_limits() -> void:
+	var a: Node = load("res://scripts/core/audio.gd").new()
+	get_root().add_child(a)
+	a.unlocked = false
+	check(not a.sfx("golpe"), "audio: nada suena antes de la primera pulsación")
+	a.music("himno")
+	check(a.music_id == "himno" and not a._players[0].playing and not a._players[1].playing, "audio: la música espera a la pulsación")
+	a.unlocked = true
+	check(a.sfx("golpe"), "audio: suena un golpe")
+	check(not a.sfx("golpe"), "audio: el segundo golpe en el mismo instante se frena (cooldown)")
+	check(not a.sfx("no_existe"), "audio: un efecto desconocido no suena")
+	# grupo "ui": el de prioridad mayor entra, el de menor no
+	check(a.sfx("ui_foco"), "audio: foco de botón")
+	check(not a.sfx("ui_foco") and a._groups["ui"]["prio"] == 0, "audio: foco repetido frenado")
+	check(a.sfx("ui_abrir"), "audio: abrir ventana pisa al foco (prioridad mayor)")
+	check(not a.sfx("ui_pulsar"), "audio: pulsar no pisa a abrir (prioridad menor)")
+	# tope de copias: con todas sonando no hay hueco
+	a._last.erase("baja")
+	a.sfx("baja")
+	var pool: Array = a._pools["baja"]
+	check(pool.size() == int(a.cfg["sfx"]["baja"]["voices"]), "audio: tantas copias como voices")
+	for p in pool:
+		p.play()
+	a._last.erase("baja")
+	var all_busy := true
+	for p in pool:
+		all_busy = all_busy and p.playing
+	if all_busy:
+		check(not a.sfx("baja"), "audio: sin copias libres no suena")
+	for p in pool:
+		p.stop()
+	# buses
+	for bus in a.BUSES:
+		check(AudioServer.get_bus_index(bus) != -1, "audio: existe el bus %s" % bus)
+	a.set_bus_volume("Musica", 0.0)
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Musica")), "audio: volumen 0 silencia el bus")
+	a.set_bus_volume("Musica", 1.0)
+	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Musica")), "audio: volumen 1 lo activa")
+	a.music("")
+	check(a.music_id == "", "audio: music(\"\") para la música")
+	a.queue_free()
+
+
+## El mundo apunta golpes, bajas, votos, objetos, daño y jefes sin señales.
+func test_world_sound_counters() -> void:
+	var w := World.new()
+	w.setup(db, "perro_farsez", str(db.stage_list()[0]["id"]), 7)
+	var enemy := ""
+	var boss := ""
+	for id in db.enemies:
+		var e: Dictionary = db.enemies[id]
+		if e.get("boss", false):
+			boss = id
+		elif not e.get("breakable", false) and enemy == "":
+			enemy = id
+	var i := w.spawn_enemy(enemy, w.ppos + Vector2(200, 0))
+	w.damage_enemy(i, 1.0, "")
+	check(w.snd_hits == 1 and w.snd_kills == 0, "sonido: un golpe se apunta")
+	w.damage_enemy(i, 1e9, "")
+	check(w.snd_kills == 1, "sonido: una baja se apunta")
+	w.add_xp(1)
+	check(w.snd_votes == 1, "sonido: un voto se apunta")
+	if boss != "":
+		var b := w.spawn_enemy(boss, w.ppos + Vector2(-200, 0))
+		check(w.snd_boss == 1 and w.bosses_alive == 1, "sonido: aparece un jefe")
+		w.damage_enemy(b, 1e12, "")
+		check(w.bosses_alive == 0, "sonido: el jefe cae")
+	w.free()

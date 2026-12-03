@@ -3,7 +3,8 @@ extends Node
 ## UI (marcador, subida de nivel, escrutinio de urnas, pausa con opciones y guía,
 ## joystick táctil, ficha de lo que hay en el suelo) y
 ## gestiona la pausa, las ventanas que paran el juego (urnas antes que niveles)
-## y el final de la partida.
+## y el final de la partida. También pone el sonido: la música de la fase (o la
+## del jefe mientras haya uno vivo) y los efectos que apunta el mundo.
 
 var world: World
 var view: WorldView
@@ -13,6 +14,8 @@ var level_panel: LevelUpPanel
 var pause_panel: PausePanel
 var chest_panel: ChestPanel
 var _ending := false
+var _vote_chain := 0  # papeletas seguidas: cada una suena un poco más aguda
+var _vote_t := 0.0
 
 
 func _ready() -> void:
@@ -81,15 +84,57 @@ func _ready() -> void:
 	world.leveled_up.connect(func(): _next_modal.call_deferred())
 	world.chest_opened.connect(func(): _next_modal.call_deferred())
 	chest_panel.closed.connect(_next_modal)
-	world.died.connect(func(): _finish(1.0))
-	world.won.connect(func(): _finish(1.0))
+	world.died.connect(func():
+		Audio.music("")
+		Audio.sfx("derrota")
+		_finish(1.0))
+	world.won.connect(func():
+		Audio.music("")
+		_finish(1.0))
 	world.announced.connect(hud.announce)
+	world.announced.connect(func(_t): Audio.sfx("anuncio"))
+	Audio.stage_music(str(world.stage.get("id", "")))
 	var st: Dictionary = world.stage
 	hud.announce("%s · %s" % [st.get("subtitle", ""), st.get("name", "")])
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	cam.position = world.ppos.round()
+	_world_sounds(delta)
+
+
+## Gasta los contadores de sonido del mundo: como mucho un efecto de cada tipo
+## por fotograma (Audio pone además el tope de copias y el tiempo mínimo).
+func _world_sounds(delta: float) -> void:
+	var w := world
+	if w.snd_hits > 0:
+		Audio.sfx("golpe")
+	if w.snd_kills > 0:
+		Audio.sfx("baja")
+	_vote_t -= delta
+	if _vote_t <= 0.0:
+		_vote_chain = 0
+	if w.snd_votes > 0:
+		if Audio.sfx("voto", 1.0 + 0.04 * mini(_vote_chain, 14)):
+			_vote_chain += 1
+		_vote_t = 0.6
+	if w.snd_pickups > 0:
+		Audio.sfx("objeto")
+	if w.snd_hurt > 0:
+		Audio.sfx("dano")
+	if w.snd_boss > 0:
+		Audio.sfx("jefe")
+	w.snd_hits = 0
+	w.snd_kills = 0
+	w.snd_votes = 0
+	w.snd_pickups = 0
+	w.snd_hurt = 0
+	w.snd_boss = 0
+	if not _ending and not w.over:
+		if w.bosses_alive > 0:
+			Audio.boss_music()
+		else:
+			Audio.stage_music(str(w.stage.get("id", "")))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -133,6 +178,7 @@ func _next_modal() -> void:
 
 func _open_chest() -> void:
 	var res := world.open_chest()
+	Audio.sfx("urna")
 	if Session.dev_autopick:
 		_next_modal.call_deferred()
 		return
@@ -143,6 +189,7 @@ func _open_chest() -> void:
 
 func _open_level_up() -> void:
 	var choices := world.build_choices()
+	Audio.sfx("nivel")
 	if Session.dev_autopick:
 		world.apply_choice(choices[0])
 		_next_modal.call_deferred()
@@ -153,6 +200,7 @@ func _open_level_up() -> void:
 
 
 func _on_chosen(choice: Dictionary) -> void:
+	Audio.sfx("ui_elegir")
 	world.apply_choice(choice)
 	if world.pending_levels > 0:
 		level_panel.open(world.level - world.pending_levels + 1, world.build_choices())

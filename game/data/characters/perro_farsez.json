@@ -4,6 +4,7 @@
   "name": "Perro Farsez",
   "title": "El Superviviente",
   "description": "Presidente en funciones de sí mismo. Cae siempre de pie.",
+  "quote": "Me he reunido conmigo mismo y estoy de acuerdo.",
   "perk": "Se recupera solo: regenera vida desde el principio.",
   "portrait": "res://assets/sprites/characters/perro_farsez.png",
   "sprite": "res://assets/sprites/field/perro_farsez.png",

@@ -31,6 +31,7 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
   "name": "Perro Farsez",
   "title": "El Superviviente",
   "description": "Texto de la ficha.",
+  "quote": "Frase que le define (bocadillo en la selección de candidato; opcional).",
   "perk": "Resumen de su rasgo (en verde).",
   "portrait": "res://assets/sprites/characters/perro_farsez.png",
   "sprite": "res://assets/sprites/field/perro_farsez.png",

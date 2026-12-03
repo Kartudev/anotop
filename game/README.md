@@ -235,6 +235,19 @@ python tools/art/generate.py
 
 `generate.py` escribe retratos (48x48), fondos de menú (320x180), iconos (9x9), el título y la fuente; al final llama a `survivors.py`, que genera los sprites de campo (tira de 2 fotogramas de 16x24 mirando a la derecha), proyectiles, papeletas, iconos de pasivas y el suelo y decorado de la fase, y a `objetos.py` (objetos del mapa, urna dorada y la saca rompible).
 
+## Sonido
+
+Música y efectos se definen en `data/audio.json` y los toca el autoload `Audio` (`scripts/core/audio.gd`):
+
+- Buses `Musica`, `Efectos` y `Voz` (este, preparado para cuando haya voces). Volumen en Opciones → Sonido (No / Bajo / Medio / Alto / Máx.), guardado en `user://ajustes.cfg`.
+- Música por pantalla (`screens`), por fase (`stages`) y la del jefe (`boss`, mientras haya uno vivo), con fundido cruzado. Las pistas en bucle llevan `loop=true` en su `.ogg.import`.
+- Efectos con tope de copias (`voices`), tiempo mínimo (`cooldown`) y variación de tono (`pitch`). El mundo no emite señales por golpe: suma contadores (`snd_hits`, `snd_kills`...) y la pantalla de juego lanza como mucho un efecto de cada tipo por fotograma. Las papeletas seguidas suben de tono.
+- Los botones suenan solos (pulsar, pasar por encima, moverse con teclado/mando); las ventanas, al abrir y cerrar.
+- En el navegador no suena nada hasta la primera pulsación (autoplay); la música pedida antes arranca entonces.
+- La selección de candidato enseña su `quote` en un bocadillo.
+
+El audio propio se regenera con `python tools/audio/compose.py --kenney <carpeta de Kenney Interface Sounds>` (necesita numpy y ffmpeg). Fuentes y licencias de cada archivo: `assets/audio/CREDITS.md`.
+
 ## Exportar a Web (single-thread)
 
 Requiere las plantillas de exportación de la misma versión. El preset `Web` está en `export_presets.cfg` (sin threads ni extensions, salida a `../web/index.html`). Incluye `data/*.json` (filtro de no-recursos) y excluye `tests/`.
