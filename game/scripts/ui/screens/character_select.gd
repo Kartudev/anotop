@@ -151,6 +151,20 @@ func _select(id: String) -> void:
 	var wl := UI.styled("Arma inicial", "HeadingLabel")
 	wl.position = Vector2(0, 196)
 	detail_root.add_child(wl)
+	# su arsenal: solo le saldrán estas armas (pasa el ratón para verlas)
+	var ars := HBoxContainer.new()
+	ars.add_theme_constant_override("separation", 2)
+	ars.add_child(UI.styled("Arsenal", "DimLabel"))
+	for aid in db.arsenal(id):
+		var ad: Dictionary = db.weapons[aid]
+		var chip := TipBox.new()
+		chip.add_theme_stylebox_override("panel", UI.box(Color(UI.C_BG, 0.85), UI.C_BORDER, 1, 1))
+		chip.add_part(UI.image(str(ad.get("icon", "")), 1))
+		chip.set_tip(str(ad["name"]), str(ad["description"]))
+		chip.tooltip_text = "·"
+		ars.add_child(chip)
+	ars.position = Vector2(W - 150, 192)
+	detail_root.add_child(ars)
 	var wbox := UI.panel(Color(UI.C_BG, 0.92), UI.C_BORDER, UI.S2)
 	wbox.position = Vector2(0, 212)
 	wbox.custom_minimum_size = Vector2(W, 0)

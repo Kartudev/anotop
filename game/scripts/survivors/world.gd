@@ -64,6 +64,7 @@ var kills := 0
 var votes := 0
 var damage_dealt: Dictionary = {}  # id de arma -> daño total
 var killer := ""
+var crashes := 0  # choques de trenes (estadística y tests)
 # --- Efectos de objetos del mapa
 var freeze_t := 0.0  # jornada de reflexión: enemigos quietos y sin daño
 var shield_t := 0.0  # aforamiento: el jugador no recibe daño
@@ -74,6 +75,9 @@ var pickups_taken: Dictionary = {}  # id -> veces recogido
 ## mundo y devuelve {} o una recompensa ya aplicada ({"type", "id", "name",
 ## "desc", "icon"}). La primera que devuelva algo va la primera en la urna.
 var chest_hooks: Array[Callable] = []
+## Ya se ha avisado (y soltado la urna) de que la ultra fusión está lista.
+var ultra_announced := false
+var _pair := 0
 
 # --- Enemigos (estructura de arrays; índices compactos 0..e_count-1)
 var etypes: Array[Dictionary] = []
@@ -149,6 +153,9 @@ class Shot:
 	var life0 := 1.0
 	var speed := 0.0
 	var dir0 := Vector2.RIGHT
+	## Trenes de frente: el otro de la pareja y el número de pareja (0 = sin pareja).
+	var partner: Shot
+	var pair := 0
 
 
 ## Algo que está en el suelo un rato: charco, mina, golpe del cielo o anillo.
@@ -214,8 +221,12 @@ func setup(data: GameData, character_id: String, stage_id: String, seed_value :=
 	xp_next = db.xp_for_level(1)
 	add_weapon(str(character["start_weapon"]))
 	director = WaveDirector.new(stage, self)
-	# la urna entrega primero una fusión si hay alguna disponible
+	# la urna entrega primero la ultra fusión y, si no, una fusión disponible
 	chest_hooks.append(func(w):
+		var ult: Array = w.ultra_choices()
+		if not ult.is_empty():
+			w.apply_ultra(str(ult[0]["id"]))
+			return ult[0]
 		var evo: Array = w.evolution_choices()
 		if evo.is_empty():
 			return {}
@@ -347,18 +358,19 @@ func build_choices() -> Array:
 	var maxw := int(db.progression.get("max_weapons", 4))
 	var maxp := int(db.progression.get("max_passives", 4))
 	var owned_w := float(db.progression.get("owned_weight", 1.0))
+	var weap_w := float(db.progression.get("weapon_weight", 1.0))
 	for id in db.weapons:
 		var d: Dictionary = db.weapons[id]
-		if d.get("evolved", false):
+		if d.get("evolved", false) or d.get("ultra", false) or not owns(d):
 			continue
 		var w := get_weapon(id)
 		if w:
 			if w.level < w.max_level():
 				pool.append({"type": "weapon", "id": id, "level": w.level + 1, "new": false, "name": str(d["name"]),
-					"desc": str(d["levels"][w.level - 1].get("desc", "Mejora")), "icon": str(d.get("icon", "")), "w": owned_w})
-		elif weapons.size() < maxw:
+					"desc": str(d["levels"][w.level - 1].get("desc", "Mejora")), "icon": str(d.get("icon", "")), "w": owned_w * weap_w})
+		elif not has_line(id) and slots_used() < maxw:
 			pool.append({"type": "weapon", "id": id, "level": 1, "new": true, "name": str(d["name"]),
-				"desc": str(d["description"]), "icon": str(d.get("icon", "")), "w": 1.0})
+				"desc": str(d["description"]), "icon": str(d.get("icon", "")), "w": weap_w})
 	for id in db.passives:
 		var d: Dictionary = db.passives[id]
 		var lv := int(passives.get(id, 0))
@@ -373,8 +385,10 @@ func build_choices() -> Array:
 		c.erase("k")
 		c.erase("w")
 	var n := int(db.progression.get("choices", 3))
-	# las fusiones disponibles van siempre primero
-	var out: Array = evolution_choices().slice(0, n)
+	# la ultra fusión y las fusiones disponibles van siempre primero
+	var out: Array = ultra_choices()
+	out.append_array(evolution_choices())
+	out = out.slice(0, n)
 	out.append_array(pool.slice(0, maxi(0, n - out.size())))
 	if out.is_empty():
 		for f in db.progression.get("fallback_rewards", []):
@@ -386,7 +400,31 @@ func build_choices() -> Array:
 	return out
 
 
-## Fusiones disponibles: arma al nivel máximo + su pasiva (a cualquier nivel).
+## Huecos de arma ocupados (la ultra va aparte y no cuenta).
+func slots_used() -> int:
+	var n := 0
+	for w in weapons:
+		if not w.def.get("ultra", false):
+			n += 1
+	return n
+
+
+## El arma (o fusión) es del personaje que juegas: "owner" vacío = de todos.
+func owns(d: Dictionary) -> bool:
+	var o := str(d.get("owner", ""))
+	return o == "" or o == str(character["id"])
+
+
+## Llevas el arma `id` o ya la has fusionado.
+func has_line(id: String) -> bool:
+	if get_weapon(id):
+		return true
+	var into := str(db.weapons.get(id, {}).get("evolution", {}).get("into", ""))
+	return into != "" and get_weapon(into) != null
+
+
+## Fusiones disponibles: arma al nivel máximo + su compañera ("with", otra arma
+## del mismo personaje que lleves, o ya fusionada) y/o su pasiva ("passive").
 func evolution_choices() -> Array:
 	var out: Array = []
 	for w in weapons:
@@ -394,12 +432,72 @@ func evolution_choices() -> Array:
 		if evo.is_empty() or w.level < w.max_level():
 			continue
 		var into := str(evo.get("into", ""))
-		if int(passives.get(str(evo.get("passive", "")), 0)) <= 0 or not db.weapons.has(into) or get_weapon(into):
+		if evo.has("passive") and int(passives.get(str(evo["passive"]), 0)) <= 0:
+			continue
+		if evo.has("with") and not has_line(str(evo["with"])):
+			continue
+		if not db.weapons.has(into) or get_weapon(into):
 			continue
 		var d: Dictionary = db.weapons[into]
 		out.append({"type": "evolution", "id": into, "from": w.id, "level": 1, "new": true, "name": str(d["name"]),
 			"desc": str(d["description"]), "icon": str(d.get("icon", ""))})
 	return out
+
+
+## La ultra fusión del personaje (arma con "ultra": true y su "owner"), o "".
+func ultra_id() -> String:
+	for id in db.weapons:
+		var d: Dictionary = db.weapons[id]
+		if d.get("ultra", false) and str(d.get("owner", "")) == str(character["id"]):
+			return id
+	return ""
+
+
+## Armas de partida del personaje (sin fusiones ni ultra): su arsenal.
+func arsenal() -> Array:
+	return db.arsenal(str(character["id"]))
+
+
+## La ultra fusión, si ya toca: todas las armas del personaje al nivel máximo
+## (o ya fusionadas) y aún no la tienes.
+func ultra_choices() -> Array:
+	var uid := ultra_id()
+	if uid == "" or get_weapon(uid):
+		return []
+	var ars := arsenal()
+	if ars.is_empty():
+		return []
+	for id in ars:
+		var w := get_weapon(id)
+		if w == null and not has_line(id):
+			return []
+		if w and w.level < w.max_level():
+			return []
+	var d: Dictionary = db.weapons[uid]
+	return [{"type": "ultra", "id": uid, "from": "", "level": 1, "new": true, "name": str(d["name"]),
+		"desc": str(d["description"]), "icon": str(d.get("icon", ""))}]
+
+
+## Añade la ultra fusión en un hueco extra (no ocupa el de ningún arma).
+func apply_ultra(id: String) -> Weapon:
+	if get_weapon(id):
+		return get_weapon(id)
+	var nw := Weapon.new(db.weapons[id])
+	weapons.append(nw)
+	damage_dealt[id] = float(damage_dealt.get(id, 0.0))
+	ultra_announced = true
+	announced.emit("¡ULTRA FUSIÓN! %s" % str(nw.def["name"]))
+	return nw
+
+
+## Al completar el arsenal: aviso y una urna a tus pies (la ultra sale la primera
+## en esa urna o en la siguiente subida de nivel, lo que llegue antes).
+func check_ultra() -> void:
+	if ultra_announced or ultra_choices().is_empty():
+		return
+	ultra_announced = true
+	announced.emit("¡Arsenal completo! Ultra fusión en la urna")
+	drop_pickup("urna", ppos + facing * 28.0)
 
 
 ## Cambia el arma `from_id` por su fusión `into` en el mismo hueco.
@@ -422,11 +520,14 @@ func apply_choice(c: Dictionary) -> void:
 			add_passive(str(c["id"]))
 		"evolution":
 			evolve(str(c["from"]), str(c["id"]))
+		"ultra":
+			apply_ultra(str(c["id"]))
 		"heal":
 			hp = minf(float(stats["max_hp"]), hp + float(c.get("amount", 0)))
 		"votes":
 			add_xp(int(c.get("amount", 0)))
 	pending_levels = maxi(0, pending_levels - 1)
+	check_ultra()
 
 
 # ---------------------------------------------------------------------------
@@ -734,7 +835,7 @@ func nearest_enemies(p: Vector2, n: int, max_dist: float) -> PackedInt32Array:
 # Disparos
 # ---------------------------------------------------------------------------
 
-func spawn_shot(w: Weapon, pos: Vector2, vel: Vector2, damage: float, pierce: int, life: float, area: float, kb: float) -> void:
+func spawn_shot(w: Weapon, pos: Vector2, vel: Vector2, damage: float, pierce: int, life: float, area: float, kb: float) -> Shot:
 	var s: Shot = _shot_pool.pop_back() if not _shot_pool.is_empty() else Shot.new()
 	s.weapon = w
 	s.pos = pos
@@ -754,8 +855,39 @@ func spawn_shot(w: Weapon, pos: Vector2, vel: Vector2, damage: float, pierce: in
 	s.life0 = maxf(0.1, life)
 	s.speed = vel.length()
 	s.dir0 = vel.normalized() if s.speed > 0.0 else Vector2.RIGHT
+	s.partner = null
+	s.pair = 0
 	w.live += 1
 	shots.append(s)
+	return s
+
+
+## Empareja dos disparos que van de frente: al encontrarse, estallan (ver Weapon._line).
+func pair_shots(a: Shot, b: Shot) -> void:
+	_pair += 1
+	a.pair = _pair
+	b.pair = _pair
+	a.partner = b
+	b.partner = a
+
+
+## Daño en círculo con destello de explosión.
+func blast(pos: Vector2, radius: float, dmg: float, weapon_id: String, kb: float) -> void:
+	for e in enemies_in_circle(pos, radius):
+		damage_enemy(e, dmg, weapon_id, (e_pos[e] - pos).normalized() * kb)
+	add_fx(FX_BOOM, PackedVector2Array([pos, Vector2(radius, 0)]), 0.35)
+
+
+## Enemigos vivos en pantalla (sin rompibles).
+func enemies_on_screen() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for i in e_count:
+		if e_hp[i] <= 0.0 or type_breakable[e_type[i]] == 1:
+			continue
+		var d := (e_pos[i] - ppos).abs()
+		if d.x <= SCREEN_HALF.x and d.y <= SCREEN_HALF.y:
+			out.append(i)
+	return out
 
 
 func _update_shots(dt: float) -> void:
@@ -783,6 +915,18 @@ func _update_shots(dt: float) -> void:
 			s.life = 1.0 if s.age < s.life0 * 3.0 else 0.0
 		s.pos += s.vel * dt
 		s.life -= dt
+		if s.pair > 0 and s.life > 0.0:
+			var o := s.partner
+			var rr := s.radius + o.radius + 6.0
+			if o.pair == s.pair and o.life > 0.0 and s.pos.distance_squared_to(o.pos) < rr * rr:
+				# choque de frente: los dos estallan
+				var wp := s.weapon
+				blast((s.pos + o.pos) * 0.5, wp.g("crash_radius", 60.0) * float(stats["area"]),
+					s.damage * wp.g("crash_damage", 3.0), wp.id, wp.g("knockback") * 2.0)
+				crashes += 1
+				o.life = 0.0
+				o.pair = 0
+				s.life = 0.0
 		if s.life > 0.0 and not gone:
 			for e in enemies_in_circle(s.pos, s.radius):
 				if s.hits.has(e_uid[e]):
@@ -1067,6 +1211,7 @@ func open_chest() -> Dictionary:
 				collect_pickup(id)
 				items.append({"type": "pickup", "id": id, "name": str(p["name"]), "desc": str(p["description"]),
 					"icon": str(p["sprite"]), "level": 0})
+	check_ultra()
 	return {"count": n, "items": items}
 
 
