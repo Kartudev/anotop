@@ -1,0 +1,19 @@
+{
+  "id": "stop_desahucios",
+  "name": "¡Stop desahucios!",
+  "description": "Pancartas verdes al rival más cercano que vuelven golpeando otra vez. De aquí no se mueve nadie.",
+  "owner": "fumada_colgau",
+  "order": 1,
+  "icon": "res://assets/sprites/weapons/pancarta.png",
+  "sprite": "res://assets/sprites/weapons/pancarta.png",
+  "kind": "nearest",
+  "base": {"damage": 10, "cooldown": 1.2, "amount": 1, "speed": 210, "pierce": 2, "duration": 1.4, "returns": 1, "area": 1.0, "knockback": 25, "spread": 20},
+  "levels": [
+    {"amount": 1, "desc": "+1 pancarta"},
+    {"damage": 5, "desc": "+5 daño"},
+    {"pierce": 2, "area": 0.25, "desc": "Más grandes, atraviesan a 2 más"},
+    {"amount": 1, "desc": "+1 pancarta"},
+    {"cooldown": -0.35, "damage": 5, "desc": "Más rápido, +5 daño"}
+  ],
+  "evolution": {"with": "sentada", "into": "obra_social"}
+}

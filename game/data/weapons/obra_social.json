@@ -1,0 +1,13 @@
+{
+  "id": "obra_social",
+  "name": "Obra social",
+  "description": "Fusión: cuatro pancartas que lo atraviesan todo, ida y vuelta. Al volver te dan techo y te curan.",
+  "owner": "fumada_colgau",
+  "order": 11,
+  "icon": "res://assets/sprites/weapons/pancarta_oro.png",
+  "sprite": "res://assets/sprites/weapons/pancarta_oro.png",
+  "kind": "nearest",
+  "evolved": true,
+  "base": {"damage": 26, "cooldown": 0.8, "amount": 4, "speed": 240, "pierce": 12, "duration": 1.6, "returns": 1, "heal_on_return": 1, "area": 1.6, "knockback": 35, "spread": 40},
+  "levels": []
+}

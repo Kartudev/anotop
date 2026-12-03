@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dt88hfqpbasfi"
-path="res://.godot/imported/siglas.png-c8ea5681a32930fad01c43a86e505c9b.ctex"
+uid="uid://d3u2gb7vxopdi"
+path="res://.godot/imported/abeja.png-40cfa6e82501c3a221d656771a02c540.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/weapons/siglas.png"
-dest_files=["res://.godot/imported/siglas.png-c8ea5681a32930fad01c43a86e505c9b.ctex"]
+source_file="res://assets/sprites/weapons/abeja.png"
+dest_files=["res://.godot/imported/abeja.png-40cfa6e82501c3a221d656771a02c540.ctex"]
 
 [params]
 

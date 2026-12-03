@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b8siqbkdvex5a"
-path="res://.godot/imported/oreja.png-d3176706e6d95bd10e2d5e3f54bd95f2.ctex"
+uid="uid://bhfvvfa5u5e4t"
+path="res://.godot/imported/pancarta_oro.png-6470ddad7c2c565ccabdee74deb7ca9c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/weapons/oreja.png"
-dest_files=["res://.godot/imported/oreja.png-d3176706e6d95bd10e2d5e3f54bd95f2.ctex"]
+source_file="res://assets/sprites/weapons/pancarta_oro.png"
+dest_files=["res://.godot/imported/pancarta_oro.png-6470ddad7c2c565ccabdee74deb7ca9c.ctex"]
 
 [params]
 

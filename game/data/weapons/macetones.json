@@ -1,7 +1,7 @@
 {
   "id": "macetones",
   "name": "Macetones",
-  "description": "Vas dejando macetones en mitad de la calle. Al que se los come, le revientan.",
+  "description": "Siembras macetones y bloques de hormigón en la calle. Al que se los come, le revientan.",
   "owner": "fumada_colgau",
   "order": 3,
   "icon": "res://assets/sprites/weapons/maceton.png",
