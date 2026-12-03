@@ -64,13 +64,14 @@ func transition_to(path: String) -> void:
 		return
 	_in_transition = true
 	_fade.mouse_filter = Control.MOUSE_FILTER_STOP
-	var tw := create_tween()
+	# el fundido sigue aunque el juego se pause a mitad (si no, se queda en negro)
+	var tw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.tween_property(_fade, "color:a", 1.0, dur(0.14))
 	await tw.finished
 	get_tree().change_scene_to_file(path)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var tw2 := create_tween()
+	var tw2 := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw2.tween_property(_fade, "color:a", 0.0, dur(0.2))
 	await tw2.finished
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
