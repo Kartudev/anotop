@@ -1,9 +1,8 @@
 {
   "id": "derogar",
   "name": "Derogar",
-  "description": "Lo derogas todo de un plumazo hacia donde miras.",
-  "owner": "sanvago_abrahamscal",
-  "order": 6,
+  "description": "Lo derogas todo de un plumazo hacia donde miras. Qué había, da igual: se deroga.",
+  "order": 52,
   "icon": "res://assets/sprites/weapons/sello.png",
   "sprite": "",
   "kind": "cone",

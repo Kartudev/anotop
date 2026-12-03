@@ -1,19 +1,18 @@
 {
   "id": "cortina_de_humo",
   "name": "Cortina de humo",
-  "description": "Un aura que daña a todo el que se te acerque, poco a poco.",
-  "owner": "fumada_colgau",
-  "order": 1,
+  "description": "Una polémica nueva para tapar la de ayer: un aura que daña poco a poco a todo el que se acerca.",
+  "order": 54,
   "icon": "res://assets/sprites/weapons/humo.png",
   "sprite": "",
   "kind": "aura",
+  "colors": ["#8a8a90", "#d0d0d8"],
   "base": {"damage": 5, "cooldown": 0.6, "radius": 34, "area": 1.0, "knockback": 10},
   "levels": [
-    {"radius": 8, "desc": "Humo más amplio"},
+    {"radius": 8, "desc": "Polémica más amplia"},
     {"damage": 3, "desc": "+3 daño"},
-    {"cooldown": -0.15, "desc": "Daña más a menudo"},
-    {"radius": 10, "damage": 2, "desc": "Más amplio, +2 daño"},
+    {"cooldown": -0.15, "desc": "Una polémica nueva más a menudo"},
+    {"radius": 10, "damage": 2, "desc": "Más amplia, +2 daño"},
     {"damage": 4, "desc": "+4 daño"}
-  ],
-  "evolution": {"with": "superilla", "into": "zona_de_bajas_emisiones"}
+  ]
 }

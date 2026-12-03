@@ -2,8 +2,7 @@
   "id": "tasa_turistica",
   "name": "Tasa turística",
   "description": "Una maleta de ruedas que rebota de rival en rival. Aquí paga todo el mundo.",
-  "owner": "fumada_colgau",
-  "order": 6,
+  "order": 57,
   "icon": "res://assets/sprites/weapons/maleta.png",
   "sprite": "res://assets/sprites/weapons/maleta.png",
   "kind": "nearest",
@@ -11,9 +10,9 @@
   "levels": [
     {"bounces": 2, "desc": "Rebota 2 veces más"},
     {"damage": 4, "desc": "+4 daño"},
-    {"amount": 1, "desc": "+1 pelota"},
+    {"amount": 1, "desc": "+1 maleta"},
     {"bounces": 2, "speed": 40, "desc": "2 rebotes más y va más rápida"},
     {"damage": 6, "desc": "+6 daño"}
   ],
-  "evolution": {"with": "macetones", "into": "moratoria_hotelera"}
+  "evolution": {"with": "escrache", "into": "moratoria_hotelera"}
 }

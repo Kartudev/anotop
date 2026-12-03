@@ -1,9 +1,8 @@
 {
   "id": "zasca",
   "name": "Zasca",
-  "description": "Respuesta cortante hacia donde miras. Atraviesa a varios.",
-  "owner": "sanvago_abrahamscal",
-  "order": 1,
+  "description": "Respuesta cortante hacia donde miras. Atraviesa a varios. Tener razón es opcional; el zasca, no.",
+  "order": 51,
   "icon": "res://assets/sprites/weapons/zasca.png",
   "sprite": "res://assets/sprites/weapons/zasca.png",
   "kind": "facing",

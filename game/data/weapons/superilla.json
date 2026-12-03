@@ -15,5 +15,6 @@
     {"damage": 3, "desc": "+3 daño"},
     {"duration": 1.5, "desc": "Duran más"},
     {"amount": 1, "damage": 3, "desc": "+1 charco, +3 daño"}
-  ]
+  ],
+  "evolution": {"with": "macetones", "into": "zona_de_bajas_emisiones"}
 }

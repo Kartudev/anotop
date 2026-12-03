@@ -1,0 +1,13 @@
+{
+  "id": "comision_de_investigacion",
+  "name": "Comisión de investigación",
+  "description": "Fusión: una comisión enorme a tu alrededor. Dura años, no concluye nada; dentro todo va lento y casi no te tocan.",
+  "order": 63,
+  "icon": "res://assets/sprites/weapons/comision.png",
+  "sprite": "",
+  "kind": "aura",
+  "colors": ["#4a5a8a", "#f2c230"],
+  "evolved": true,
+  "base": {"damage": 16, "cooldown": 0.45, "radius": 80, "muffle": 0.55, "slow": 0.3, "area": 1.0, "knockback": 8},
+  "levels": []
+}

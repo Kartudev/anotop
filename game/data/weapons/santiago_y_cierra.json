@@ -8,6 +8,7 @@
   "sprite": "res://assets/sprites/weapons/caballero.png",
   "kind": "line",
   "ultra": true,
+  "requires": 4,
   "base": {"damage": 100, "cooldown": 2.4, "amount": 11, "speed": 260, "area": 2.0, "knockback": 220, "wall": 1, "wall_gap": 34, "aim": 1},
   "levels": []
 }

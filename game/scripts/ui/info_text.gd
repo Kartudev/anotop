@@ -153,14 +153,26 @@ static func fusion_recipes(db: GameData) -> Array:
 	return out
 
 
-## Ultra fusiones: [{id, owner, needs: [ids del arsenal]}].
+## Ultra fusiones: [{id, owner, needs: [armas específicas del personaje], requires: N}].
+## La ultra pide N de esas armas al máximo (las fusionadas cuentan; las comunes no).
 static func ultra_recipes(db: GameData) -> Array:
 	var out: Array = []
 	for d in db._ordered(db.weapons):
 		if d.get("ultra", false):
 			var owner := str(d.get("owner", ""))
-			out.append({"id": str(d["id"]), "owner": owner, "needs": db.arsenal(owner) if owner != "" else []})
+			var needs: Array = _own_weapons(db, owner) if owner != "" else []
+			var req := int(d.get("requires", needs.size()))
+			if db.has_method("ultra_requires") and owner != "":
+				req = int(db.ultra_requires(owner))
+			out.append({"id": str(d["id"]), "owner": owner, "needs": needs, "requires": req})
 	return out
+
+
+## Armas específicas de un personaje (sin comunes, fusiones ni ultras).
+static func _own_weapons(db: GameData, character_id: String) -> Array:
+	if db.has_method("own_weapons"):
+		return db.own_weapons(character_id)
+	return db.arsenal(character_id).filter(func(id): return not is_common(db.weapons[id]))
 
 
 ## Texto de requisito de una receta: "Alta velocidad al máximo + Cambio de opinión".
@@ -175,10 +187,13 @@ static func recipe_requirement(db: GameData, r: Dictionary) -> String:
 
 static func ultra_requirement(db: GameData, u: Dictionary) -> String:
 	var n: int = u["needs"].size()
+	var req: int = int(u.get("requires", n))
 	var who := str(db.characters.get(u["owner"], {}).get("name", u["owner"]))
 	if n == 0:
 		return "Todas las armas de %s al máximo." % who
-	return "Las %d armas de %s al nivel máximo (las fusionadas cuentan)." % [n, who]
+	if req >= n:
+		return "Las %d armas específicas de %s al nivel máximo (las fusionadas cuentan; las comunes no)." % [n, who]
+	return "%d de las %d armas específicas de %s al nivel máximo (las fusionadas cuentan; las comunes no)." % [req, n, who]
 
 
 ## En qué fusiones entra el arma `id`: líneas de texto cortas.

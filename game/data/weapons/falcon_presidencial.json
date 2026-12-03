@@ -9,6 +9,7 @@
   "zone_sprite": "res://assets/sprites/weapons/paquete.png",
   "kind": "line",
   "ultra": true,
+  "requires": 4,
   "base": {"damage": 55, "cooldown": 2.2, "amount": 2, "speed": 380, "area": 2.0, "knockback": 60, "spread": 70, "bombs": 12, "radius": 36, "delay": 0.15},
   "levels": []
 }

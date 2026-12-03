@@ -486,7 +486,7 @@ CHARACTERS = {
     "sanvago_abrahamscal": dict(skin="olive", hair="slick_back", hair_color="141418", suit="2a5a34",
                                 shirt="e8e8d8", mouth="smug", beard=True, eyes="angry", acc=["fist"]),
     "fumada_colgau": dict(skin="pale", fem=True, hair="messy_bun", hair_color="c89048", suit="6a2a7a",
-                          shirt="f0e0f0", mouth="smile", eyes="sleepy", lipstick=True, acc=["cigarette"]),
+                          shirt="f0e0f0", mouth="smile", lipstick=True, pin="8a3ab0", acc=["mic"]),
 }
 
 ENEMIES = {

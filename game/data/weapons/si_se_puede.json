@@ -1,7 +1,7 @@
 {
   "id": "si_se_puede",
   "name": "¡Sí se puede!",
-  "description": "Un grito en anillo que sale de ti y aparta a todo el mundo.",
+  "description": "Un grito en anillo que sale de ti y aparta a todo el mundo. El lema sobrevive a todas las siglas.",
   "owner": "fumada_colgau",
   "order": 4,
   "icon": "res://assets/sprites/weapons/megafono_verde.png",
@@ -16,5 +16,5 @@
     {"damage": 6, "desc": "+6 daño"},
     {"amount": 1, "desc": "Un segundo anillo detrás"}
   ],
-  "evolution": {"with": "escrache", "into": "marea_ciudadana"}
+  "evolution": {"with": "todos_y_todas", "into": "marea_violeta"}
 }

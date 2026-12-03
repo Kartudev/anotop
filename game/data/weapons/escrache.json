@@ -1,9 +1,8 @@
 {
   "id": "escrache",
   "name": "Escrache",
-  "description": "Una protesta que salta de un rival al de al lado. Y al de al lado.",
-  "owner": "fumada_colgau",
-  "order": 5,
+  "description": "Una protesta en la puerta que salta de un rival al de al lado. Y al de al lado.",
+  "order": 55,
   "icon": "res://assets/sprites/weapons/escrache.png",
   "sprite": "",
   "kind": "chain",

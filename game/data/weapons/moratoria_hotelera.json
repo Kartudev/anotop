@@ -1,9 +1,8 @@
 {
   "id": "moratoria_hotelera",
   "name": "Moratoria hotelera",
-  "description": "Fusión: tres maletas que rebotan sin parar durante ocho segundos.",
-  "owner": "fumada_colgau",
-  "order": 13,
+  "description": "Fusión: tres maletas que rebotan sin parar durante ocho segundos. Los vecinos protestan y ya no cabe ni una más.",
+  "order": 62,
   "icon": "res://assets/sprites/weapons/maleta_oro.png",
   "sprite": "res://assets/sprites/weapons/maleta_oro.png",
   "kind": "nearest",

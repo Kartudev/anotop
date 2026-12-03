@@ -166,14 +166,20 @@ func _weapons_section(db: GameData, id: String, ch: Dictionary, W: int) -> void:
 	var hint := UI.label("(toca o pasa el ratón)", false, UI.C_DIM)
 	hint.position = Vector2(44, 190)
 	detail_root.add_child(hint)
-	var left := VBoxContainer.new()
-	left.position = Vector2(0, 204)
-	left.custom_minimum_size.x = 184
-	left.add_theme_constant_override("separation", 2)
-	detail_root.add_child(left)
+	# una fila por grupo (etiqueta + iconos); el tamaño de los iconos se ajusta
+	# al grupo más largo para que todo quepa en el hueco de la ficha
+	const LABEL_W := 48
+	const CHIPS_W := 182
+	var biggest := maxi(1, maxi(groups["own"].size(), groups["common"].size()))
+	var cw := clampi(int(CHIPS_W / biggest) - 2, 16, 28)
+	var rows := VBoxContainer.new()
+	rows.position = Vector2(0, 204)
+	rows.add_theme_constant_override("separation", 2)
+	detail_root.add_child(rows)
+	var bx := LABEL_W + CHIPS_W + UI.S1 + 2
 	var box := UI.panel(Color(UI.C_BG, 0.92), UI.C_BORDER, UI.S1 + 2)
-	box.position = Vector2(192, 190)
-	box.custom_minimum_size = Vector2(W - 192, 78)
+	box.position = Vector2(bx, 190)
+	box.custom_minimum_size = Vector2(W - bx, 78)
 	box.size = box.custom_minimum_size
 	box.clip_contents = true
 	detail_root.add_child(box)
@@ -183,21 +189,27 @@ func _weapons_section(db: GameData, id: String, ch: Dictionary, W: int) -> void:
 			c.selected = c == chip
 		for c in box.get_children():
 			c.queue_free()
-		box.add_child(_weapon_blurb(db, wid, wid == start, W - 192 - 12))
+		box.add_child(_weapon_blurb(db, wid, wid == start, W - bx - 12))
 	var first: InfoChip
 	var first_id := ""
 	for g in [["Propias", groups["own"]], ["Comunes", groups["common"]]]:
 		if g[1].is_empty():
 			continue
-		left.add_child(UI.label(str(g[0]), false, UI.C_DIM))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 0)
+		var gl := UI.label(str(g[0]), false, UI.C_DIM)
+		gl.custom_minimum_size = Vector2(LABEL_W, 0)
+		gl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(gl)
 		var flow := HFlowContainer.new()
-		flow.custom_minimum_size.x = 184
+		flow.custom_minimum_size.x = CHIPS_W
 		flow.add_theme_constant_override("h_separation", 2)
 		flow.add_theme_constant_override("v_separation", 2)
-		left.add_child(flow)
+		row.add_child(flow)
+		rows.add_child(row)
 		for wid in g[1]:
 			var wd: Dictionary = db.weapons[wid]
-			var chip := InfoChip.new().setup(str(wd.get("icon", "")), "", UI.C_GOLD if wid == start else UI.C_BORDER, 0, Vector2(28, 24))
+			var chip := InfoChip.new().setup(str(wd.get("icon", "")), "", UI.C_GOLD if wid == start else UI.C_BORDER, 0, Vector2(cw, 24))
 			var w_id: String = wid
 			chip.tip = func(): return InfoCards.as_tooltip(InfoCards.weapon(db, w_id, 0, InfoCards.TIP_W))
 			chip.inspect.connect(func(): show_weapon.call(w_id, chip))
@@ -226,9 +238,9 @@ func _weapon_blurb(db: GameData, wid: String, is_start: bool, w: int) -> Control
 		tags.push_front("Inicial")
 	if InfoText.is_common(d):
 		tags.append("Común")
-	top.add_child(UI.label(" · ".join(tags), false, UI.C_DIM))
 	v.add_child(top)
-	v.add_child(UI.fit_label(str(d.get("description", "")), w, 3, UI.C_TEXT))
+	v.add_child(UI.label(" · ".join(tags), false, UI.C_DIM))
+	v.add_child(UI.fit_label(str(d.get("description", "")), w, 3 if InfoText.weapon_fusion_lines(db, wid).is_empty() else 2, UI.C_TEXT))
 	var fl := InfoText.weapon_fusion_lines(db, wid)
 	if not fl.is_empty():
 		var f := UI.label("Fusión: " + str(fl[0]).trim_prefix("Al máximo "), false, UI.C_DIM)

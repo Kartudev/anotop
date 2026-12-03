@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://crmx0mtw5wsd7"
-path="res://.godot/imported/marea.png-f652f620ab452201e38a82105fcc5f65.ctex"
+uid="uid://cncgqg1cuxpki"
+path="res://.godot/imported/patriota.png-10b083e0c3b219be73e1e2117625d930.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/weapons/marea.png"
-dest_files=["res://.godot/imported/marea.png-f652f620ab452201e38a82105fcc5f65.ctex"]
+source_file="res://assets/sprites/weapons/patriota.png"
+dest_files=["res://.godot/imported/patriota.png-10b083e0c3b219be73e1e2117625d930.ctex"]
 
 [params]
 

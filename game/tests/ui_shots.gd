@@ -37,6 +37,9 @@ func _run() -> void:
 	await _shot("3_guia_perro")
 	guide._scroll.scroll_vertical = 400
 	await _shot("3b_guia_perro_abajo")
+	if guide._tabs.has("_common"):
+		guide._set_filter("_common")
+		await _shot("3c_guia_comunes")
 	guide.close()
 	opts.open()
 	settings.damage_numbers = 3

@@ -77,7 +77,7 @@ func _set_filter(key: String) -> void:
 		got += 1 if Settings.is_discovered(r["into"]) else 0
 		_list.add_child(_recipe(db, r))
 	if not ultras.is_empty():
-		_list.add_child(_section("Ultra fusiones", "Con todo el arsenal al máximo cae una urna: la ultra va en un hueco extra."))
+		_list.add_child(_section("Ultra fusiones", "Con las armas específicas que pide al máximo cae una urna; la ultra va en un hueco extra. Las comunes no cuentan."))
 	for u in ultras:
 		total += 1
 		got += 1 if Settings.is_discovered(u["id"]) else 0

@@ -9,6 +9,7 @@
   "kind": "screen",
   "style": "flash",
   "ultra": true,
+  "requires": 4,
   "base": {"damage": 120, "cooldown": 3.0, "slow": 0.9, "slow_time": 1.6, "knockback": 0},
   "levels": []
 }

@@ -393,6 +393,7 @@ func build_choices() -> Array:
 	var maxp := int(db.progression.get("max_passives", 4))
 	var owned_w := float(db.progression.get("owned_weight", 1.0))
 	var weap_w := float(db.progression.get("weapon_weight", 1.0))
+	var common_w := float(db.progression.get("common_weight", 1.0))
 	for id in db.weapons:
 		var d: Dictionary = db.weapons[id]
 		if d.get("evolved", false) or d.get("ultra", false) or not owns(d):
@@ -404,7 +405,8 @@ func build_choices() -> Array:
 					"desc": str(d["levels"][w.level - 1].get("desc", "Mejora")), "icon": str(d.get("icon", "")), "w": owned_w * weap_w})
 		elif not has_line(id) and slots_used() < maxw:
 			pool.append({"type": "weapon", "id": id, "level": 1, "new": true, "name": str(d["name"]),
-				"desc": str(d["description"]), "icon": str(d.get("icon", "")), "w": weap_w})
+				"desc": str(d["description"]), "icon": str(d.get("icon", "")),
+				"w": weap_w * (common_w if GameData.is_common(d) else 1.0)})
 	for id in db.passives:
 		var d: Dictionary = db.passives[id]
 		var lv := int(passives.get(id, 0))
@@ -487,26 +489,30 @@ func ultra_id() -> String:
 	return ""
 
 
-## Armas de partida del personaje (sin fusiones ni ultra): su arsenal.
-func arsenal() -> Array:
-	return db.arsenal(str(character["id"]))
+## Armas específicas del personaje (sin comunes, fusiones ni ultra).
+func own_weapons() -> Array:
+	return db.own_weapons(str(character["id"]))
 
 
-## La ultra fusión, si ya toca: todas las armas del personaje al nivel máximo
-## (o ya fusionadas) y aún no la tienes.
+## Armas específicas completas: al nivel máximo o ya fusionadas.
+func arsenal_complete() -> int:
+	var n := 0
+	for id in own_weapons():
+		var w := get_weapon(id)
+		if (w and w.level >= w.max_level()) or (w == null and has_line(id)):
+			n += 1
+	return n
+
+
+## La ultra fusión, si ya toca: `requires` armas específicas del personaje al
+## nivel máximo (o ya fusionadas; las comunes no cuentan) y aún no la tienes.
 func ultra_choices() -> Array:
 	var uid := ultra_id()
 	if uid == "" or get_weapon(uid):
 		return []
-	var ars := arsenal()
-	if ars.is_empty():
+	var need := db.ultra_requires(str(character["id"]))
+	if need <= 0 or arsenal_complete() < need:
 		return []
-	for id in ars:
-		var w := get_weapon(id)
-		if w == null and not has_line(id):
-			return []
-		if w and w.level < w.max_level():
-			return []
 	var d: Dictionary = db.weapons[uid]
 	return [{"type": "ultra", "id": uid, "from": "", "level": 1, "new": true, "name": str(d["name"]),
 		"desc": str(d["description"]), "icon": str(d.get("icon", ""))}]
@@ -524,7 +530,7 @@ func apply_ultra(id: String) -> Weapon:
 	return nw
 
 
-## Al completar el arsenal: aviso y una urna a tus pies (la ultra sale la primera
+## Al completar las armas que pide la ultra: aviso y una urna a tus pies (la ultra sale la primera
 ## en esa urna o en la siguiente subida de nivel, lo que llegue antes).
 func check_ultra() -> void:
 	if ultra_announced or ultra_choices().is_empty():
