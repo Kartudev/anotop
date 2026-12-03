@@ -152,7 +152,8 @@ func _draw_enemies(view: Rect2) -> void:
 		var sz := Vector2(fw, fh) * sc
 		var dst := Rect2((p - Vector2(sz.x * 0.5, sz.y - 6.0 * sc)).floor(), sz)
 		if w.ppos.x < p.x:  # mira hacia el jugador (el sprite mira a la derecha)
-			dst = Rect2(dst.position.x + sz.x, dst.position.y, -sz.x, sz.y)
+			# Ancho negativo = volteo en el sitio: Godot dibuja en la misma x.
+			dst.size.x = -sz.x
 		var mod := Color(4, 4, 4) if w.e_flash[i] > 0.0 else Color.WHITE
 		draw_texture_rect_region(tex, dst, Rect2(frame * fw, 0, fw, fh), mod)
 
@@ -165,7 +166,8 @@ func _draw_player() -> void:
 	var frame := (int(w.time * 8.0) & 1) if w.moving else 0
 	var dst := Rect2((p - Vector2(fw * 0.5, fh - 6.0)).floor(), Vector2(fw, fh))
 	if w.facing.x < -0.01:
-		dst = Rect2(dst.position.x + fw, dst.position.y, -fw, fh)
+		# Ancho negativo = volteo en el sitio (no desplazar la x: Godot ya la mantiene).
+		dst.size.x = -fw
 	var mod := Color.WHITE
 	if w.hurt_flash > 0.0:
 		mod = Color(1.0, 0.4, 0.4)
