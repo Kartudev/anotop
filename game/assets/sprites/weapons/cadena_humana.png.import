@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmb1vef2u8pgs"
-path="res://.godot/imported/contrato_oro.png-c513e5d3d705f90b046d96fe9c59bf10.ctex"
+uid="uid://iisttl85w0m7"
+path="res://.godot/imported/cadena_humana.png-a742547f207afb710083735a255b8db9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/weapons/contrato_oro.png"
-dest_files=["res://.godot/imported/contrato_oro.png-c513e5d3d705f90b046d96fe9c59bf10.ctex"]
+source_file="res://assets/sprites/weapons/cadena_humana.png"
+dest_files=["res://.godot/imported/cadena_humana.png-a742547f207afb710083735a255b8db9.ctex"]
 
 [params]
 

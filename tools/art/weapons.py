@@ -68,11 +68,13 @@ NOMINA = ["kkkkkkk", "kwwwwwk", "kwsssgk", "kwwwwwk", "kwsssgk", "kwwwwwk", "kkk
 SELLO = ["...kkk...", "...knk...", "...knk...", "..kkkkk..", ".knnnnnk.", "kkkkkkkkk", "krrrrrrrk", "kkkkkkkkk"]
 
 # --- Fumada Colgau
-CONTRATO = ["kkkkkkkk", "kwwwwwwk", "kwsssswk", "kwsssswk", "kwwwwwwk", "kwrrwwwk", "kwwrrrwk", "kkkkkkkk"]
+PANCARTA = ["kkkkkkkkkk", "kggggggggk", "kgwwgwwggk", "kgggggggGk", "kgwwwgwwgk", "kggggggggk", "kkkkkkkkkk",
+            "....kn....", "....kn....", "....kk...."]
 TODES = [".kkkkkkk.", "kwwwwwwwk", "kwwkkkwwk", "kwkwwwkwk", "kwkkkkkwk", "kwkwwwwwk", "kwwkkkwwk", ".kkkkkkk.",
          "..kk.....", "..k......"]
-OREJA = ["..kkkk..", ".keeeek.", "keekkeek", "kek..kek", "kek.kek.", "keek.k..", ".keek...", "..kek...", "...kk..."]
-SIGLAS = ["kkkkkkk", "kpwwwpk", "kpwpppk", "kpwwwpk", "kpppwpk", "kpwwwpk", "kkkkkkk"]
+CADENA = [".kkk..kkk..", "kgggkkgggk.", "kgkkgkgkkgk", "kgk.kgk.kgk", "kgkkgkgkkgk", ".kgggkkgggk", "..kkk..kkk."]
+ABEJA = ["..kk.kk...", ".kwwkwwk..", ".kwwkwwk..", "..kkkkkk..", ".kykykykk.", "kkykykykkk", ".kykykykk.",
+         "..kkkkkk.."]
 
 # --- Comunes
 COMISION = ["..kkkk...", ".kwccwk..", "kwcccck..", "kwcccck..", ".kwccwk..", "..kkkkk..", "......kk.", ".......kk"]
@@ -109,8 +111,8 @@ WEAPONS = {
     # Fumada Colgau
     "superilla": SUPERILLA, "maceton": MACETON, "megafono_verde": MEGAFONO, "zbe": ZBE,
     "marea_violeta": recolor(MAREA, {"g": "p", "w": "m"}), "superilla_total": SUPERILLA_TOTAL,
-    "contrato": CONTRATO, "contrato_oro": recolor(CONTRATO, {"w": "y", "s": "Y"}), "todes": TODES, "oreja": OREJA,
-    "siglas": SIGLAS,
+    "pancarta": PANCARTA, "pancarta_oro": recolor(PANCARTA, {"g": "y", "G": "Y", "n": "Y"}), "todes": TODES,
+    "cadena_humana": CADENA, "abeja": ABEJA,
     # Comunes (sin dueño): las que eran de alguien conservan su dibujo
     "humo": HUMO, "escrache": PUNO, "maleta": MALETA, "maleta_oro": recolor(MALETA, {"b": "y"}),
     "comision": COMISION,

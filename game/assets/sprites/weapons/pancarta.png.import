@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://gbm2wlia43lq"
-path="res://.godot/imported/contrato.png-bc86664418346335dc1cddd549e4a3d2.ctex"
+uid="uid://xs8436xw58d4"
+path="res://.godot/imported/pancarta.png-b7bfea2fface600fe44e41510ef32ffb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/weapons/contrato.png"
-dest_files=["res://.godot/imported/contrato.png-bc86664418346335dc1cddd549e4a3d2.ctex"]
+source_file="res://assets/sprites/weapons/pancarta.png"
+dest_files=["res://.godot/imported/pancarta.png-b7bfea2fface600fe44e41510ef32ffb.ctex"]
 
 [params]
 

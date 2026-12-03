@@ -182,21 +182,21 @@ Todo es sátira con apodos sobre posiciones y temas públicos; ningún nombre re
 
 La sátira va contra el político y sus posiciones públicas (alineamiento con gobiernos y líderes extranjeros, su trayectoria en cargos públicos), nunca contra ninguna religión ni pueblo: nada de símbolos religiosos ni estereotipos.
 
-#### Fumada Colgau (La Transversal)
+#### Fumada Colgau (La Activista)
 
 | Arma | Tipo | Parodia de |
 |---|---|---|
-| Reforma laboral (inicial) | proyectil al más cercano (bumerán) | la reforma laboral y los fijos discontinuos |
+| ¡Stop desahucios! (inicial) | proyectil al más cercano (bumerán) | su etapa de activista contra los desahucios, pancarta verde en mano |
 | Superilla | charcos | las supermanzanas y el urbanismo táctico |
-| Macetones | minas | los macetones y bloques en las calles |
-| ¡Sí se puede! | anillos | el lema que sobrevive a todas las siglas |
-| Todos y todas | proyectil hacia delante y hacia atrás | el lenguaje inclusivo del feminismo institucional |
-| Proceso de escucha | aura que ralentiza | los procesos de escucha y los discursos largos |
-| Sopa de siglas | órbita | las marcas cambiantes de su espacio político |
+| Macetones | minas | los macetones y bloques de hormigón pintados en las calles |
+| ¡Sí se puede! | anillos | el grito de las sentadas contra los desahucios, llevado al ayuntamiento |
+| Todos y todas | proyectil hacia delante y hacia atrás | el femenino genérico de su alcaldía feminista |
+| Sentada en el portal | aura que ralentiza | las sentadas y cadenas de brazos ante los portales |
+| Disfraz de abeja | órbita | el disfraz de abeja de sus protestas de activista |
 
 | Arma al máximo | + Compañera | → Fusión | Qué hace |
 |---|---|---|---|
-| Reforma laboral | Proceso de escucha | **Diálogo social** | cuatro contratos firmados por todas las partes, a la ida y a la vuelta; cada uno que vuelve te cura. |
+| ¡Stop desahucios! | Sentada en el portal | **Obra social** | cuatro pancartas que lo atraviesan todo a la ida y a la vuelta; cada una que vuelve te da techo y te cura. |
 | Superilla | Macetones | **Zona de bajas emisiones** | aura amplia: dentro se va a paso de peatón y se muerde la mitad. |
 | ¡Sí se puede! | Todos y todas | **Marea violeta** | cuatro gritos en violeta que crecen hasta media pantalla. |
 

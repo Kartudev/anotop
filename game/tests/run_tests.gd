@@ -1252,7 +1252,7 @@ func test_performance_evolved() -> void:
 	w.weapons.clear()
 	for id in ["caos_ferroviario", "falcon_presidencial", "ganamos_las_elecciones", "caja_b", "la_foto_del_yate",
 			"santiago_y_cierra", "sanfermines", "superilla_total", "moratoria_hotelera", "crucero_por_las_rias",
-			"dialogo_social", "toma_de_posesion", "comision_de_investigacion", "marea_violeta"]:
+			"obra_social", "toma_de_posesion", "comision_de_investigacion", "marea_violeta"]:
 		w.add_weapon(id)
 	for i in 600:
 		w.spawn_enemy(["troll", "tertuliano", "cacique"][i % 3], Vector2.RIGHT.rotated(i * 0.7) * (50.0 + i * 0.5), 400.0)

@@ -1,0 +1,18 @@
+{
+  "id": "disfraz_de_abeja",
+  "name": "Disfraz de abeja",
+  "description": "Abejas de sus tiempos de activista disfrazada que zumban a tu alrededor y pican al que se acerca. Del enjambre al despacho.",
+  "owner": "fumada_colgau",
+  "order": 7,
+  "icon": "res://assets/sprites/weapons/abeja.png",
+  "sprite": "res://assets/sprites/weapons/abeja.png",
+  "kind": "orbit",
+  "base": {"damage": 9, "cooldown": 2.2, "duration": 3.0, "amount": 2, "radius": 34, "rot_speed": 220, "area": 1.0, "hit_interval": 0.5, "knockback": 25},
+  "levels": [
+    {"amount": 1, "desc": "+1 abeja"},
+    {"damage": 5, "desc": "+5 daño"},
+    {"duration": 1.0, "radius": 8, "desc": "Zumban más rato y más amplio"},
+    {"amount": 1, "desc": "+1 abeja"},
+    {"cooldown": -1.0, "damage": 5, "desc": "Enjambre continuo: casi sin descanso, +5 daño"}
+  ]
+}

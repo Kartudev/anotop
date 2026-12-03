@@ -1,7 +1,7 @@
 {
   "id": "todos_y_todas",
   "name": "Todos y todas",
-  "description": "Cada frase sale por duplicado, hacia delante y hacia atrás, y atraviesa a varios. Todos, todas y todes.",
+  "description": "Cada frase sale por duplicado, hacia delante y hacia atrás, y atraviesa a varios. Vecinos y vecinas, o mejor: vecinas a secas.",
   "owner": "fumada_colgau",
   "order": 5,
   "icon": "res://assets/sprites/weapons/todes.png",
