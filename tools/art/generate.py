@@ -1006,6 +1006,8 @@ def main():
     title_logo().save(os.path.join(ASSETS, "ui", "title.png"))
     import survivors  # noqa: E402  (sprites de campo, armas, papeletas, fases)
     survivors.main()
+    import objetos  # noqa: E402  (objetos del mapa y rompibles)
+    objetos.main()
     print("ok:", len(CHARACTERS), "personajes,", len(ENEMIES), "enemigos,", len(BACKGROUNDS), "fondos,", len(ICONS), "iconos")
 
 
