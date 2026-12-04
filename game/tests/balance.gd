@@ -1,6 +1,6 @@
 extends SceneTree
 ## Informe de equilibrio (no es un test, no falla):
-##   godot --headless --path game --script res://tests/balance.gd [-- --secs=600 --seeds=2 --char=perro_farsez]
+##   godot --headless --path game --script res://tests/balance.gd [-- --secs=600 --seeds=2 --seed0=100 --char=perro_farsez]
 ##     --stage=<fase>            juega ese mapa (por defecto el primero)
 ##     --meta=<compras>          con todas las mejoras permanentes compradas n veces
 ##     --meta=vida:2,dano:1...   o con esas compras concretas
@@ -18,6 +18,7 @@ func _initialize() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	var secs := int(args.get("secs", 600))
 	var seeds := int(args.get("seeds", 1))
+	var seed0 := int(args.get("seed0", 100))
 	var db := GameData.new().load_all()
 	var stage := str(args.get("stage", db.stage_list()[0]["id"]))
 	var meta := {}
@@ -38,8 +39,8 @@ func _initialize() -> void:
 			continue
 		for s in seeds:
 			var w := World.new()
-			w.setup(db, str(ch["id"]), stage, 100 + s, meta)
-			print("%s (semilla %d)" % [ch["id"], 100 + s])
+			w.setup(db, str(ch["id"]), stage, seed0 + s, meta)
+			print("%s (semilla %d)" % [ch["id"], seed0 + s])
 			print("   min  vivos  máx  nivel  vida  bajas  papeletas  recicl.  ms/tick  ms máx")
 			var peak := 0
 			var acc_us := 0

@@ -404,11 +404,13 @@ func _draw_fx() -> void:
 				var o := f.pts[0]
 				var dir := f.pts[1]
 				var reach := f.pts[2].x
-				var half := f.pts[2].y
-				var poly := PackedVector2Array([o])
-				for k in 9:
-					poly.append(o + dir.rotated(-half + 2.0 * half * k / 8.0) * reach * (1.15 - 0.15 * a))
-				draw_colored_polygon(poly, Color(UI.C_PAPER, 0.28 * a))
+				# más de media vuelta pliega el polígono (falla la triangulación)
+				var half := minf(f.pts[2].y, PI * 0.97)
+				if reach >= 1.0 and not dir.is_zero_approx():
+					var poly := PackedVector2Array([o])
+					for k in 9:
+						poly.append(o + dir.rotated(-half + 2.0 * half * k / 8.0) * reach * (1.15 - 0.15 * a))
+					draw_colored_polygon(poly, Color(UI.C_PAPER, 0.28 * a))
 				for k in 7:
 					var q := o + dir.rotated(-half + 2.0 * half * fmod(k * 0.37 + f.t0, 1.0)) * reach * (1.0 - a * 0.6 + 0.1 * k / 7.0)
 					draw_rect(Rect2(q.floor(), Vector2(3, 2)), Color(UI.C_PAPER, a))

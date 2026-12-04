@@ -16,7 +16,7 @@
     {"id": "velocidad",   "stat": "move_speed", "name": "Coche oficial",        "description": "+25 % de velocidad de movimiento por compra."},
     {"id": "recogida",    "stat": "pickup",     "name": "Red clientelar",       "description": "+25 % de radio para atraer papeletas por compra."},
     {"id": "votos",       "stat": "growth",     "name": "Cocina demoscópica",   "description": "+25 % de votos (experiencia) por compra."},
-    {"id": "suerte",      "stat": "luck",       "name": "Enchufe",              "description": "+25 % de suerte por compra: más cafés, folletos y premios al tumbar enemigos."},
+    {"id": "suerte",      "stat": "luck",       "name": "Enchufe",              "description": "+25 % de suerte por compra: caen más objetos y las urnas dan más mejoras."},
     {"id": "regeneracion", "stat": "recovery",  "name": "Tila institucional",   "description": "+25 % a toda curación (cafés, tortillas, regeneración) por compra."}
   ],
   "max_level": 8,
