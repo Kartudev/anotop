@@ -7,6 +7,7 @@ extends SceneTree
 ## del jugador (opciones y progreso van a archivos aparte).
 
 var out := "user://tour"
+var only_menus := false  # --corto: un solo candidato y una sola partida
 const CHARS := ["perro_farsez", "almendro_trunez_frijol", "sanvago_abrahamscal", "fumada_colgau"]
 const MAPS := ["las_calles", "campana", "la_moncloa"]
 
@@ -15,6 +16,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
+		elif a == "--corto":
+			only_menus = true
 	DirAccess.make_dir_recursive_absolute(out)
 	_run.call_deferred()
 
@@ -56,6 +59,20 @@ func _run() -> void:
 	opts.open()
 	await _shot("03_opciones")
 	opts.close()
+	var cloud = _find(menu, "CloudPanel")
+	if cloud:
+		cloud.open()
+		await _shot("03b_nube")
+		cloud.close()
+
+	change_scene_to_file("res://scenes/achievements.tscn")
+	await _shot("13_logros", 30)
+	var ach := current_scene
+	for k in ach._tabs.keys():
+		if k == "":
+			continue
+		ach._set_filter(k)
+		await _shot("13_logros_%s" % (k if k != "_pending" else "pendientes"), 5)
 
 	change_scene_to_file("res://scenes/shop.tscn")
 	await _shot("04_tienda", 30)
@@ -66,6 +83,8 @@ func _run() -> void:
 	await _shot("05b_mapas_abiertos", 30)
 
 	for i in CHARS.size():
+		if only_menus:
+			break
 		sess.choose(CHARS[i], "las_calles")
 		change_scene_to_file("res://scenes/character_select.tscn")
 		await process_frame
@@ -77,13 +96,17 @@ func _run() -> void:
 
 	# partida en cada mapa, con cada candidato
 	sess.dev_god = true
-	for m in MAPS.size():
+	for m in (1 if only_menus else MAPS.size()):
 		for i in CHARS.size():
 			if m > 0 and i != m and not (m == 2 and i == 3):
+				continue
+			if only_menus and i > 0:
 				continue
 			sess.choose(CHARS[i], MAPS[m])
 			change_scene_to_file("res://scenes/game.tscn")
 			await _shot("07_partida_%s_%s" % [MAPS[m], CHARS[i]], 150)
+			# la primera enseña la elección del arma inicial; las demás la eligen solas
+			sess.dev_autopick = true
 
 	# partida cargada: minuto 7, armas al máximo
 	sess.choose("sanvago_abrahamscal", "las_calles")
@@ -91,6 +114,7 @@ func _run() -> void:
 	change_scene_to_file("res://scenes/game.tscn")
 	await _shot("08_partida_minuto7", 300)
 	sess.dev_start_time = 0.0
+	sess.dev_autopick = false
 	var game := current_scene
 	game.world.drop_pickup("tortilla", game.world.ppos + Vector2(60, 30))
 	game.world.drop_pickup("comision", game.world.ppos + Vector2(-60, 30))

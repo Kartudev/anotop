@@ -22,4 +22,5 @@ web/*
 !web/_headers
 !web/.assetsignore
 !web/privacidad.html
+!web/og.png
 build/

@@ -153,14 +153,19 @@ func _row(a: Dictionary) -> Control:
 	var ib := UI.panel(Color(UI.C_BG, 0.9), UI.C_BORDER, 2)
 	ib.position = Vector2(4, 4)
 	ib.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ic := UI.image(str(a.get("icon", "")), 1)
+	var ic := UI.image(str(a.get("icon", "")), 1, 16)
 	ic.custom_minimum_size = Vector2(16, 16)
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	if not done:
 		ic.modulate = Color(1, 1, 1, 0.55)
 	ib.add_child(ic)
 	p.add_child(ib)
-	var nm := UI.fit_label(str(a["name"]), COL_W - 120, 1, UI.C_GOLD if done else UI.C_TEXT)
+	var goal := int(a["goal"])
+	var cur := Meta.ach_progress(a)
+	var cnt_txt := "HECHO" if done else _value(str(a["stat"]), cur) + "/" + _value(str(a["stat"]), goal)
+	# el nombre usa todo el ancho que deja el contador (6 px por carácter)
+	var nm := UI.fit_label(str(a["name"]), COL_W - 28 - 4 - 6 * cnt_txt.length() - UI.S2, 1, UI.C_GOLD if done else UI.C_TEXT)
+	nm.tooltip_text = str(a["name"])
 	nm.position = Vector2(28, 3)
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(nm)
@@ -169,8 +174,6 @@ func _row(a: Dictionary) -> Control:
 	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	desc.tooltip_text = str(a["desc"])
 	p.add_child(desc)
-	var goal := int(a["goal"])
-	var cur := Meta.ach_progress(a)
 	if done:
 		var st := UI.label("HECHO", false, UI.C_GOLD)
 		st.position = Vector2(COL_W - 90, 3)

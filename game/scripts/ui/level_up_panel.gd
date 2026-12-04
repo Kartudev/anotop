@@ -182,7 +182,7 @@ func _option(i: int, c: Dictionary) -> Button:
 	var frame := UI.panel(UI.C_BG, InfoCards.C_LIMIT if limit else (UI.C_GOLD if evo else UI.C_BORDER), 4)
 	frame.custom_minimum_size = Vector2(40, 40)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var img := UI.image(str(c.get("icon", "")), 3)
+	var img := UI.image(str(c.get("icon", "")), 3, 32)
 	img.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	img.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	frame.add_child(img)

@@ -289,7 +289,7 @@ func _weapon_blurb(db: GameData, wid: String, w: int, synergy := false) -> Contr
 	v.add_theme_constant_override("separation", 1)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", UI.S1)
-	top.add_child(UI.image(str(d.get("icon", "")), 1))
+	top.add_child(UI.image(str(d.get("icon", "")), 1, 14))
 	top.add_child(UI.label(str(d["name"]), false, UI.C_GOLD))
 	var tags: Array = [InfoText.mechanic_name(d)]
 	if InfoText.is_common(d):

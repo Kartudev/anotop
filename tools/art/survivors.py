@@ -332,6 +332,10 @@ def main():
     fdir = os.path.join(ASSETS, "sprites", "field")
     for cid in CHARACTERS:
         field_sprite(char_field_spec(cid)).save(os.path.join(fdir, f"{cid}.png"))
+        # busto de 14x14 (primer fotograma) para los logros del candidato
+        from PIL import Image
+        Image.open(os.path.join(fdir, f"{cid}.png")).crop((1, 0, 15, 14)).save(
+            os.path.join(ASSETS, "icons", f"cand_{cid}.png"))
     for eid, spec in FIELD_ENEMIES.items():
         field_sprite(spec).save(os.path.join(fdir, f"{eid}.png"))
     for pid, rows in PROJ.items():

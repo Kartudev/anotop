@@ -3,7 +3,8 @@ extends Control
 ## Aviso de logro conseguido (Meta.achieved): una ficha pequeña que entra por la
 ## derecha bajo el marcador (no tapa el centro de la pantalla), dura unos
 ## segundos y se va. Si llegan varios, salen en cola, uno detrás de otro. Sigue
-## funcionando con el juego en pausa (urnas, subidas de nivel) y en los menús.
+## funcionando en los menús; con el juego en pausa (urnas, subidas de nivel)
+## espera escondido hasta que se vuelve a jugar.
 ## La monta el autoload UI en su capa superior.
 
 const W := 196
@@ -45,6 +46,11 @@ func _next() -> void:
 func _process(delta: float) -> void:
 	if _card == null:
 		return
+	# con una ventana de partida abierta (pausa, subida de nivel, urna) el aviso
+	# espera escondido: taparía la ficha de la ventana. Sale al volver al juego.
+	_card.visible = not get_tree().paused
+	if not _card.visible:
+		return
 	_t -= delta
 	if _t <= 0.0:
 		var c := _card
@@ -60,7 +66,7 @@ func _build(def: Dictionary) -> Control:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.size = Vector2(W, H)
 	p.add_theme_stylebox_override("panel", UI.box(Color(UI.C_BG, 0.92), UI.C_GOLD, 1, 2))
-	var ic := UI.image(str(def.get("icon", "")), 1)
+	var ic := UI.image(str(def.get("icon", "")), 1, 16)
 	ic.position = Vector2(4, 7)
 	ic.custom_minimum_size = Vector2(16, 16)
 	ic.size = Vector2(16, 16)

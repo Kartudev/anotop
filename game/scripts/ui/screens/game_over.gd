@@ -59,7 +59,8 @@ func _ready() -> void:
 	ch_row.position = Vector2(136, 168)
 	ch_row.add_theme_constant_override("separation", UI.S1)
 	ch_row.add_child(UI.image(str(cur.get("icon", "")), 1))
-	ch_row.add_child(UI.label("+%d %s" % [int(r.get("commissions", 0)), str(cur.get("name", "Comisiones")).to_lower()], false, UI.C_GOLD))
+	var got := int(r.get("commissions", 0))
+	ch_row.add_child(UI.label("+%d %s" % [got, str(cur.get("singular", "comisión")) if got == 1 else str(cur.get("name", "Comisiones")).to_lower()], false, UI.C_GOLD))
 	ch_row.add_child(UI.label("· en la cartera: %d" % int(r.get("commissions_total", Meta.commissions)), false, UI.C_DIM))
 	add_child(ch_row)
 	var unlocked: Array = r.get("unlocked", [])
@@ -100,7 +101,7 @@ func _ready() -> void:
 		var h := HBoxContainer.new()
 		var f := Control.new()
 		f.custom_minimum_size = Vector2(14, 12)
-		f.add_child(UI.image(str(wd.get("icon", "")), 1))
+		f.add_child(UI.image(str(wd.get("icon", "")), 1, 14))
 		h.add_child(f)
 		var nm := UI.label(str(wd.get("name", id)), false, UI.C_TEXT)
 		nm.custom_minimum_size.x = 150

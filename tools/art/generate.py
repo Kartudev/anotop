@@ -11,6 +11,7 @@ Uso (desde la raíz del repo):  python tools/art/generate.py
 - Arte del modo survivors (campo, armas, papeletas, fases): ver survivors.py
 - Armas nuevas y fusiones: ver weapons.py
 - Trenes (locomotora, vagones, vías, explosión): ver trenes.py
+- Icono del proyecto (favicon) y og.png para compartir el enlace: ver web.py
 
 Todo es ficticio: arquetipos caricaturescos, ningún retrato de personas reales.
 Requiere Pillow.
@@ -1181,6 +1182,8 @@ def main():
     mapas.main()
     import ui  # noqa: E402  (marcos 9-slice y candado de la interfaz)
     ui.main()
+    import web  # noqa: E402  (icono del proyecto/favicon y og.png para compartir)
+    web.main()
     print("ok:", len(CHARACTERS), "personajes,", len(ENEMIES), "enemigos,", len(BACKGROUNDS), "fondos,", len(ICONS), "iconos")
 
 

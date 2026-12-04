@@ -46,7 +46,8 @@ func _ready() -> void:
 	body.add_child(note)
 	if cloud != null:
 		var cb := UI.button("Guardado en la nube…", func(): cloud.open(), 150, "GhostButton")
-		cb.position = Vector2(body.size.x - 150, 238)
+		# en la línea de «Se guardan en este dispositivo», que es de lo que trata
+		cb.position = Vector2(body.size.x - 150, 261)
 		body.add_child(cb)
 
 

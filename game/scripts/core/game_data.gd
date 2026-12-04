@@ -905,7 +905,7 @@ func _build_achievements() -> Array:
 				var gid := ("_%d" % int(t.get("goal", 1))) if int(t.get("goal", 1)) > 1 else ""
 				out.append({"id": "cand_" + stat.replace(":", "_") + gid, "cat": str(t.get("cat", "candidatos")), "character": cid,
 					"name": str(t.get("names", {}).get(sid, t.get("name", ""))).format(f), "desc": str(t.get("desc", "")).format(f),
-					"stat": stat, "goal": int(t.get("goal", 1)), "icon": str(t.get("icon", ch.get("sprite", "")))})
+					"stat": stat, "goal": int(t.get("goal", 1)), "icon": str(t.get("icon", _cand_icon(cid, ch)))})
 	for st in stage_list():
 		var sid := str(st["id"])
 		for t in achievements.get("per_stage", []):
@@ -925,6 +925,13 @@ func _build_achievements() -> Array:
 
 
 ## 12345 -> "12.345"
+## Icono de los logros de un candidato: su busto (assets/icons/cand_<id>.png,
+## de tools/art/survivors.py); si no está, su sprite de campo.
+static func _cand_icon(cid: String, ch: Dictionary) -> String:
+	var p := "res://assets/icons/cand_%s.png" % cid
+	return p if ResourceLoader.exists(p) else str(ch.get("sprite", ""))
+
+
 static func _thousands(n: int) -> String:
 	var s := str(absi(n))
 	var out := ""

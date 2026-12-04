@@ -79,7 +79,7 @@ jobs:
       - name: Revisar web/ antes de publicar
         run: |
           set -euo pipefail
-          unexpected=$(find web -type f ! -name 'index.html' ! -name 'index.js' ! -name 'index.pck'             ! -name 'index.*.worklet.js' ! -name 'index.png' ! -name 'index.icon.png'             ! -name 'index.apple-touch-icon.png' ! -name '_headers' ! -name '.assetsignore'             ! -name 'privacidad.html' -print)
+          unexpected=$(find web -type f ! -name 'index.html' ! -name 'index.js' ! -name 'index.pck'             ! -name 'index.*.worklet.js' ! -name 'index.png' ! -name 'index.icon.png'             ! -name 'index.apple-touch-icon.png' ! -name '_headers' ! -name '.assetsignore'             ! -name 'privacidad.html' ! -name 'og.png' -print)
           if [ -n "$unexpected" ]; then echo "Archivos inesperados en web/:"; echo "$unexpected"; exit 1; fi
           grep -q "Content-Security-Policy: default-src 'self'; script-src" web/_headers
 

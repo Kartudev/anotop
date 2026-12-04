@@ -292,7 +292,7 @@ static func _header(icon: String, title: String, sub: String, width: int, color:
 	h.add_theme_constant_override("separation", UI.S2)
 	var f := UI.panel(UI.C_PANEL, UI.C_BORDER, 2)
 	f.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	f.add_child(UI.image(icon, 2))
+	f.add_child(UI.image(icon, 2, 26))
 	h.add_child(f)
 	var t := VBoxContainer.new()
 	t.add_theme_constant_override("separation", 1)
