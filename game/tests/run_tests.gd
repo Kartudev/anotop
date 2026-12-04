@@ -24,6 +24,7 @@ func _initialize() -> void:
 	test_new_mechanics()
 	test_yacht_phases()
 	test_borrowed_vote()
+	test_enemy_facing()
 	test_train_delays()
 	test_bounce()
 	test_chain()
@@ -422,6 +423,44 @@ func test_borrowed_vote() -> void:
 	w3.charm_enemy(0, w3.weapons[0], 9.0)
 	w3.step(1.0 / 60.0, Vector2.ZERO)
 	check(w3.shots.size() == 1 and w3.shots[0].vel.normalized().dot(Vector2.RIGHT) > 0.99, "charm: la papeleta va al siguiente sin convencer")
+
+
+## Los enemigos miran hacia donde caminan (regresión: desde el arma de Frijol
+## iban al revés). El sprite mira a la derecha y la vista lo voltea al ir a la
+## izquierda. Todos los tipos (jefes incluidos) en los 3 mapas, y el convencido
+## que va a por un rival alejándose del jugador.
+func test_enemy_facing() -> void:
+	for st in db.stage_list():
+		var w := World.new()
+		_worlds.append(w)
+		w.setup(db, "perro_farsez", str(st["id"]), 1)
+		quiet(w)
+		w.god = true
+		w.weapons.clear()
+		var bad: Array[String] = []
+		for t in w.etypes.size():
+			if w.type_breakable[t] == 1:
+				continue
+			var tid := str(w.etypes[t]["id"])
+			for side in [-1.0, 1.0]:
+				w.e_count = 0
+				w.type_speed[t] = 40.0
+				var i := w.spawn_enemy(tid, w.ppos + Vector2(120.0 * side, 10.0))
+				var x0 := w.e_pos[i].x
+				run(w, 0.25)
+				var walks_left := w.e_pos[i].x < x0
+				if w.enemy_flipped(i) != walks_left:
+					bad.append("%s %s" % [tid, "der" if side > 0 else "izq"])
+		check(bad.is_empty(), "mirada: en %s cada enemigo mira hacia donde camina %s" % [st["id"], bad])
+	# convencido: va a por el rival de su derecha aunque el jugador quede a su izquierda
+	var wc := still_world("prestame_tu_voto", [Vector2(60, 0), Vector2(160, 0)])
+	wc.weapons[0]._cd = 999.0
+	wc.type_speed.fill(30.0)
+	wc.charm_enemy(0, wc.weapons[0], 9.0)
+	var x1 := wc.e_pos[0].x
+	run(wc, 0.25)
+	check(wc.e_pos[0].x > x1 and not wc.enemy_flipped(0), "mirada: el convencido mira al rival que embiste (a la derecha)")
+	check(wc.enemy_flipped(1), "mirada: el rival sin convencer mira al jugador (a la izquierda)")
 
 
 ## Trenes: uno cada 3 s; en cada salida, UNA tirada: 10 % +5 s, 25 % +3 s,

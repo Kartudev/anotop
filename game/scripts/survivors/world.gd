@@ -31,6 +31,9 @@ const SPAWN_MAX := 440.0
 const MAX_NUMBERS := 48
 ## Vecinos que mira cada enemigo para no amontonarse (la mitad de ellos por tick).
 const SEPARATION_CHECKS := 4
+## Margen horizontal (px hasta el objetivo) para darse la vuelta: evita que
+## parpadee el que está justo encima o debajo del jugador.
+const FACE_DEADZONE := 2.0
 const GEM_SPEED := 240.0
 ## Pasado el tope de papeletas, las que estén a más de esto del jugador (fuera de
 ## la pantalla de 640x360) se reciclan donde cae el enemigo.
@@ -221,6 +224,10 @@ var _detonate: Array = []  # [posición, índice de arma] por estallar
 ## (si ya pasó, no se mira nada).
 var e_charm := PackedFloat32Array()
 var e_charmw := PackedInt32Array()
+## Hacia dónde camina cada enemigo: 1 = a la izquierda (la vista voltea el
+## sprite, que mira a la derecha). Sale de hacia dónde quiere ir (jugador,
+## señuelo o rival si está convencido), no del empujón de los golpes.
+var e_face := PackedByteArray()
 var charm_until := 0.0
 var _charmed := PackedInt32Array()
 var _threats := PackedInt32Array()
@@ -974,6 +981,7 @@ func spawn_enemy(type_id: String, pos: Vector2, hp_mult := 1.0, elite := false) 
 		e_markw.resize(cap)
 		e_charm.resize(cap)
 		e_charmw.resize(cap)
+		e_face.resize(cap)
 	var el := _elite_cfg
 	if type_breakable[t] == 1:
 		hp_mult = 1.0
@@ -1005,6 +1013,7 @@ func spawn_enemy(type_id: String, pos: Vector2, hp_mult := 1.0, elite := false) 
 	e_markw[i] = -1
 	e_charm[i] = 0.0
 	e_charmw[i] = -1
+	e_face[i] = 1 if pos.x > ppos.x else 0  # nace mirando al jugador
 	_uid += 1
 	e_uid[i] = _uid
 	if i == e_count:
@@ -1370,6 +1379,11 @@ func _update_enemies(dt: float) -> void:
 				gd = sqrt(ld2)
 				break
 		if gd > 0.5:
+			# mira hacia donde va (con margen: justo encima/debajo no tiembla)
+			if go.x < -FACE_DEADZONE:
+				e_face[i] = 1
+			elif go.x > FACE_DEADZONE:
+				e_face[i] = 0
 			var sp := type_speed[et] * speed_mult
 			if e_slow_until[i] > time:
 				sp *= 1.0 - e_slow[i]
@@ -1449,6 +1463,13 @@ func _barrier_blocks(attacker: int) -> bool:
 	return false
 
 
+## Si el sprite del enemigo i se dibuja volteado (lo usa WorldView): el sprite
+## mira a la derecha (tools/art/survivors.py) y se voltea cuando camina hacia
+## la izquierda. Los rompibles no se voltean nunca.
+func enemy_flipped(i: int) -> bool:
+	return e_face[i] == 1 and type_breakable[e_type[i]] == 0
+
+
 func _compact_enemies() -> void:
 	if not _dead_any:
 		return
@@ -1474,6 +1495,7 @@ func _compact_enemies() -> void:
 				e_markw[j] = e_markw[i]
 				e_charm[j] = e_charm[i]
 				e_charmw[j] = e_charmw[i]
+				e_face[j] = e_face[i]
 			j += 1
 	e_count = j
 

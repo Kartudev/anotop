@@ -769,7 +769,6 @@ func _draw_enemies(view: Rect2) -> void:
 	var grow := view.grow(32)
 	var anim := int(w.time * 6.0)
 	var frozen := w.freeze_t > 0.0
-	var px := w.ppos.x
 	var marks := w.marks_active > 0
 	var charms := w.charm_until > w.time
 	var n := 0
@@ -793,7 +792,7 @@ func _draw_enemies(view: Rect2) -> void:
 		var sz := Vector2(fw, fh) * sc
 		var dst := Rect2((p - Vector2(sz.x * 0.5, sz.y - 6.0 * sc)).floor(), sz)
 		var charmed := charms and w.e_charm[i] > w.time
-		if charmed == (px < p.x) and w.type_breakable[t] == 0:  # mira hacia el jugador (el convencido, al revés)
+		if w.enemy_flipped(i):
 			# Ancho negativo = volteo en el sitio: Godot dibuja en la misma x.
 			dst.size.x = -sz.x
 		var mod := Color.WHITE
