@@ -103,9 +103,10 @@ func _ready() -> void:
 ## Atajos de desarrollo (argumentos tras "--"):
 ##   --start=<personaje>   empieza partida directamente (--stage=<fase> opcional)
 ##   --time=<s>            empieza en ese segundo de la fase (oleadas más duras)
-##   --autopick            elige sola la primera mejora al subir de nivel
+##   --autopick            elige sola el arma inicial (la emblemática si sale) y la
+##                         primera mejora al subir de nivel
 ##   --god                 el jugador no recibe daño
-##   --weapons=<id[:nivel],...>  empieza con esas armas (en vez de la inicial)
+##   --weapons=<id[:nivel],...>  empieza con esas armas (sin elegir arma inicial)
 ##   --passives=<id[:nivel],...> empieza con esas pasivas
 ##   --drop=<id,...>       suelta esos objetos del mapa alrededor del jugador
 ##   --levels=<n>          empieza con n subidas de nivel pendientes

@@ -108,6 +108,11 @@ var level := 1
 var xp := 0.0
 var xp_next := 5
 var pending_levels := 0
+## Arma inicial a elegir: con true (antes de setup), la partida no empieza con
+## el arma fija del personaje ("start_weapon") sino que deja en start_options
+## las opciones de start_choices() hasta que se llame a pick_start().
+var choose_start := false
+var start_options: Array = []
 var weapons: Array[Weapon] = []
 var passives: Dictionary = {}  # id -> nivel
 var kills := 0
@@ -462,7 +467,10 @@ func setup(data: GameData, character_id: String, stage_id: String, seed_value :=
 	_recompute_stats()
 	hp = float(stats["max_hp"])
 	xp_next = db.xp_for_level(1)
-	add_weapon(str(character["start_weapon"]))
+	if choose_start:
+		start_options = start_choices()
+	else:
+		add_weapon(str(character["start_weapon"]))
 	director = WaveDirector.new(stage, self)
 	max_enemies = director.max_enemies()
 	# la urna entrega primero la ultra fusión y, si no, una fusión disponible
@@ -753,6 +761,52 @@ func build_choices() -> Array:
 			c["new"] = false
 			out.append(c)
 	return out
+
+
+## Opciones de arma inicial, al azar en cada partida (con la semilla del mundo):
+## progression.start_choices.own armas específicas del personaje (2) y .common
+## comunes (1), en ese orden. Mismo formato que build_choices ("type": "weapon",
+## nivel 1, nueva) más "start": true.
+func start_choices() -> Array:
+	var cfg: Dictionary = db.progression.get("start_choices", {})
+	var own: Array = own_weapons()
+	var common: Array = db.common_weapons()
+	var picks: Array = _pick_some(own, int(cfg.get("own", 2))) + _pick_some(common, int(cfg.get("common", 1)))
+	var out: Array = []
+	for id in picks:
+		var d: Dictionary = db.weapons[id]
+		out.append({"type": "weapon", "id": id, "level": 1, "new": true, "start": true, "name": str(d["name"]),
+			"desc": str(d["description"]), "icon": str(d.get("icon", ""))})
+	return out
+
+
+## `n` elementos distintos al azar de `pool` (con rng).
+func _pick_some(pool: Array, n: int) -> Array:
+	var rest := pool.duplicate()
+	var out: Array = []
+	while out.size() < n and not rest.is_empty():
+		out.append(rest.pop_at(rng.randi_range(0, rest.size() - 1)))
+	return out
+
+
+## Empieza con el arma inicial `id` (una de start_options; si no lo es, la
+## primera). Sin opciones pendientes no hace nada.
+func pick_start(id: String) -> void:
+	if start_options.is_empty():
+		return
+	var ok := start_options.any(func(c): return str(c["id"]) == id)
+	add_weapon(id if ok else str(start_options[0]["id"]))
+	start_options.clear()
+
+
+## Regla simple de bots y autoelección: el arma emblemática del personaje
+## ("start_weapon") si sale; si no, la primera específica ofrecida.
+func auto_start_id() -> String:
+	var fav := str(character.get("start_weapon", ""))
+	for c in start_options:
+		if str(c["id"]) == fav:
+			return fav
+	return str(start_options[0]["id"]) if not start_options.is_empty() else ""
 
 
 ## Huecos de arma de esta partida (progression.max_weapons menos los quitados

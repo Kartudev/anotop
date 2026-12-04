@@ -4,6 +4,7 @@
   "xp_step": 7,
   "xp_quad": 0.6,
   "choices": 3,
+  "start_choices": {"own": 2, "common": 1},
   "owned_weight": 4,
   "weapon_weight": 2,
   "common_weight": 0.35,

@@ -1,6 +1,7 @@
 class_name LevelUpPanel
 extends Control
 ## Elección de mejora al subir de nivel (el juego queda en pausa mientras).
+## También la del arma inicial al empezar la partida (open_start).
 ## A la izquierda las opciones; a la derecha, la ficha de la que señales
 ## (InfoCards.choice: qué cambia, stats antes » después, mecánica y qué te falta
 ## para sus fusiones). Se señala igual que en la pausa: pasando el ratón, con el
@@ -30,6 +31,7 @@ var _shown := -1  # opción cuya ficha se ve
 var _armed := -1  # opción tocada una vez con el dedo (el siguiente toque la elige)
 var _touch := false  # la última pulsación fue con el dedo
 var _ctx := {}
+var _start := false  # eligiendo el arma inicial
 
 
 func _ready() -> void:
@@ -67,8 +69,20 @@ func _ready() -> void:
 
 
 func open(level: int, choices: Array) -> void:
-	_choices = choices
+	_start = false
 	_title.text = "¡Nivel %d!" % level
+	_fill(choices)
+
+
+## Elección del arma inicial: 2 específicas del candidato y 1 común.
+func open_start(choices: Array) -> void:
+	_start = true
+	_title.text = "Elige tu arma inicial"
+	_fill(choices)
+
+
+func _fill(choices: Array) -> void:
+	_choices = choices
 	_ctx = InfoText.build_context(w) if w else {}
 	for c in _box.get_children():
 		_box.remove_child(c)
@@ -112,7 +126,8 @@ func _hint() -> void:
 		_sub.text = "Toca otra vez «%s» para elegirla" % str(_choices[_armed].get("name", ""))
 		_sub.add_theme_color_override("font_color", UI.C_GOLD)
 	else:
-		_sub.text = "Toca una para ver qué hace; otra vez para elegirla" if _touch else "Elige una mejora · pasa por encima para ver qué cambia"
+		var what := "Dos propias y una común" if _start else "Elige una mejora"
+		_sub.text = "Toca una para ver qué hace; otra vez para elegirla" if _touch else what + " · pasa por encima para ver qué hace"
 		_sub.remove_theme_color_override("font_color")
 
 
@@ -182,6 +197,8 @@ func _option(i: int, c: Dictionary) -> Button:
 		tag = "¡ULTRA FUSIÓN!"
 	elif evo:
 		tag = "¡Fusión!"
+	elif c.get("start", false):
+		tag = "Común" if InfoText.is_common((w.db if w else Database.data).weapons.get(str(c.get("id", "")), {})) else "Propia"
 	elif c.get("new", false):
 		tag = "¡Nuevo!" if c.get("type") == "passive" else "¡Arma nueva!"
 	elif int(c.get("level", 0)) > 0:

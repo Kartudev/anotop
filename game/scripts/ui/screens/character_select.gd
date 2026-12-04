@@ -245,7 +245,7 @@ func _weapons_section(db: GameData, id: String, ch: Dictionary, W: int) -> void:
 			c.selected = c == chip
 		for c in box.get_children():
 			c.queue_free()
-		box.add_child(_weapon_blurb(db, wid, wid == start, W - bx - 12, float(aff.get(wid, 1.0)) > 1.0))
+		box.add_child(_weapon_blurb(db, wid, W - bx - 12, float(aff.get(wid, 1.0)) > 1.0))
 	var first: InfoChip
 	var first_id := ""
 	for g in [["Propias", groups["own"]], ["Comunes", groups["common"]]]:
@@ -265,7 +265,7 @@ func _weapons_section(db: GameData, id: String, ch: Dictionary, W: int) -> void:
 		rows.add_child(row)
 		for wid in g[1]:
 			var wd: Dictionary = db.weapons[wid]
-			var border := UI.C_GOLD if wid == start else (UI.C_BUFF if float(aff.get(wid, 1.0)) > 1.0 else UI.C_BORDER)
+			var border := UI.C_BUFF if float(aff.get(wid, 1.0)) > 1.0 else UI.C_BORDER
 			var chip := InfoChip.new().setup(str(wd.get("icon", "")), "", border, 0, Vector2(cw, 24))
 			var w_id: String = wid
 			chip.tip = func(): return InfoCards.as_tooltip(InfoCards.weapon(db, w_id, 0, InfoCards.TIP_W))
@@ -281,8 +281,9 @@ func _weapons_section(db: GameData, id: String, ch: Dictionary, W: int) -> void:
 		show_weapon.call(first_id, first)
 
 
-## Recuadro corto de un arma: nombre, tipo, si es la inicial y descripción.
-func _weapon_blurb(db: GameData, wid: String, is_start: bool, w: int, synergy := false) -> Control:
+## Recuadro corto de un arma: nombre, tipo y descripción (el arma inicial se
+## elige al empezar: 2 propias y 1 común al azar).
+func _weapon_blurb(db: GameData, wid: String, w: int, synergy := false) -> Control:
 	var d: Dictionary = db.weapons[wid]
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 1)
@@ -291,8 +292,6 @@ func _weapon_blurb(db: GameData, wid: String, is_start: bool, w: int, synergy :=
 	top.add_child(UI.image(str(d.get("icon", "")), 1))
 	top.add_child(UI.label(str(d["name"]), false, UI.C_GOLD))
 	var tags: Array = [InfoText.mechanic_name(d)]
-	if is_start:
-		tags.push_front("Inicial")
 	if InfoText.is_common(d):
 		tags.append("Común")
 	if synergy:
