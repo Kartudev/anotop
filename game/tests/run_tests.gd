@@ -35,6 +35,7 @@ func _initialize() -> void:
 	test_arsenals()
 	test_common_pool()
 	test_owner_choices()
+	test_start_choices()
 	test_line_and_crash()
 	test_trains()
 	test_performance_trains()
@@ -1111,6 +1112,57 @@ func test_owner_choices() -> void:
 		check(seen.size() >= 5, "%s: le salen varias armas (%d)" % [cid, seen.size()])
 		for wp in w.weapons:
 			check(mine.call(wp.id), "%s lleva solo armas suyas o comunes (%s)" % [cid, wp.id])
+
+
+## Al empezar se elige el arma: 2 específicas del candidato + 1 común, distintas,
+## al azar según la semilla; hasta elegir no lleva armas; luego, solo la elegida.
+func test_start_choices() -> void:
+	for ch in db.character_list():
+		var cid := str(ch["id"])
+		var own := db.own_weapons(cid)
+		var common := db.common_weapons()
+		var combos := {}
+		for sd in 12:
+			var w := World.new()
+			_worlds.append(w)
+			w.choose_start = true
+			w.setup(db, cid, str(db.stage_list()[0]["id"]), 100 + sd)
+			var opts: Array = w.start_options
+			var ids: Array = opts.map(func(c): return str(c["id"]))
+			check(opts.size() == 3, "%s: 3 armas iniciales (%d)" % [cid, opts.size()])
+			check(ids.filter(func(i): return i in own).size() == 2, "%s: 2 armas iniciales específicas %s" % [cid, ids])
+			check(ids.filter(func(i): return i in common).size() == 1, "%s: 1 arma inicial común %s" % [cid, ids])
+			var uniq := {}
+			for i in ids:
+				uniq[i] = true
+			check(uniq.size() == ids.size(), "%s: armas iniciales distintas %s" % [cid, ids])
+			check(opts.all(func(c): return str(c["type"]) == "weapon" and int(c["level"]) == 1 and c.get("start", false)),
+				"%s: las opciones iniciales son armas nuevas" % cid)
+			check(w.weapons.is_empty(), "%s: sin arma hasta elegir" % cid)
+			combos[",".join(ids)] = true
+			var pick := str(ids[2])
+			w.pick_start(pick)
+			check(w.weapons.size() == 1 and w.weapons[0].id == pick, "%s: empieza con la elegida (%s)" % [cid, pick])
+			check(w.start_options.is_empty(), "%s: ya no quedan opciones iniciales" % cid)
+			w.pick_start(str(ids[0]))
+			check(w.weapons.size() == 1, "%s: elegir dos veces no da otra arma" % cid)
+		check(combos.size() > 1, "%s: las opciones iniciales cambian entre partidas (%d)" % [cid, combos.size()])
+		# misma semilla, mismas opciones (las partidas se pueden repetir)
+		var a := World.new()
+		var b := World.new()
+		_worlds.append(a)
+		_worlds.append(b)
+		for x: World in [a, b]:
+			x.choose_start = true
+			x.setup(db, cid, str(db.stage_list()[0]["id"]), 7)
+		check(str(a.start_options) == str(b.start_options), "%s: misma semilla, mismas armas iniciales" % cid)
+		# regla de los bots: una de las ofrecidas, la emblemática si sale
+		var bot_id := a.auto_start_id()
+		check(a.start_options.any(func(c): return str(c["id"]) == bot_id), "%s: el bot elige una ofrecida" % cid)
+		# sin choose_start (tests antiguos): el arma fija de siempre
+		var old := new_world(cid, 7)
+		check(old.weapons.size() == 1 and old.weapons[0].id == str(ch["start_weapon"]) and old.start_options.is_empty(),
+			"%s: sin elección, arma inicial fija" % cid)
 
 
 ## Los trenes cruzan la pantalla y arrollan; los de frente chocan y estallan.

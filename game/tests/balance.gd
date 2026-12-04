@@ -46,7 +46,10 @@ func _initialize() -> void:
 			continue
 		for s in seeds:
 			var w := World.new()
+			# como en el juego: elige arma inicial (regla simple: la emblemática si sale)
+			w.choose_start = true
 			w.setup(db, str(ch["id"]), stage, seed0 + s, meta, modes)
+			w.pick_start(w.auto_start_id())
 			print("%s (semilla %d)" % [ch["id"], seed0 + s])
 			print("   min  vivos  máx  nivel  vida  bajas  papeletas  recicl.  ms/tick  ms máx")
 			var peak := 0

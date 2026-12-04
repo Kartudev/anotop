@@ -28,6 +28,8 @@ func _ready() -> void:
 	world = World.new()
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	world.low_end = world.low_end or Session.dev_low_end
+	# se empieza eligiendo arma (salvo con armas de desarrollo: ya vienen dadas)
+	world.choose_start = Session.dev_weapons == ""
 	world.setup(db, Session.character_id, Session.stage_id, -1, Meta.levels, Meta.run_modes())
 	world.god = Session.dev_god
 	if Session.dev_start_time > 0.0:
@@ -105,13 +107,35 @@ func _ready() -> void:
 			print("[meta] comisión cobrada: %d en la partida" % world.commissions))
 	world.announced.connect(func(_t): Audio.sfx("anuncio"))
 	Audio.stage_music(str(world.stage.get("id", "")))
+	# el aviso del mapa sale al empezar a jugar (tras elegir arma, si toca)
+	if world.start_options.is_empty():
+		_intro()
+	else:
+		_open_start.call_deferred()
+	for i in Session.dev_levels:
+		world.add_xp(world.xp_next)
+
+
+## Aviso de inicio: mapa y modos activos.
+func _intro() -> void:
 	var st: Dictionary = world.stage
 	hud.announce("%s · %s" % [st.get("subtitle", ""), st.get("name", "")])
 	var on := mode_names(world)
 	if not on.is_empty():
 		hud.announce(" · ".join(on))
-	for i in Session.dev_levels:
-		world.add_xp(world.xp_next)
+
+
+## Al empezar: elegir el arma inicial (el juego espera en pausa).
+func _open_start() -> void:
+	if world.start_options.is_empty():
+		return
+	if Session.dev_autopick:
+		world.pick_start(world.auto_start_id())
+		_intro()
+		_next_modal()
+		return
+	get_tree().paused = true
+	level_panel.open_start(world.start_options)
 
 
 ## Nombres cortos de los modos de partida activos en `w` (para avisos y fichas).
@@ -200,7 +224,9 @@ func _next_modal() -> void:
 	Settings.discover_from(world.weapons.map(func(x): return x.def))
 	if _modal_open() or world.over or _ending:
 		return
-	if world.pending_chests > 0:
+	if not world.start_options.is_empty():
+		_open_start()
+	elif world.pending_chests > 0:
 		_open_chest()
 	elif world.pending_levels > 0:
 		_open_level_up()
@@ -233,6 +259,11 @@ func _open_level_up() -> void:
 
 func _on_chosen(choice: Dictionary) -> void:
 	Audio.sfx("ui_elegir")
+	if not world.start_options.is_empty():
+		world.pick_start(str(choice["id"]))
+		_intro()
+		_next_modal()
+		return
 	world.apply_choice(choice)
 	if world.pending_levels > 0:
 		level_panel.open(world.level - world.pending_levels + 1, world.build_choices())
