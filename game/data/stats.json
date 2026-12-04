@@ -10,6 +10,10 @@
   "regen":      {"name": "Regeneración",       "icon": "res://assets/icons/regen.png",      "default": 0.0, "format": "dec", "description": "Vida que recuperas por segundo."},
   "pickup":     {"name": "Alcance de votos",   "icon": "res://assets/icons/magnet.png",     "default": 48,  "format": "int", "description": "Radio (px) desde el que atraes las papeletas."},
   "growth":     {"name": "Crecimiento",        "icon": "res://assets/icons/growth.png",     "default": 1.0, "format": "pct", "description": "Multiplica los votos (experiencia) que recoges."},
-  "luck":       {"name": "Suerte",             "icon": "res://assets/icons/luck.png",       "default": 1.0, "format": "pct", "description": "Multiplica la probabilidad de que los enemigos suelten objetos (cafés, folletos, premios)."},
-  "recovery":   {"name": "Recuperación",       "icon": "res://assets/icons/recovery.png",   "default": 1.0, "format": "pct", "description": "Multiplica toda la vida que recuperas (objetos, regeneración, armas que curan)."}
+  "luck":       {"name": "Suerte",             "icon": "res://assets/icons/luck.png",       "default": 1.0, "format": "pct", "description": "Multiplica la probabilidad de que caigan objetos y de que la urna dé 3 o 5 mejoras."},
+  "recovery":   {"name": "Recuperación",       "icon": "res://assets/icons/recovery.png",   "default": 1.0, "format": "pct", "description": "Multiplica toda la vida que recuperas (objetos, regeneración, armas que curan)."},
+  "duration":   {"name": "Duración",           "icon": "res://assets/icons/duration.png",   "default": 1.0, "format": "pct", "description": "Multiplica lo que dura lo que dejas en el suelo (charcos, minas, rastros, torretas, señuelos, remolinos) y el tiempo activo de órbitas y láseres."},
+  "thorns":     {"name": "Querella",           "icon": "res://assets/icons/thorns.png",     "default": 0,   "format": "int", "description": "Daño que devuelves cada medio segundo a todos los rivales que te tocan (x contundencia)."},
+  "fury":       {"name": "Indignación",        "icon": "res://assets/icons/fury.png",       "default": 0.0, "format": "pct", "description": "Contundencia extra máxima que acumulas tumbando rivales (+2 % por baja); se va apagando si dejas de tumbar 3 s."},
+  "revival":    {"name": "Resurrección",       "icon": "res://assets/icons/revival.png",    "default": 0,   "format": "int", "description": "Veces que te levantas al caer, con media vida y apartando a los de alrededor."}
 }

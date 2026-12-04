@@ -1,0 +1,10 @@
+{
+  "id": "acampada",
+  "name": "Acampada",
+  "description": "+10 % de duración por nivel: charcos, minas, rastros, torretas y órbitas duran más.",
+  "icon": "res://assets/icons/duration.png",
+  "max_level": 5,
+  "per_level": {
+    "duration": 0.1
+  }
+}

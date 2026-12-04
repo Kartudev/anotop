@@ -1,0 +1,13 @@
+{
+  "order": 15,
+  "id": "fondos_europeos",
+  "name": "Fondos europeos",
+  "description": "Llueven papeletas a tu alrededor: 30 de 2 votos cada una. Corre a recogerlas antes de que se pierdan en trámites.",
+  "sprite": "res://assets/sprites/pickups/fondos_europeos.png",
+  "effect": "rain",
+  "count": 30,
+  "value": 2,
+  "radius": 150,
+  "limit": 1,
+  "announce": "¡Llegan los fondos europeos!"
+}

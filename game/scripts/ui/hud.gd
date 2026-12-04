@@ -2,9 +2,10 @@ class_name Hud
 extends Control
 ## Marcador de la partida: barra de votos (experiencia) y nivel arriba, reloj
 ## en el centro, bajas y votos a la derecha, armas y pasivas con su nivel a la
-## izquierda, efectos activos de objetos (jornada de reflexión, aforamiento) a la
-## derecha, comisiones de la partida (si el mapa las da) bajo las bajas, avisos
-## de eventos y botón de pausa (para táctil).
+## izquierda, efectos activos de objetos (jornada de reflexión, aforamiento,
+## decreto, subidón, coche blindado, cordón sanitario) a la derecha, comisiones
+## de la partida (si el mapa las da) bajo las bajas, avisos de eventos y botón
+## de pausa (para táctil).
 
 signal pause_pressed
 
@@ -82,22 +83,25 @@ func setup(world: World) -> Hud:
 	fx.position = Vector2(640 - 64, 26)
 	fx.add_theme_constant_override("separation", 2)
 	add_child(fx)
-	for eff in ["freeze", "invuln"]:
-		for p in w.ptypes:
-			if str(p["effect"]) == eff:
-				var row := HBoxContainer.new()
-				row.custom_minimum_size = Vector2(56, 0)
-				row.alignment = BoxContainer.ALIGNMENT_END
-				row.add_theme_constant_override("separation", 3)
-				var l := UI.shadow_label("", false, UI.C_GOLD if eff == "invuln" else UI.C_BLOCK)
-				row.add_child(l)
-				row.add_child(UI.image(str(p["sprite"]), 1))
-				row.tooltip_text = "%s
+	# (uno por efecto en reflexión y aforamiento; uno por objeto en los "buff" y el cordón)
+	var seen := {}
+	for p in w.ptypes:
+		var eff := str(p["effect"])
+		if not eff in ["freeze", "invuln", "buff", "repel"] or (eff in ["freeze", "invuln"] and seen.has(eff)):
+			continue
+		seen[eff] = true
+		var row := HBoxContainer.new()
+		row.custom_minimum_size = Vector2(56, 0)
+		row.alignment = BoxContainer.ALIGNMENT_END
+		row.add_theme_constant_override("separation", 3)
+		var l := UI.shadow_label("", false, UI.C_GOLD if eff == "invuln" else (UI.C_BLOCK if eff == "freeze" else UI.C_BUFF))
+		row.add_child(l)
+		row.add_child(UI.image(str(p["sprite"]), 1))
+		row.tooltip_text = "%s
 %s" % [p["name"], p["description"]]
-				row.visible = false
-				fx.add_child(row)
-				_effects.append([eff, row, l])
-				break
+		row.visible = false
+		fx.add_child(row)
+		_effects.append([str(p["id"]), row, l])
 	_announce = UI.shadow_label("", true, UI.C_GOLD)
 	_announce.position = Vector2(0, 72)
 	_announce.size = Vector2(640, 24)
@@ -139,7 +143,7 @@ func _process(delta: float) -> void:
 		# parpadeo al cobrar una comisión
 		_comm.modulate = Color(1.6, 1.6, 1.6) if _comm_t > 0.0 and int(_comm_t * 8.0) % 2 == 0 else Color.WHITE
 	for e in _effects:
-		var t_left: float = w.freeze_t if e[0] == "freeze" else w.shield_t
+		var t_left: float = w.pickup_time_left(e[0])
 		e[1].visible = t_left > 0.0
 		if t_left > 0.0:
 			_set_text(e[2], "%d s" % int(ceil(t_left)))

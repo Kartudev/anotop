@@ -1,0 +1,13 @@
+{
+  "order": 10,
+  "id": "decretazo",
+  "name": "Decreto ley",
+  "description": "Gobernar por decreto: tus armas recargan el doble de rápido durante 10 s.",
+  "sprite": "res://assets/sprites/pickups/decretazo.png",
+  "effect": "buff",
+  "stat": "cooldown",
+  "mult": 0.5,
+  "duration": 10,
+  "limit": 1,
+  "announce": "¡Por decreto! Recarga doble"
+}

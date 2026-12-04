@@ -1,0 +1,12 @@
+{
+  "order": 13,
+  "id": "cordon_sanitario",
+  "name": "Cordón sanitario",
+  "description": "Nadie quiere salir en la foto contigo: durante 8 s, ningún rival puede acercarse (el radio crece con tu área).",
+  "sprite": "res://assets/sprites/pickups/cordon_sanitario.png",
+  "effect": "repel",
+  "radius": 64,
+  "duration": 8,
+  "limit": 1,
+  "announce": "¡Cordón sanitario! Que no se acerque nadie"
+}

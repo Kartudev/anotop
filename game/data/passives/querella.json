@@ -1,0 +1,10 @@
+{
+  "id": "querella",
+  "name": "Querella",
+  "description": "Al que te toca le devuelves 4 de daño por nivel (cada medio segundo).",
+  "icon": "res://assets/icons/thorns.png",
+  "max_level": 4,
+  "per_level": {
+    "thorns": 4
+  }
+}

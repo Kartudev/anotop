@@ -1,0 +1,10 @@
+{
+  "id": "crispacion",
+  "name": "Crispación",
+  "description": "+10 % de indignación por nivel: cada baja suma contundencia (+2 %) hasta ese tope.",
+  "icon": "res://assets/icons/fury.png",
+  "max_level": 5,
+  "per_level": {
+    "fury": 0.1
+  }
+}

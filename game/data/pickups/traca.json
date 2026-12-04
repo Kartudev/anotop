@@ -1,0 +1,12 @@
+{
+  "order": 14,
+  "id": "traca",
+  "name": "Traca de fin de mitin",
+  "description": "Petardos y confeti: una explosión enorme a tu alrededor (120 de daño x contundencia; el radio crece con tu área).",
+  "sprite": "res://assets/sprites/pickups/traca.png",
+  "effect": "blast",
+  "damage": 120,
+  "radius": 130,
+  "limit": 2,
+  "announce": "¡Traca final!"
+}

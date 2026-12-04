@@ -20,6 +20,13 @@
     {"pickup": "reflexion", "weight": 5},
     {"pickup": "mocion", "weight": 4},
     {"pickup": "aforamiento", "weight": 3},
-    {"pickup": "puerta_giratoria", "weight": 2}
+    {"pickup": "puerta_giratoria", "weight": 2},
+    {"pickup": "traca", "weight": 4},
+    {"pickup": "decretazo", "weight": 3},
+    {"pickup": "subidon", "weight": 3},
+    {"pickup": "coche_blindado", "weight": 3},
+    {"pickup": "cordon_sanitario", "weight": 3},
+    {"pickup": "fondos_europeos", "weight": 2},
+    {"pickup": "decimo", "weight": 1}
   ]
 }

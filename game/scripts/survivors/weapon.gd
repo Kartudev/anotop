@@ -2,7 +2,9 @@ class_name Weapon
 extends RefCounted
 ## Un arma del jugador: definición (data/weapons/<id>.json), nivel y temporizadores.
 ## Cada "kind" dispara de una forma; las estadísticas del jugador se aplican aquí:
-##   daño x might · recarga x cooldown · tamaño/radio x area · cantidad + amount.
+##   daño x might (y la indignación: World.might_now) · recarga x cooldown ·
+##   tamaño/radio x area · cantidad + amount · lo que queda en el suelo, las
+##   órbitas y los láseres x duration.
 ## Los proyectiles (nearest, facing, random) admiten comportamientos extra por
 ## claves de datos: bounces (rebota), returns (bumerán), split (se multiplica al
 ## matar), back (también dispara hacia atrás). Ver data/README.md.
@@ -99,7 +101,7 @@ func g(key: String, default := 0.0) -> float:
 ## suma ese daño (hasta "kill_cap").
 func damage(w) -> float:
 	var bonus := minf(float(kills) * g("kill_bonus"), g("kill_cap", 999999.0))
-	return (g("damage", 1.0) + bonus) * float(w.stats["might"])
+	return (g("damage", 1.0) + bonus) * w.might_now()
 
 
 func cooldown(w) -> float:
@@ -253,7 +255,7 @@ func _orbit(dt: float, w) -> void:
 	else:
 		_cd -= dt
 		if _cd <= 0.0:
-			active = g("duration", 3.0)
+			active = g("duration", 3.0) * float(w.stats["duration"])
 
 
 ## Posiciones actuales de los objetos en órbita. Con "rings" 2, la mitad gira
@@ -635,7 +637,7 @@ func _beam(dt: float, w) -> void:
 		beam_dirs.clear()
 		_cd -= dt
 		if _cd <= 0.0:
-			active = g("duration", 2.0)
+			active = g("duration", 2.0) * float(w.stats["duration"])
 			_beam_hit = 0.0
 			_beam_aim = 0.0
 		return

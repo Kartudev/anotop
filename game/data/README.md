@@ -21,7 +21,17 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
 
 ## Estadísticas (`stats.json`)
 
-`max_hp`, `move_speed` (px/s), `might` (multiplica el daño), `cooldown` (multiplica la recarga; menos es mejor, mínimo 0,2), `area` (multiplica tamaño y radios), `amount` (proyectiles extra), `armor` (resta a cada golpe, mínimo 1 de daño), `regen` (vida/s), `pickup` (radio de atracción de papeletas, px), `growth` (multiplica los votos), `luck` (multiplica la probabilidad de que los enemigos suelten objetos: `progression.kill_drops`, los `drops` de cada enemigo y los de élite; las seguras, 1 o más, no cambian), `recovery` (multiplica toda la vida que recuperas: objetos, regeneración, armas que curan). Cada una tiene `name`, `icon`, `default`, `format` (`int`, `dec` o `pct`) y `description`. Añadir una estadística nueva requiere usarla en el motor.
+`max_hp`, `move_speed` (px/s), `might` (multiplica el daño), `cooldown` (multiplica la recarga; menos es mejor, mínimo 0,2; 0,1 con un objeto de recarga activo), `area` (multiplica tamaño y radios), `amount` (proyectiles extra), `armor` (resta a cada golpe, mínimo 1 de daño), `regen` (vida/s), `pickup` (radio de atracción de papeletas, px), `growth` (multiplica los votos), `recovery` (multiplica toda la vida que recuperas: objetos, regeneración, armas que curan; la mejora permanente «Tila institucional» la sube). Cada una tiene `name`, `icon`, `default`, `format` (`int`, `dec` o `pct`) y `description`. Añadir una estadística nueva requiere usarla en el motor.
+
+Las de los rasgos de los candidatos (cualquiera puede subirlas con su pasiva):
+
+| Stat | Por defecto | Qué hace | Dónde (motor) |
+|---|---|---|---|
+| `luck` (Suerte) | 1 | Multiplica la probabilidad de los objetos (`kill_drops`, `drops`, élites; en `drop_table` el peso de los objetos) y el peso de las urnas de 3 y 5 mejoras. También la sube la mejora permanente «Enchufe» | `World.drop_chance`, `_table_weight`, `_roll_weight` |
+| `duration` (Duración) | 1 | Multiplica la vida de lo que se queda en el suelo (charcos, minas, rastros, torretas, señuelos, remolinos; no los golpes del cielo, los anillos ni los aliados) y el tiempo activo de órbitas y láseres | `World.spawn_zone`, `Weapon._orbit`, `_beam` |
+| `thorns` (Querella) | 0 | Cada 0,5 s, daño × contundencia a todos los rivales que te tocan | `World._update_enemies` |
+| `fury` (Indignación) | 0 | Tope de contundencia extra: cada baja suma +2 %; sin bajas durante 3 s se apaga a 10 %/s. Las armas usan `World.might_now()` | `World._on_death`, `_update_buffs` |
+| `revival` (Resurrección) | 0 | Veces que te levantas al caer: media vida, 2 s intocable y aparta a los que tienes a menos de 90 px | `World.revive` |
 
 ## Personaje (`characters/<id>.json`)
 
@@ -38,11 +48,30 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
   "sprite": "res://assets/sprites/field/perro_farsez.png",
   "color": "#c8283a",
   "start_weapon": "carta_a_la_ciudadania",
-  "stats": {"max_hp": 100, "move_speed": 72, "regen": 0.4}
+  "role": "Superviviente · cadencia",
+  "stats": {"max_hp": 100, "move_speed": 72, "cooldown": 0.85, "regen": 0.5, "luck": 1.3, "revival": 1},
+  "affinity": {
+    "weapons": {"zasca": 3, "tasa_turistica": 3},
+    "passives": {"agenda_apretada": 3, "baraka": 3, "querella": 0.5},
+    "pickups": {"decretazo": 3}
+  }
 }
 ```
 
-`stats` solo lleva lo que cambia respecto a `stats.json`. `sprite` es una tira de 2 fotogramas del mismo tamaño puestos en horizontal, mirando a la derecha. `order` fija el orden en la lista.
+`stats` solo lleva lo que cambia respecto a `stats.json`. `sprite` es una tira de 2 fotogramas del mismo tamaño puestos en horizontal, mirando a la derecha. `order` fija el orden en la lista. `role` (opcional) es su estilo de juego, en la ficha junto al título.
+
+`affinity` (opcional) son las **sinergias** del candidato: multiplicadores del peso con el que le salen las cosas (1 = normal; > 1 más; < 1 menos, nunca 0). `weapons`: armas comunes (o suyas) al ofrecerse nuevas y al subirlas (se multiplica con `common_weight`: una común con 3 sale como una propia; las que no nombra siguen saliendo, con menos peso). `passives`: pasivas en las subidas de nivel. Las dos valen también para lo que da la urna. `pickups`: probabilidad de que le caigan esos objetos (con la suerte; ver `World.drop_chance`). La selección de candidato pinta en verde las comunes afines y enseña las estadísticas básicas más las que cambia. La validación exige ids existentes, multiplicadores > 0 y que las armas nombradas le puedan salir (ni fusiones, ni ultras, ni de otro).
+
+### Los cuatro candidatos
+
+| Candidato | Rol | Estadísticas (respecto a la base) | Rasgo | Le salen más |
+|---|---|---|---|---|
+| Perro Farsez | Superviviente · cadencia | recarga 85 %, regenera 0,5, suerte 130 % | `revival` 1: cae de pie una vez | Zasca, Tasa turística, Puertas giratorias · Agenda apretada, Asesores, Tila, Baraka · Decreto ley, Décimo |
+| Almendro Truñez Frijol | Tanque · cuerpo a cuerpo | vida 170, velocidad 60, blindaje 3, regenera 0,3, contundencia y área 110 %, recarga 110 %, alcance 40 | `thorns` 6: querella a quien le toca | Derogar, No me consta · Escolta, Café para todos, Querella, Argumentario · Coche blindado, Tortilla |
+| Sanvago Abrahamscal | Cañón de cristal · furia | vida 70, velocidad 86, contundencia 130 % | `fury` 0,4: +2 % por baja, hasta +40 % | Banderazo, Bulo, Encuesta de cocina · Argumentario, Coche oficial, Crispación · Subidón |
+| Fumada Colgau | Zonas · invocaciones | vida 90, contundencia 90 %, área 125 %, alcance 72, crecimiento 110 % | `duration` 1,3: lo del suelo dura +30 % | Cortina de humo, Escrache · Megáfono, Acampada, Puerta a puerta, Encuestas cocinadas · Cordón sanitario, Fondos europeos |
+
+Cada común es afín a un solo candidato. Pasivas de los rasgos: **Baraka** (suerte), **Querella** (`thorns`), **Crispación** (`fury`) y **Acampada** (duración).
 
 ## Arma (`weapons/<id>.json`)
 
@@ -147,7 +176,7 @@ Un arma con `"ultra": true`, `"levels": []` y `owner` (una por personaje), y opc
 }
 ```
 
-`per_level` suma a las estadísticas por cada nivel (puede llevar varias; negativo para `cooldown`).
+`per_level` suma a las estadísticas por cada nivel (puede llevar varias; negativo para `cooldown`). El peso con que sale a cada candidato lo cambia su `affinity.passives`.
 
 ## Enemigo (`enemies/<id>.json`)
 
@@ -260,9 +289,9 @@ Objetos del mapa:
 }
 ```
 
-- `kill_drops`: cada baja (no los rompibles) tira cada entrada con su probabilidad.
+- `kill_drops`: cada baja (no los rompibles) tira cada entrada con su probabilidad (× suerte × `affinity.pickups` del candidato, como mucho 1).
 - `elite`: multiplicador de vida, escala (sprite y radio) y objetos que suelta un élite.
-- `chest`: la urna da `count` mejoras, elegido por peso. Si está la ultra fusión disponible, la da la primera; si no, una fusión disponible (arma al máximo + su compañera); el resto sube armas y pasivas que ya llevas; si no queda nada que mejorar, aplica los objetos de `fallback`.
+- `chest`: la urna da `count` mejoras, elegido por peso (el de las tiradas de más de 1 mejora, × suerte). Si está la ultra fusión disponible, la da la primera; si no, una fusión disponible (arma al máximo + su compañera); el resto sube armas y pasivas que ya llevas; si no queda nada que mejorar, aplica los objetos de `fallback`.
 
 ## Objeto del mapa (`pickups/<id>.json`)
 
@@ -292,9 +321,16 @@ Se recogen como las papeletas (radio `pickup`). Los sueltan las bajas (`progress
 | `freeze` | Enemigos quietos y sin hacer daño; tus armas siguen pegando | `duration` (s) |
 | `invuln` | No recibes daño | `duration` (s) |
 | `chest` | Urna: pausa y abre el escrutinio (`World.open_chest`) | — |
+| `buff` | Durante un rato, una estadística × `mult` y/o + `add`. Coger otro igual renueva el tiempo (no se acumula); distintos sí se suman | `stat`, `mult` y/o `add`, `duration` |
+| `stat` | Suma a una estadística para el resto de la partida | `stat`, `add` |
+| `blast` | Explosión a tu alrededor: `damage` × contundencia a todos en `radius` × área (también a los jefes; no a los rompibles) | `damage`, `radius` |
+| `repel` | Cordón: durante `duration` s ningún rival entra en `radius` × área (se les saca al borde) | `radius`, `duration` |
+| `rain` | Caen `count` papeletas de `value` votos repartidas en corro hasta `radius` px | `count`, `value`, `radius` |
 | `commission` | Suma comisiones a la partida (se guardan al acabar). Las sueltan los jefes con el valor de `stage.boss_commissions` en la saca; si no lleva valor, `amount` | `amount` |
 
-Los efectos con duración salen arriba a la derecha con los segundos que quedan. Un efecto nuevo se añade en `World.collect_pickup()` y en `GameData.PICKUP_EFFECTS`.
+Objetos con estos efectos: **Decreto ley** (`decretazo`, recarga × 0,5 10 s), **Subidón en las encuestas** (`subidon`, contundencia × 1,5 12 s), **Coche blindado** (`coche_blindado`, +4 de blindaje 20 s), **Cordón sanitario** (`cordon_sanitario`, 64 px 8 s), **Traca de fin de mitin** (`traca`, 120 de daño en 130 px), **Fondos europeos** (`fondos_europeos`, 30 papeletas de 2) y **Décimo premiado** (`decimo`, +10 % de suerte). Caen poco de las bajas (`kill_drops`) y de las sacas; a cada candidato le caen más los suyos (`affinity.pickups`).
+
+Los efectos con duración (`freeze`, `invuln`, `buff`, `repel`) salen arriba a la derecha con los segundos que quedan (`World.pickup_time_left`). Un efecto nuevo se añade en `World.collect_pickup()` y en `GameData.PICKUP_EFFECTS`.
 
 **Ganchos de la urna:** `World.chest_hooks` es una lista de `Callable(world)`. Cada una devuelve `{}` o una recompensa que ya ha aplicado (`{"type", "id", "name", "desc", "icon"}`). La primera que da algo va la primera en la urna y cuenta como una de sus mejoras (pensado para fusiones de armas).
 

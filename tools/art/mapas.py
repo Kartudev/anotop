@@ -6,7 +6,7 @@
   fuente, columnas, macetones, coche oficial y farol.
 - Sprites de campo de los enemigos nuevos (influencer, asesor, fontanero, gurú
   demoscópico, el inquilino): reutilizan los retratos que ya había.
-- La comisión (objeto del mapa que sueltan los jefes) e iconos 9x9 de suerte y recuperación.
+- La comisión (objeto del mapa que sueltan los jefes) e icono 9x9 de recuperación (el de suerte lo hace survivors.py).
 
 Arquetipos caricaturescos sin parecido buscado con personas, partidos o lugares reales
 (los carteles llevan siglas inventadas).
@@ -38,8 +38,6 @@ PICKUPS = {
                  "kyyykwyyk", "kyywwyyyk", ".kyyyyyk.", "..kkkkk.."],
 }
 ICONS9 = {
-    "luck": [".kk...kk.", "kggk.kggk", "kgggkgggk", ".kggggk..", "..kgggk..", ".kggggk..", "kgggkgggk",
-             "kggk.kggk", ".kk..k.kk"],
     "recovery": ["...kkk...", "...krk...", ".kkkrkkk.", ".krrrrrk.", ".kkkrkkk.", "...krk...", "...kkk...",
                  ".kwwwwwk.", "..kkkkk.."],
 }

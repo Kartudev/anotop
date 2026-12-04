@@ -1,8 +1,8 @@
 extends Control
 ## Selección de candidato (data/characters/*.json): lista a la izquierda (botones
 ## navegables con teclado/mando), ficha del elegido a la derecha con sus
-## estadísticas, su rasgo y las armas que le pueden salir (propias y comunes,
-## leídas de los datos). Señalar un arma (ratón, foco o dedo) la describe en un
+## estadísticas, su rasgo, su rol y las armas que le pueden salir (propias y
+## comunes, leídas de los datos; las comunes afines a su estilo, en verde). Señalar un arma (ratón, foco o dedo) la describe en un
 ## recuadro fijo; con el ratón sale además la ficha completa en un tooltip.
 ## Al elegir uno, su frase ("quote") sale en un bocadillo de cómic junto al retrato.
 
@@ -134,14 +134,16 @@ func _select(id: String) -> void:
 	v.add_theme_constant_override("separation", UI.S1)
 	h.add_child(v)
 	v.add_child(UI.styled(str(ch.get("name", "")), "HeadingLabel", text_w))
-	v.add_child(UI.styled(str(ch.get("title", "")), "DimLabel"))
+	var role := str(ch.get("role", ""))
+	v.add_child(UI.styled(str(ch.get("title", "")) + ("  ·  " + role if role != "" else ""), "DimLabel"))
 	v.add_child(UI.styled(str(ch.get("description", "")), "", text_w))
 	var perk := UI.styled(str(ch.get("perk", "")), "", text_w)
 	perk.add_theme_color_override("font_color", UI.C_BUFF)
 	v.add_child(perk)
-	# estadísticas (las que difieren del valor por defecto, en verde o rojo)
+	# estadísticas: las básicas siempre y las demás si el candidato las cambia;
+	# en verde o rojo lo que difiere del valor por defecto
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 6
 	grid.position = Vector2(0, 128)
 	grid.add_theme_constant_override("h_separation", UI.S3)
 	grid.add_theme_constant_override("v_separation", 2)
@@ -150,7 +152,11 @@ func _select(id: String) -> void:
 	var stats := db.base_stats(id)
 	var own := stats.duplicate()
 	db.apply_meta(stats, Meta.levels)
-	for k in ["max_hp", "move_speed", "might", "area", "armor", "regen", "pickup", "cooldown"]:
+	var keys: Array = select_stats(db, id)
+	for k in stats:
+		if not k in keys and not is_equal_approx(float(stats[k]), float(own[k])):
+			keys.append(k)  # lo que solo cambia por la tienda también se ve
+	for k in keys:
 		var sd: Dictionary = db.stats[k]
 		var dv := float(sd.get("default", 0))
 		var v2 := float(stats[k])
@@ -174,8 +180,27 @@ Con mejoras permanentes: %s (sin ellas, %s)." % [db.format_stat(k, v2), db.forma
 	detail_root.add_child(sl)
 
 
+## Estadísticas que se enseñan en la ficha: SELECT_STATS siempre y el resto de
+## stats.json si el candidato tiene un valor distinto del de por defecto.
+const SELECT_STATS := ["max_hp", "move_speed", "might", "cooldown", "area", "armor", "regen", "pickup", "luck"]
+
+
+static func select_stats(db: GameData, id: String) -> Array:
+	var out: Array = SELECT_STATS.filter(func(k): return db.stats.has(k))
+	var base := db.base_stats(id)
+	for k in db.stats:
+		if not k in out and not is_equal_approx(float(base[k]), float(db.stats[k].get("default", 0))):
+			out.append(k)
+	return out
+
+
 func _weapons_section(db: GameData, id: String, ch: Dictionary, W: int) -> void:
 	var groups := InfoText.arsenal_groups(db, id)
+	# las comunes que encajan con su estilo (afinidad > 1) van primero y en verde
+	var aff: Dictionary = ch.get("affinity", {}).get("weapons", {})
+	var commons: Array = groups["common"].duplicate()
+	commons.sort_custom(func(a, b): return float(aff.get(a, 1.0)) > float(aff.get(b, 1.0)))
+	groups["common"] = commons
 	var start := str(ch["start_weapon"])
 	var head := UI.styled("Armas", "HeadingLabel")
 	head.position = Vector2(0, 190)
@@ -206,7 +231,7 @@ func _weapons_section(db: GameData, id: String, ch: Dictionary, W: int) -> void:
 			c.selected = c == chip
 		for c in box.get_children():
 			c.queue_free()
-		box.add_child(_weapon_blurb(db, wid, wid == start, W - bx - 12))
+		box.add_child(_weapon_blurb(db, wid, wid == start, W - bx - 12, float(aff.get(wid, 1.0)) > 1.0))
 	var first: InfoChip
 	var first_id := ""
 	for g in [["Propias", groups["own"]], ["Comunes", groups["common"]]]:
@@ -226,7 +251,8 @@ func _weapons_section(db: GameData, id: String, ch: Dictionary, W: int) -> void:
 		rows.add_child(row)
 		for wid in g[1]:
 			var wd: Dictionary = db.weapons[wid]
-			var chip := InfoChip.new().setup(str(wd.get("icon", "")), "", UI.C_GOLD if wid == start else UI.C_BORDER, 0, Vector2(cw, 24))
+			var border := UI.C_GOLD if wid == start else (UI.C_BUFF if float(aff.get(wid, 1.0)) > 1.0 else UI.C_BORDER)
+			var chip := InfoChip.new().setup(str(wd.get("icon", "")), "", border, 0, Vector2(cw, 24))
 			var w_id: String = wid
 			chip.tip = func(): return InfoCards.as_tooltip(InfoCards.weapon(db, w_id, 0, InfoCards.TIP_W))
 			chip.inspect.connect(func(): show_weapon.call(w_id, chip))
@@ -242,7 +268,7 @@ func _weapons_section(db: GameData, id: String, ch: Dictionary, W: int) -> void:
 
 
 ## Recuadro corto de un arma: nombre, tipo, si es la inicial y descripción.
-func _weapon_blurb(db: GameData, wid: String, is_start: bool, w: int) -> Control:
+func _weapon_blurb(db: GameData, wid: String, is_start: bool, w: int, synergy := false) -> Control:
 	var d: Dictionary = db.weapons[wid]
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 1)
@@ -255,6 +281,8 @@ func _weapon_blurb(db: GameData, wid: String, is_start: bool, w: int) -> Control
 		tags.push_front("Inicial")
 	if InfoText.is_common(d):
 		tags.append("Común")
+	if synergy:
+		tags.append("Le sale más")
 	v.add_child(top)
 	v.add_child(UI.label(" · ".join(tags), false, UI.C_DIM))
 	v.add_child(UI.fit_label(str(d.get("description", "")), w, 3 if InfoText.weapon_fusion_lines(db, wid).is_empty() else 2, UI.C_TEXT))

@@ -223,6 +223,13 @@ ICONS9 = {
     "area": ["..kkkkk..", ".kpppppk.", "kpp...ppk", "kp.....pk", "kp..k..pk", "kp.....pk", "kpp...ppk", ".kpppppk.", "..kkkkk.."],
     "amount": ["...kkk...", "...kgk...", "...kgk...", "kkkkgkkkk", "kggggggk.", "kkkkgkkkk", "...kgk...", "...kgk...", "...kkk..."],
     "growth": ["....k....", "...kyk...", "kkkkykkkk", "kyyyyyyyk", ".kyyyyyk.", "..kyyyk..", ".kyykyyk.", ".kk...kk.", "........."],
+    # estadísticas de las sinergias: suerte (trébol), duración (reloj de arena),
+    # querella (denuncia), indignación (llama) y resurrección (corazón con flecha)
+    "luck": ["..kk.kk..", ".kggkggk.", ".kgGkGgk.", "..kkgkk..", ".kgGkGgk.", ".kggkggk.", "..kkGkk..", "....Gk...", ".....k..."],
+    "duration": ["kkkkkkkk.", ".kwwwwk..", "..kyyk...", "...kk....", "..kwyk...", ".kwyyyk..", "kkkkkkkk.", ".........", "........."],
+    "thorns": ["kkkkkk...", "kwwwwkk..", "kwwrwwwk.", "kwwrwwwk.", "kwwrwwwk.", "kwwwwwwk.", "kwwrwwwk.", "kwwwwwwk.", "kkkkkkkk."],
+    "fury": ["...k.....", "..kok....", "..korok..", ".korrok..", "korryrok.", "koryyrok.", ".koyyok..", "..kkkk...", "........."],
+    "revival": [".kkk.kkk.", "krrrkrrrk", "krrrwrrrk", "krrwwwrrk", ".krrwrrk.", "..krwrk..", "...krk...", "....k....", "........."],
 }
 
 

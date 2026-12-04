@@ -65,12 +65,22 @@ func _initialize() -> void:
 	test_victory_sweeps_commissions()
 	test_audio_data()
 	test_world_sound_counters()
+	test_character_stats_differ()
+	test_affinity_validation()
+	test_affinity_offers()
+	test_chest_affinity_and_luck()
+	test_trait_revival()
+	test_trait_thorns()
+	test_trait_fury()
+	test_trait_duration()
+	test_new_pickups()
 	for ch in db.character_list():
 		test_simulated_run(str(ch["id"]))
 	test_performance()
 	test_performance_evolved()
 	test_performance_new_mechanics()
 	test_performance_cap()
+	test_performance_synergies()
 
 
 ## Lo que necesita el árbol de escena en marcha (reproducir audio) va en el primer
@@ -1577,7 +1587,15 @@ func test_breakables() -> void:
 		w2.g_count = 0
 	check(w2.breakables_alive == 0 and w2.kills == 0, "romper sacas no suma bajas")
 	check(lost == 0 and votes + items == n, "cada saca suelta algo (%d de %d)" % [votes + items, n])
-	check(absf(votes / float(n) - 0.35) < 0.04, "un 35 %% son papeletas (%.2f)" % (votes / float(n)))
+	# proporción esperada: peso de las papeletas entre el total (los objetos pesan
+	# más con la suerte y la afinidad del personaje: World._table_weight)
+	var tw := 0.0
+	var vw := 0.0
+	for d in db.enemies["saca_de_correos"]["drop_table"]:
+		tw += w2._table_weight(d)
+		if d.has("votes"):
+			vw += w2._table_weight(d)
+	check(absf(votes / float(n) - vw / tw) < 0.04, "un %.0f %% son papeletas (%.2f)" % [100.0 * vw / tw, votes / float(n)])
 	# lejos del jugador desaparecen sin soltar nada
 	var w3 := new_world()
 	quiet(w3)
@@ -1926,7 +1944,7 @@ func test_meta_applies_to_world() -> void:
 	check(is_equal_approx(float(w.stats["might"]), float(plain.stats["might"]) * 1.5), "meta en partida: +50 % de daño con dos compras")
 	check(is_equal_approx(float(w.stats["cooldown"]), float(plain.stats["cooldown"]) / 1.25), "meta en partida: recarga /1,25")
 	check(is_equal_approx(float(w.stats["move_speed"]), float(plain.stats["move_speed"]) * 2.0), "meta en partida: x2 de velocidad con cuatro compras")
-	check(is_equal_approx(float(w.stats["luck"]), 1.5), "meta en partida: suerte x1,5")
+	check(is_equal_approx(float(w.stats["luck"]), float(plain.stats["luck"]) * 1.5), "meta en partida: suerte x1,5 sobre la del candidato")
 	var wp: Weapon = w.weapons[0]
 	check(is_equal_approx(wp.damage(w), plain.weapons[0].damage(plain) * 1.5), "meta en partida: las armas pegan un 50 % más")
 	# las pasivas se suman antes y la mejora multiplica el total
@@ -2041,6 +2059,7 @@ func test_victory_sweeps_commissions() -> void:
 	var d := new_world("perro_farsez", 4)
 	quiet(d)
 	d.drop_gem(d.ppos + Vector2(300, 0), 3, d.ptype_kind["comision"])
+	d.stats["revival"] = 0.0  # Perro cae de pie una vez: aquí no
 	d.hp = -1000.0
 	d.step(1.0 / 60.0, Vector2.ZERO)
 	check(d.over and not d.victory and d.commissions == 0, "derrota: las que no recogiste se pierden")
@@ -2186,3 +2205,336 @@ func test_world_sound_counters() -> void:
 		w.damage_enemy(b, 1e12, "")
 		check(w.bosses_alive == 0, "sonido: el jefe cae")
 	w.free()
+
+
+# ---------------------------------------------------------------------------
+# Sinergias por candidato: estadísticas, rasgos, afinidades y objetos nuevos
+# ---------------------------------------------------------------------------
+
+## Rasgo único de cada candidato (estadística que solo él trae de serie).
+const TRAITS := {"perro_farsez": "revival", "almendro_trunez_frijol": "thorns",
+	"sanvago_abrahamscal": "fury", "fumada_colgau": "duration"}
+
+
+func test_character_stats_differ() -> void:
+	for k in ["luck", "duration", "thorns", "fury", "revival"]:
+		check(db.stats.has(k), "stats.json tiene '%s'" % k)
+	var ids: Array = db.characters.keys()
+	for id in ids:
+		var c: Dictionary = db.characters[id]
+		check(str(c.get("role", "")) != "", "%s tiene rol" % id)
+		check(c.get("affinity", {}).has("weapons") and c.get("affinity", {}).has("passives"), "%s tiene afinidades" % id)
+		var t := str(TRAITS.get(id, ""))
+		var b := db.base_stats(id)
+		check(t != "" and not is_equal_approx(float(b[t]), float(db.stats[t]["default"])), "%s trae su rasgo (%s)" % [id, t])
+		for other in ids:
+			if other != id:
+				check(is_equal_approx(float(db.base_stats(other)[t]), float(db.stats[t]["default"])), "el rasgo %s de %s es solo suyo (%s no)" % [t, id, other])
+	# dos candidatos cualesquiera se diferencian en al menos 4 estadísticas
+	for i in ids.size():
+		for j in range(i + 1, ids.size()):
+			var a := db.base_stats(ids[i])
+			var b2 := db.base_stats(ids[j])
+			var diff := 0
+			for k in a:
+				if not is_equal_approx(float(a[k]), float(b2[k])):
+					diff += 1
+			check(diff >= 4, "%s y %s se diferencian en %d estadísticas" % [ids[i], ids[j], diff])
+	# extremos repartidos: el más duro, el más rápido y el que más pega son distintos
+	var top := func(stat: String) -> String:
+		var best := ""
+		for id in ids:
+			if best == "" or float(db.base_stats(id)[stat]) > float(db.base_stats(best)[stat]):
+				best = id
+		return best
+	check(top.call("max_hp") == "almendro_trunez_frijol", "Almendro es el que más vida tiene")
+	check(top.call("move_speed") == "sanvago_abrahamscal" and top.call("might") == "sanvago_abrahamscal", "Sanvago es el más rápido y el que más pega")
+	check(top.call("area") == "fumada_colgau", "Fumada es la de más área")
+	check(top.call("luck") == "perro_farsez", "Perro es el de más suerte")
+	# la ficha de selección enseña su rasgo
+	for id in ids:
+		var shown: Array = load("res://scripts/ui/screens/character_select.gd").select_stats(db, id)
+		check(TRAITS[id] in shown and "luck" in shown and "max_hp" in shown, "la selección enseña las estadísticas de %s" % id)
+
+
+func test_affinity_validation() -> void:
+	var bad := GameData.new()
+	bad.stats = db.stats
+	bad.weapons = db.weapons
+	bad.passives = db.passives
+	bad.pickups = db.pickups
+	bad.enemies = db.enemies
+	bad.stages = db.stages
+	bad.progression = db.progression
+	bad.characters = db.characters.duplicate(true)
+	bad.characters["perro_farsez"]["affinity"] = {"weapons": {"nope": 2, "motosierra": 2, "caos_ferroviario": 2},
+		"passives": {"tila": 0}, "cosas": {}}
+	bad.pickups = db.pickups.duplicate(true)
+	bad.pickups["subidon"]["stat"] = "carisma"
+	bad.pickups["traca"]["damage"] = 0
+	bad.pickups["fondos_europeos"]["count"] = 0
+	bad._validate()
+	var txt := "\n".join(bad.errors)
+	for frag in ["'nope' no existe", "'motosierra' es de otro personaje", "'caos_ferroviario' es una fusión", "'tila' debe ser > 0",
+			"grupo desconocido 'cosas'", "necesita 'stat'", "'blast' necesita 'damage'", "'rain' necesita 'count'"]:
+		check(frag in txt, "la validación detecta: %s" % frag)
+
+
+## Cuenta cuántas veces sale cada mejora nueva en las subidas de nivel desde el principio.
+func _offer_counts(char_id: String, rounds: int) -> Dictionary:
+	var w := new_world(char_id, 21)
+	quiet(w)
+	var got := {}
+	for i in rounds:
+		for c in w.build_choices():
+			if c["new"]:
+				got[c["id"]] = int(got.get(c["id"], 0)) + 1
+	return got
+
+
+func test_affinity_offers() -> void:
+	for id in db.characters:
+		var aff: Dictionary = db.characters[id]["affinity"]
+		var got := _offer_counts(id, 1500)
+		var on_w := 0.0
+		var on_n := 0
+		var off_w := 0.0
+		var off_n := 0
+		for wid in db.common_weapons():
+			if float(aff["weapons"].get(wid, 1.0)) > 1.0:
+				on_w += int(got.get(wid, 0))
+				on_n += 1
+			else:
+				off_w += int(got.get(wid, 0))
+				off_n += 1
+		check(on_n >= 2, "%s tiene al menos 2 comunes afines" % id)
+		var r_on := on_w / maxf(1, on_n)
+		var r_off := off_w / maxf(1, off_n)
+		check(r_on > r_off * 2.0, "a %s le salen más sus comunes afines (%.0f frente a %.0f)" % [id, r_on, r_off])
+		check(r_off > 0.0, "a %s le siguen saliendo las demás comunes (variedad)" % id)
+		var p_on := 0.0
+		var p_on_n := 0
+		var p_off := 0.0
+		var p_off_n := 0
+		for pid in db.passives:
+			var m := float(aff["passives"].get(pid, 1.0))
+			if m > 1.0:
+				p_on += int(got.get(pid, 0))
+				p_on_n += 1
+			elif is_equal_approx(m, 1.0):
+				p_off += int(got.get(pid, 0))
+				p_off_n += 1
+		check(p_on / maxf(1, p_on_n) > 1.8 * p_off / maxf(1, p_off_n), "a %s le salen más sus pasivas afines" % id)
+		check(p_off > 0.0, "a %s le siguen saliendo pasivas neutras" % id)
+	# una común afín de un candidato no lo es de otro: la de Perro le sale menos a Almendro
+	var perro := _offer_counts("perro_farsez", 1500)
+	var almendro := _offer_counts("almendro_trunez_frijol", 1500)
+	check(int(perro.get("zasca", 0)) > 2 * int(almendro.get("zasca", 0)), "el zasca le sale más a Perro que a Almendro (%d / %d)" % [perro.get("zasca", 0), almendro.get("zasca", 0)])
+	check(int(almendro.get("escolta", 0)) > 2 * int(_offer_counts("sanvago_abrahamscal", 1500).get("escolta", 0)), "la escolta le sale más a Almendro que a Sanvago")
+
+
+func test_chest_affinity_and_luck() -> void:
+	var w := new_world("almendro_trunez_frijol", 5)
+	quiet(w)
+	var pool := [{"type": "passive", "id": "escolta"}, {"type": "passive", "id": "coche_oficial"}]
+	var n := {"escolta": 0, "coche_oficial": 0}
+	for i in 3000:
+		n[w._weighted_pick(pool)["id"]] += 1
+	check(n["escolta"] > 3 * n["coche_oficial"], "la urna también tira hacia lo afín (%d / %d)" % [n["escolta"], n["coche_oficial"]])
+	# suerte: probabilidad de los objetos y urnas grandes
+	var base := w.drop_chance("cafe", 0.01)
+	w.bonus_stats["luck"] = 1.0
+	w._recompute_stats()
+	check(is_equal_approx(w.drop_chance("cafe", 0.01), base * 2.0), "el doble de suerte, el doble de café")
+	check(w.drop_chance("urna", 1.0) == 1.0, "lo seguro sigue siendo seguro")
+	check(is_equal_approx(w.drop_chance("coche_blindado", 0.01), 0.01 * 2.0 * 3.0), "la afinidad con un objeto multiplica su probabilidad")
+	check(w._roll_weight({"count": 5, "weight": 5}) == 10.0 and w._roll_weight({"count": 1, "weight": 75}) == 75.0, "la suerte solo engorda las urnas de 3 y 5")
+
+
+func test_trait_revival() -> void:
+	var w := new_world("perro_farsez", 3)
+	quiet(w)
+	w.weapons.clear()
+	var died := [false]
+	w.died.connect(func(): died[0] = true)
+	w.hp = 0.5
+	w.spawn_enemy("cacique", w.ppos + Vector2(3, 0))
+	step_n(w, 30)
+	check(not w.over and w.revivals_used == 1 and w.hp > float(w.stats["max_hp"]) * 0.3, "Perro cae de pie: se levanta con media vida")
+	check(w.e_pos[0].distance_to(w.ppos) > 20.0, "al levantarse aparta a los de encima")
+	w.hp = 0.5
+	w.shield_t = 0.0
+	w.invuln = 0.0
+	for i in 600:
+		w.e_pos[0] = w.ppos + Vector2(3, 0)
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		if w.over:
+			break
+	check(died[0] and w.over, "la segunda vez ya no")
+	var s := new_world("sanvago_abrahamscal", 3)
+	quiet(s)
+	s.weapons.clear()
+	s.hp = 0.5
+	s.spawn_enemy("cacique", s.ppos + Vector2(3, 0))
+	step_n(s, 30)
+	check(s.over, "sin resurrección, Sanvago cae a la primera")
+
+
+func test_trait_thorns() -> void:
+	var w := new_world("almendro_trunez_frijol", 3)
+	quiet(w)
+	w.weapons.clear()
+	w.god = true
+	var i := w.spawn_enemy("cacique", w.ppos + Vector2(4, 0), 50.0)
+	var j := w.spawn_enemy("troll", w.ppos + Vector2(-4, 0), 50.0)
+	var hp0 := [w.e_hp[i], w.e_hp[j]]
+	for k in 61:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+	var per_hit := float(w.stats["thorns"]) * w.might_now()
+	check(hp0[0] - w.e_hp[i] >= per_hit * 1.9 and hp0[1] - w.e_hp[j] >= per_hit * 1.9, "la querella de Almendro daña a todos los que le tocan (%.1f, %.1f)" % [hp0[0] - w.e_hp[i], hp0[1] - w.e_hp[j]])
+	check(hp0[0] - w.e_hp[i] <= per_hit * 3.1, "cada medio segundo, no en cada tick")
+	var p := new_world("perro_farsez", 3)
+	quiet(p)
+	p.weapons.clear()
+	p.god = true
+	var e := p.spawn_enemy("cacique", p.ppos + Vector2(4, 0), 50.0)
+	var e0 := p.e_hp[e]
+	step_n(p, 61)
+	check(is_equal_approx(p.e_hp[e], e0), "sin querella, tocar a Perro no hace daño al rival")
+	p.add_passive("querella")
+	step_n(p, 61)
+	check(p.e_hp[e] < e0, "la pasiva Querella se la da a cualquiera")
+
+
+func test_trait_fury() -> void:
+	var w := new_world("sanvago_abrahamscal", 3)
+	quiet(w)
+	var wp: Weapon = w.weapons[0]
+	var d0 := wp.damage(w)
+	for k in 10:
+		var i := w.spawn_enemy("troll", w.ppos + Vector2(300, 0))
+		w.damage_enemy(i, 9999.0, "")
+	check(is_equal_approx(w.fury_now, 0.2), "10 bajas, +20 %% de indignación (%.2f)" % w.fury_now)
+	check(is_equal_approx(wp.damage(w), d0 * 1.2), "la indignación sube el daño de las armas")
+	for k in 40:
+		var i := w.spawn_enemy("troll", w.ppos + Vector2(300, 0))
+		w.damage_enemy(i, 9999.0, "")
+	check(is_equal_approx(w.fury_now, float(w.stats["fury"])), "tiene tope (%.2f)" % w.fury_now)
+	w.weapons.clear()
+	step_n(w, 60 * 2)
+	check(is_equal_approx(w.fury_now, float(w.stats["fury"])), "dura mientras no pasen 3 s sin bajas")
+	step_n(w, 60 * 6)
+	check(w.fury_now == 0.0, "y luego se apaga")
+	var a := new_world("almendro_trunez_frijol", 3)
+	quiet(a)
+	var i2 := a.spawn_enemy("troll", a.ppos + Vector2(300, 0))
+	a.damage_enemy(i2, 9999.0, "")
+	check(a.fury_now == 0.0, "los demás no se indignan sin la pasiva")
+
+
+func test_trait_duration() -> void:
+	var f := new_world("fumada_colgau", 3)
+	var p := new_world("perro_farsez", 3)
+	var lives := []
+	for w in [f, p]:
+		quiet(w)
+		w.weapons.clear()
+		var wp: Weapon = w.add_weapon("macetones")
+		var z = w.spawn_zone(wp, World.Z_MINE, w.ppos, 10.0, 10.0)
+		lives.append(z.life)
+		var s = w.spawn_zone(wp, World.Z_STRIKE, w.ppos, 10.0, 0.8)
+		check(is_equal_approx(s.life, 0.8), "los golpes del cielo no se alargan")
+	check(is_equal_approx(lives[0], 13.0) and is_equal_approx(lives[1], 10.0), "lo que deja Fumada en el suelo dura un 30 %% más (%.1f / %.1f)" % lives)
+	f.weapons.clear()
+	var orb: Weapon = Weapon.new(db.weapons["yate_de_un_amigo"])
+	f.weapons.append(orb)
+	orb._cd = 0.0
+	orb.update(1.0 / 60.0, f)
+	check(is_equal_approx(orb.active, orb.g("duration", 3.0) * 1.3), "y sus órbitas giran más rato (%.1f s)" % orb.active)
+
+
+func test_new_pickups() -> void:
+	var w := new_world("perro_farsez", 9)
+	quiet(w)
+	w.weapons.clear()
+	var cd0 := float(w.stats["cooldown"])
+	grab(w, "decretazo")
+	check(is_equal_approx(float(w.stats["cooldown"]), cd0 * 0.5), "el decreto ley parte la recarga por la mitad")
+	check(w.pickup_time_left("decretazo") > 9.0, "con su temporizador")
+	grab(w, "decretazo")
+	check(w.buffs.size() == 1, "coger otro renueva el tiempo, no se acumula")
+	step_n(w, 60 * 11)
+	check(is_equal_approx(float(w.stats["cooldown"]), cd0) and w.pickup_time_left("decretazo") == 0.0, "y se pasa")
+	var m0 := w.might_now()
+	grab(w, "subidon")
+	check(is_equal_approx(w.might_now(), m0 * 1.5), "el subidón da +50 % de contundencia")
+	var a0 := float(w.stats["armor"])
+	grab(w, "coche_blindado")
+	check(float(w.stats["armor"]) == a0 + 4.0, "el coche blindado da +4 de blindaje")
+	check(w.buffs.size() == 2, "dos efectos distintos a la vez")
+	var l0 := float(w.stats["luck"])
+	grab(w, "decimo")
+	step_n(w, 60 * 30)
+	check(is_equal_approx(float(w.stats["luck"]), l0 + 0.1) and w.buffs.is_empty(), "el décimo da suerte para toda la partida")
+	# traca: tumba a los de alrededor, no a los lejanos
+	var near := w.spawn_enemy("tertuliano", w.ppos + Vector2(60, 0))
+	var far := w.spawn_enemy("tertuliano", w.ppos + Vector2(250, 0))
+	var k0 := w.kills
+	grab(w, "traca")
+	check(w.kills >= k0 + 1 and w.e_hp[w.e_count - 1] > 0.0, "la traca revienta lo cercano y no lo lejano")
+	# fondos europeos: papeletas alrededor que se pueden recoger
+	var g0 := 0
+	for i in w.g_count:
+		if w.g_kind[i] == 0:
+			g0 += 1
+	grab(w, "fondos_europeos")
+	var g1 := 0
+	for i in w.g_count:
+		if w.g_kind[i] == 0:
+			g1 += 1
+	check(g1 - g0 >= 20, "los fondos europeos sueltan papeletas a tu alrededor (%d)" % (g1 - g0))
+	# cordón sanitario: nadie se acerca y no hay daño de contacto
+	var c := new_world("fumada_colgau", 9)
+	quiet(c)
+	c.weapons.clear()
+	grab(c, "cordon_sanitario")
+	for i in 12:
+		c.spawn_enemy("troll", c.ppos + Vector2(4, 0).rotated(i * 0.5), 50.0)
+	var hp0 := c.hp
+	step_n(c, 60 * 3)
+	var closest := INF
+	for i in c.e_count:
+		closest = minf(closest, c.e_pos[i].distance_to(c.ppos))
+	check(closest >= 64.0 * float(c.stats["area"]) - 2.0, "el cordón sanitario no deja acercarse a nadie (%.0f px)" % closest)
+	check(c.hp >= hp0, "y así nadie te pega")
+	check(c.pickup_time_left("cordon_sanitario") > 0.0, "el cordón tiene temporizador")
+	step_n(c, 60 * 6)
+	check(c.repel_t == 0.0, "y se acaba")
+	# todos los objetos nuevos tienen ficha en el suelo
+	for id in ["decretazo", "subidon", "coche_blindado", "cordon_sanitario", "traca", "fondos_europeos", "decimo"]:
+		var q := c.ppos + Vector2(300, 0)
+		c.g_count = 0
+		c.drop_pickup(id, q)
+		var it := InfoText.ground_item_at(c, q, 7.0)
+		check(str(it.get("name", "")) == str(db.pickups[id]["name"]) and str(it.get("description", "")) != "", "ficha en el suelo de %s" % id)
+
+
+## Con 900 enemigos, querella y cordón sanitario a la vez: el tick sigue barato.
+func test_performance_synergies() -> void:
+	var w := new_world("almendro_trunez_frijol", 8)
+	quiet(w)
+	w.god = true
+	for id in ["lista_mas_votada", "sobres_en_b", "alijo"]:
+		w.add_weapon(id)
+	for i in w.max_enemies:
+		w.spawn_enemy(["troll", "tertuliano", "cacique"][i % 3], Vector2.RIGHT.rotated(i * 0.7) * (20.0 + i * 0.4), 200.0)
+	w.drop_pickup("cordon_sanitario", w.ppos)
+	var t0 := Time.get_ticks_usec()
+	var n := 120
+	for i in n:
+		w.step(1.0 / 60.0, Vector2(1, 0))
+		if i == 60:
+			w.repel_t = 0.0  # la segunda mitad, con todos encima (querella a tope)
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / n
+	print("  rendimiento sinergias: %.2f ms por tick con %d enemigos" % [ms, w.e_count])
+	check(ms < 8.0, "querella y cordón con el tope lleno: menos de 8 ms (%.2f)" % ms)

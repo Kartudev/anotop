@@ -1,0 +1,12 @@
+{
+  "order": 16,
+  "id": "decimo",
+  "name": "Décimo premiado",
+  "description": "Le ha vuelto a tocar la lotería: +10 % de suerte para el resto de la partida.",
+  "sprite": "res://assets/sprites/pickups/decimo.png",
+  "effect": "stat",
+  "stat": "luck",
+  "add": 0.1,
+  "limit": 1,
+  "announce": "¡Le ha tocado otra vez! +10 % de suerte"
+}
