@@ -48,6 +48,8 @@ var _tex_cache: Dictionary = {}
 var anim_mode := 0
 const ANIM_NAMES := ["Anim: normal", "Anim: rápida", "Anim: off"]
 var _fade: ColorRect
+## Aviso de logros conseguidos (scripts/ui/achievement_toast.gd).
+var toast: AchievementToast
 var _in_transition := false
 
 
@@ -97,7 +99,22 @@ func _ready() -> void:
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cl.add_child(_fade)
+	# avisos de logros (Meta.achieved), por encima del juego y de los menús
+	var tl := CanvasLayer.new()
+	tl.layer = 95
+	add_child(tl)
+	toast = AchievementToast.new()
+	toast.theme = theme
+	tl.add_child(toast)
+	_hook_achievements.call_deferred()
 	_dev_args.call_deferred()
+
+
+## Meta se carga después que UI: la conexión va diferida.
+func _hook_achievements() -> void:
+	var meta := get_node_or_null("/root/Meta")
+	if meta != null and not meta.achieved.is_connected(toast.push):
+		meta.achieved.connect(toast.push)
 
 
 ## Atajos de desarrollo (argumentos tras "--"):

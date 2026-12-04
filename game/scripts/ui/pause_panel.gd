@@ -89,7 +89,7 @@ func open() -> void:
 		var wid := wp.id
 		var level := wp.level
 		var lb := wp.lb.duplicate()
-		row.inspect.connect(func(): _show(row, InfoCards.weapon(db, wid, level, DETAIL_W - 16, w.stats, ["Daño hecho: %d" % dmg, UI.C_DIM], lb)))
+		row.inspect.connect(func(): _show(row, InfoCards.weapon(db, wid, level, DETAIL_W - 16, w.stats, ["Daño hecho: %d" % dmg, UI.C_DIM], lb, w)))
 		col.add_child(row)
 	col.add_child(_heading("Mejoras", "%d/%d" % [w.passives.size(), int(db.progression.get("max_passives", 4))]))
 	if w.passives.is_empty():

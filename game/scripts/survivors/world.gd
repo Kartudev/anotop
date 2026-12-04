@@ -121,6 +121,16 @@ var passives: Dictionary = {}  # id -> nivel
 var kills := 0
 var votes := 0
 var damage_dealt: Dictionary = {}  # id de arma -> daño total
+## Bajas por arma (id -> bajas; sin rompibles) para los logros de cada arma.
+var kills_by: Dictionary = {}
+## Fusiones y ultra fusiones conseguidas en la partida (logros).
+var fusions_made := 0
+var ultras_made := 0
+## Limit break solo para las armas cuyo logro especial ya tiene el jugador:
+## con `lb_restricted`, solo las de `lb_mastered` (id -> true) pasan del máximo.
+## Sin restricción (tests, bots) todas pueden. Ver Meta.mastered_weapons().
+var lb_restricted := false
+var lb_mastered: Dictionary = {}
 var killer := ""
 var crashes := 0  # choques de trenes (estadística y tests)
 # --- Efectos de objetos del mapa
@@ -832,7 +842,7 @@ func xp_mode_mult() -> float:
 ## una por opción que aún no ha llegado a su "max".
 func limit_choices(wp: Weapon) -> Array:
 	var out: Array = []
-	if not limit_break or wp.level < wp.max_level():
+	if not limit_break or wp.level < wp.max_level() or not limit_allowed(wp.id):
 		return out
 	for o in db.limit_options_for(wp.def):
 		var n := int(wp.lb.get(str(o["id"]), 0))
@@ -844,10 +854,36 @@ func limit_choices(wp: Weapon) -> Array:
 	return out
 
 
+## ¿Puede el arma `id` pasar del máximo con el limit break? Solo si el jugador
+## tiene su logro especial (o no hay restricción: tests y bots).
+func limit_allowed(id: String) -> bool:
+	return not lb_restricted or lb_mastered.has(id)
+
+
+## Armas al máximo que no siguen mejorando con el limit break porque falta su
+## logro especial (para avisarlo en la subida de nivel y las urnas).
+func limit_locked() -> Array:
+	var out: Array = []
+	if not limit_break:
+		return out
+	for wp in weapons:
+		if wp.level >= wp.max_level() and not limit_allowed(wp.id):
+			out.append(wp.id)
+	return out
+
+
+## Activa la restricción del limit break con las armas dominadas (ids).
+func restrict_limit(mastered: Array) -> void:
+	lb_restricted = true
+	lb_mastered.clear()
+	for id in mastered:
+		lb_mastered[str(id)] = true
+
+
 ## Aplica una mejora de limit break (`opt_id`) al arma `id`.
 func apply_limit(id: String, opt_id: String) -> bool:
 	var wp := get_weapon(id)
-	if wp == null or not limit_break or wp.level < wp.max_level():
+	if wp == null or not limit_break or wp.level < wp.max_level() or not limit_allowed(id):
 		return false
 	for o in db.limit_options():
 		if str(o["id"]) == opt_id:
@@ -946,6 +982,7 @@ func apply_ultra(id: String) -> Weapon:
 	var nw := Weapon.new(db.weapons[id])
 	weapons.append(nw)
 	damage_dealt[id] = float(damage_dealt.get(id, 0.0))
+	ultras_made += 1
 	ultra_announced = true
 	announced.emit("¡ULTRA FUSIÓN! %s" % str(nw.def["name"]))
 	return nw
@@ -972,6 +1009,7 @@ func evolve(from_id: String, into: String) -> Weapon:
 				nw.lb_opts = db.limit_options()
 				nw.recompute()
 			weapons[i] = nw
+			fusions_made += 1
 			damage_dealt[into] = float(damage_dealt.get(into, 0.0))
 			# lo que siga en pantalla del arma vieja deja de contar para sus topes
 			return nw
@@ -1129,6 +1167,8 @@ func damage_enemy(i: int, amount: float, weapon_id: String, kb := Vector2.ZERO) 
 			var wp := get_weapon(weapon_id)
 			if wp != null:
 				wp.kills += 1
+			if type_breakable[e_type[i]] == 0:
+				kills_by[weapon_id] = int(kills_by.get(weapon_id, 0)) + 1
 		_on_death(i)
 
 
@@ -2789,4 +2829,6 @@ func result() -> Dictionary:
 		"commissions": commissions, "boss_kills": boss_kills,
 		"endless": endless, "limit_break": limit_break, "slots_removed": slots_removed,
 		"limit": weapons.filter(func(w): return w.lb_total() > 0).map(func(w): return [w.id, w.lb_total()]),
+		"kills_by": kills_by.duplicate(), "fusions": fusions_made, "ultras": ultras_made,
+		"revivals": revivals_used,
 	}

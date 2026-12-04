@@ -32,6 +32,7 @@ var _armed := -1  # opción tocada una vez con el dedo (el siguiente toque la el
 var _touch := false  # la última pulsación fue con el dedo
 var _ctx := {}
 var _start := false  # eligiendo el arma inicial
+var _lb_note: Label  # limit break en espera por falta del logro del arma
 
 
 func _ready() -> void:
@@ -65,6 +66,9 @@ func _ready() -> void:
 	# barra que se vea: la ficha de una fusión puede no caber (rueda o arrastrar)
 	_detail.get_v_scroll_bar().custom_minimum_size.x = 4
 	frame.add_child(_detail)
+	_lb_note = UI.fit_label("", OPT_W, 3, InfoCards.C_LIMIT)
+	_lb_note.position = Vector2(OPT_X, 300)
+	add_child(_lb_note)
 	hide()
 
 
@@ -95,6 +99,7 @@ func _fill(choices: Array) -> void:
 		_box.add_child(b)
 		_buttons.append(b)
 	_hint()
+	_lb_note.text = InfoText.limit_locked_note(w)
 	show()
 	# medio segundo sin aceptar: evita elegir sin querer mientras te movías
 	_ready_t = 0.35

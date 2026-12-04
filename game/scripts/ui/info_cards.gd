@@ -13,7 +13,8 @@ const C_LIMIT := Color("ff8a50")
 ## pstats: estadísticas del jugador para dar valores efectivos (o {}).
 ## extra: [texto, color] a añadir bajo la cabecera (p. ej. «Daño hecho: 1234»).
 ## lb: mejoras de limit break del arma (id de opción -> veces), si las lleva.
-static func weapon(db: GameData, id: String, level: int, width: int, pstats: Dictionary = {}, extra: Array = [], lb: Dictionary = {}) -> VBoxContainer:
+## w: la partida en curso (para sumar sus bajas al logro del arma), si la hay.
+static func weapon(db: GameData, id: String, level: int, width: int, pstats: Dictionary = {}, extra: Array = [], lb: Dictionary = {}, w: World = null) -> VBoxContainer:
 	var d: Dictionary = db.weapons.get(id, {})
 	var v := _col()
 	var tags: Array = []
@@ -53,6 +54,9 @@ static func weapon(db: GameData, id: String, level: int, width: int, pstats: Dic
 		nx.add_theme_color_override("font_color", UI.C_BUFF)
 		v.add_child(nx)
 	_fusion_lines(v, InfoText.weapon_fusion_lines(db, id), width)
+	var ml := InfoText.mastery_line(db, id, w)
+	if not ml.is_empty():
+		_add_text(v, str(ml[0]), width, UI.C_BUFF if ml[1] else C_LIMIT)
 	return v
 
 
