@@ -22,6 +22,8 @@ var _confirm_lbl: Label
 var _confirm_yes: Button
 var _confirm_no: Button
 var _pending := ""  # "link" | "unlink"
+## Callback JS de «Copiar» si el portapapeles falla (hay que guardarlo vivo).
+var _clip_fail: JavaScriptObject
 
 
 func _ready() -> void:
@@ -33,6 +35,11 @@ func _ready() -> void:
 	v.add_child(UI.styled("Lleva tu progreso a otro dispositivo con un código. Sin cuentas ni correos: quien tenga el código tiene tu progreso, así que no lo compartas.", "DimLabel", int(body.size.x)))
 	_status = UI.label("", false, UI.C_DIM)
 	v.add_child(_status)
+	# Aviso de privacidad: página estática del sitio (web/privacidad.html).
+	if CloudSave.origin != "":
+		var priv := UI.button("Qué se guarda (privacidad)", func(): OS.shell_open(CloudSave.origin + "/privacidad"), 0, "GhostButton")
+		priv.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		v.add_child(priv)
 	v.add_child(UI.rect(Vector2.ZERO, Vector2(1, UI.S1), Color(0, 0, 0, 0)))
 
 	# --- tu código
@@ -188,8 +195,15 @@ func _create() -> void:
 ## lo rechaza, el cuadro del sistema con el código seleccionado para copiarlo.
 func _copy() -> void:
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval("navigator.clipboard.writeText(%s).catch(() => window.prompt('Copia tu código', %s))"
-			% [JSON.stringify(CloudSave.code), JSON.stringify(CloudSave.code)], true)
+		# Sin JavaScriptBridge.eval (la CSP del sitio no permite 'unsafe-eval'):
+		# se llama a la API del navegador con el código como argumento.
+		var win: JavaScriptObject = JavaScriptBridge.get_interface("window")
+		var clip: Variant = win.navigator.clipboard if win else null
+		if clip:
+			_clip_fail = JavaScriptBridge.create_callback(func(_args): win.prompt("Copia tu código", CloudSave.code))
+			clip.writeText(CloudSave.code).catch(_clip_fail)
+		elif win:
+			win.prompt("Copia tu código", CloudSave.code)
 	else:
 		DisplayServer.clipboard_set(CloudSave.code)
 	_say("Copiado: %s" % CloudSave.code, UI.C_GREEN)
@@ -199,8 +213,9 @@ func _copy() -> void:
 func _paste() -> void:
 	var t := ""
 	if OS.has_feature("web"):
-		var r: Variant = JavaScriptBridge.eval("window.prompt('Pega o escribe el código de tu otro dispositivo', '') || ''", true)
-		t = str(r) if r != null else ""
+		var win: JavaScriptObject = JavaScriptBridge.get_interface("window")
+		var r: Variant = win.prompt("Pega o escribe el código de tu otro dispositivo", "") if win else null
+		t = str(r) if typeof(r) == TYPE_STRING else ""
 	else:
 		t = DisplayServer.clipboard_get()
 	t = t.strip_edges()

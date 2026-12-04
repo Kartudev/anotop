@@ -1,4 +1,21 @@
+# Cabeceras de los assets estáticos (Workers static assets). Las de la API
+# (/api/*) las pone el Worker (worker/src/api.js). Ver README, «Seguridad».
+#
+# La Content-Security-Policy del juego (/ y /index.html) no está aquí: la
+# añade tools/post_export.py al final de este archivo con los hashes de los
+# scripts en línea del index.html exportado y el origen de la CDN del .wasm.
+#
+# Embeber el juego en portales (itch.io, CrazyGames, Poki...): hoy solo se
+# deja enmarcar en el propio sitio (X-Frame-Options SAMEORIGIN y
+# frame-ancestors 'self'). Para un portal hay que quitar X-Frame-Options y
+# poner su origen en frame-ancestors (aquí y en post_export.py).
 /*
   X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), display-capture=(), publickey-credentials-get=(), fullscreen=(self), gamepad=(self), clipboard-write=(self)
 /index.html
   Cache-Control: no-cache
+/privacidad*
+  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'

@@ -94,6 +94,7 @@ func _initialize() -> void:
 	test_cloud_merge()
 	test_cloud_merge_unknown_fields()
 	test_cloud_merge_achievements()
+	test_cloud_sanitize()
 	test_achievements_data()
 	test_weapon_kill_count()
 	test_achievement_reward_once()
@@ -3930,3 +3931,78 @@ func test_cloud_merge_achievements() -> void:
 	_cloud_sync(a, server)
 	check(ma.commissions == mb.commissions and ma.level("vida") == 1, "nube/logros: comprar tras fusionar cuadra en los dos (%d)" % ma.commissions)
 	_cloud_free([a, b])
+
+
+## Un guardado malicioso en el servidor (tipos raros, números enormes o
+## infinitos, claves inesperadas o con caracteres de control, anidamiento) no
+## rompe la fusión ni lo que Meta lee; uno normal pasa por sanitize sin cambios.
+func test_cloud_sanitize() -> void:
+	var a := _cloud_device("sa", true)
+	var ma: Node = a["meta"]
+	ma.add_commissions(5)
+	ma.buy("vida")
+	var good := _cloud_sync(a, null)
+	check(CloudMerge.to_json(CloudMerge.sanitize(good)) == CloudMerge.to_json(good), "nube/saneado: un guardado normal no cambia")
+
+	var deep_list: Variant = [1]
+	for i in 10:
+		deep_list = [deep_list]
+	var evil: Variant = CloudMerge.from_json(JSON.stringify({
+		"v": 1,
+		"files": {
+			"progreso": {
+				"cartera": {"comisiones": "muchas", "ganadas": [1, 2], "partidas": {"x": 1}},
+				"mejoras": {"compras": {"vida": "9", "dano": 1.0e300}},
+				"mapas": {"ganados": 7},
+				"modos": {"elegidos": ["limit_break"]},
+				"logros": {"progreso": {"kills": {"a": 1}}, "hechos": [1, {"x": 2}, "primer_mitin"]},
+				"x]
+[y": {"k": 1},
+				"raro": {"k
+=Object(Node)": 1, "lista": deep_list, "texto": "x".repeat(5000)},
+			},
+			"ajustes": {"guia": {"conseguidas": "todas"}, "video": {"pantalla": true}},
+			"otro": {"s": {"k": 1}},
+		},
+		"ledger": {
+			"progreso/cartera/comisiones": {"mal": [1.0e300, -5], "roto": "x", "corto": [1], "bien": [3, 1]},
+			"progreso/otra/cosa": {"d": [1, 1]},
+		},
+		"epochs": {"progreso/mejoras/compras": -3},
+		"__proto__": {"x": 1},
+	}).replace("1e+300", "1e999"))
+	var clean := CloudMerge.sanitize(evil)
+	var prog: Dictionary = clean["files"].get("progreso", {})
+	check(not prog.get("cartera", {}).has("comisiones") and not prog.get("cartera", {}).has("ganadas")
+		and not prog.get("cartera", {}).has("partidas"), "nube/saneado: la cartera con tipos raros se descarta")
+	check(not prog.get("mejoras", {}).has("compras") or typeof(prog["mejoras"]["compras"]) == TYPE_DICTIONARY, "nube/saneado: mejoras siempre diccionario")
+	check(not prog.get("mapas", {}).has("ganados") and not prog.get("modos", {}).has("elegidos"), "nube/saneado: mapas y modos de tipo erróneo se descartan")
+	check(not prog.has("x]
+[y") and not clean["files"].has("otro") and not clean["files"].get("ajustes", {}).has("video"), "nube/saneado: secciones y archivos inesperados fuera")
+	check(not prog.get("raro", {}).has("k
+=Object(Node)"), "nube/saneado: claves con caracteres de control fuera")
+	check(_nesting(prog.get("raro", {}).get("lista", [])) <= CloudMerge.MAX_DEPTH, "nube/saneado: anidamiento acotado (%d)" % _nesting(prog.get("raro", {}).get("lista", [])))
+	check(str(prog.get("raro", {}).get("texto", "")).length() <= CloudMerge.MAX_STR, "nube/saneado: textos acotados")
+	check(not clean["files"].get("ajustes", {}).get("guia", {}).has("conseguidas"), "nube/saneado: la guía debe ser una lista de textos")
+	var led: Dictionary = clean["ledger"].get("progreso/cartera/comisiones", {})
+	check(led.size() == 2 and led.has("mal") and led["bien"] == [3, 1] and led["mal"] == [CloudMerge.MAX_NUM, 0], "nube/saneado: ledger solo con entradas [n, n] válidas y acotadas (%s)" % [led])
+	check(not clean["ledger"].has("progreso/otra/cosa") and not clean["epochs"].has("progreso/mejoras/compras") and not clean.has("__proto__"), "nube/saneado: ledger, épocas y claves de arriba desconocidas fuera")
+	check(typeof(CloudMerge.sanitize("hola")) == TYPE_DICTIONARY and CloudMerge.sanitize(null)["files"].is_empty(), "nube/saneado: algo que no es un diccionario da un guardado vacío")
+	# números enormes acotados, nunca negativos por desbordamiento
+	var big := CloudMerge.sanitize({"files": {"progreso": {"cartera": {"comisiones": 1.0e30}}}, "ledger": {"progreso/cartera/comisiones": {"d": [1.0e30, 0]}}})
+	check(int(big["files"]["progreso"]["cartera"]["comisiones"]) == CloudMerge.MAX_NUM and big["ledger"]["progreso/cartera/comisiones"]["d"][0] == CloudMerge.MAX_NUM, "nube/saneado: números enormes acotados")
+	# fusionar lo malicioso con lo bueno no rompe nada y Meta lee valores sanos
+	var merged := _cloud_sync(a, clean)
+	ma.load_file()
+	check(ma.commissions >= 0 and ma.commissions <= 4 * CloudMerge.MAX_NUM and ma.level("vida") >= 1, "nube/saneado: tras fusionar, Meta carga valores sanos (%d)" % ma.commissions)
+	check(typeof(merged["files"]["progreso"]["mejoras"]["compras"]) == TYPE_DICTIONARY, "nube/saneado: la fusión conserva las mejoras")
+	_cloud_free([a])
+
+
+func _nesting(v: Variant) -> int:
+	if typeof(v) == TYPE_ARRAY:
+		var m := 0
+		for x in v:
+			m = maxi(m, _nesting(x))
+		return m + 1
+	return 0

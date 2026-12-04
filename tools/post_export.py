@@ -6,10 +6,15 @@ no se suben al Worker: se mueven a un directorio de salida con un nombre que
 incluye el hash de su contenido (cacheable un año, inmutable) y el index.html
 pasa a cargarlos desde la CDN (R2).
 
+Además escribe la Content-Security-Policy del juego en web/_headers (para / y
+/index.html), con los hashes SHA-256 de los <script> y <style> en línea del
+index.html final y el origen de la CDN en connect-src. Ver README, «Seguridad».
+
 Uso: python tools/post_export.py [--web web] [--out build/r2]
                                  [--cdn https://cdn.anotop.app] [--limit-mib 25]
 """
 import argparse
+import base64
 import hashlib
 import json
 import re
@@ -41,6 +46,56 @@ Engine.load(__WASM_URL__, __WASM_SIZE__);
 		return cfg;
 	};
 })();"""
+
+
+CSP_BEGIN = "# --- CSP del juego (post_export.py; no editar a mano) ---"
+CSP_END = "# --- fin CSP ---"
+INLINE_RE = re.compile(r"<(script|style)(\s[^>]*)?>(.*?)</\1>", re.S | re.I)
+
+
+def csp_hash(text: str) -> str:
+    return "'sha256-" + base64.b64encode(hashlib.sha256(text.encode("utf-8")).digest()).decode() + "'"
+
+
+def game_csp(html: str, cdn: str) -> str:
+    """CSP del index.html: scripts y estilos en línea por hash (nada de
+    'unsafe-inline' ni 'unsafe-eval'), 'wasm-unsafe-eval' para compilar el
+    .wasm y la CDN solo en connect-src (Engine.load lo descarga con fetch).
+    Huecos de anuncios: al integrar una red habrá que añadir sus orígenes a
+    script-src, frame-src, img-src y connect-src (ver README)."""
+    scripts, styles = [], []
+    for m in INLINE_RE.finditer(html):
+        tag, attrs, body = m.group(1).lower(), m.group(2) or "", m.group(3)
+        if tag == "script" and "src=" in attrs.lower():
+            continue
+        (scripts if tag == "script" else styles).append(csp_hash(body))
+    cdn_origin = "/".join(cdn.split("/")[:3])
+    return "; ".join([
+        "default-src 'self'",
+        "script-src 'self' 'wasm-unsafe-eval' " + " ".join(scripts),
+        "style-src 'self' " + " ".join(styles),
+        "img-src 'self' data: blob:",
+        "font-src 'self' data:",
+        "media-src 'self' data: blob:",
+        f"connect-src 'self' {cdn_origin}",
+        "worker-src 'self' blob:",
+        "frame-src 'none'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'none'",
+        "frame-ancestors 'self'",
+    ])
+
+
+def write_csp(headers_path: Path, csp: str) -> None:
+    text = headers_path.read_text(encoding="utf-8") if headers_path.exists() else ""
+    if CSP_BEGIN in text:
+        text = text[: text.index(CSP_BEGIN)].rstrip("\n") + "\n"
+    block = [CSP_BEGIN]
+    for route in ("/", "/index.html"):
+        block += [route, f"  Content-Security-Policy: {csp}"]
+    block.append(CSP_END)
+    headers_path.write_text(text + "\n".join(block) + "\n", encoding="utf-8")
 
 
 def hashed_name(path: Path) -> str:
@@ -102,6 +157,7 @@ def main() -> int:
     )
     html = html.replace(MARKER, MARKER + inject)
     html_path.write_text(html, encoding="utf-8")
+    write_csp(web / "_headers", game_csp(html, cdn))
 
     big = [p for p in web.rglob("*") if p.is_file() and p.stat().st_size > limit]
     if big:

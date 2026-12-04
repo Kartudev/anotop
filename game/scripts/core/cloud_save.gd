@@ -92,7 +92,9 @@ func _detect_origin() -> String:
 		if a.begins_with("--nube="):
 			return a.trim_prefix("--nube=").trim_suffix("/")
 	if OS.has_feature("web"):
-		return str(JavaScriptBridge.eval("location.origin", true))
+		# sin JavaScriptBridge.eval: la CSP del sitio no permite 'unsafe-eval'
+		var loc: JavaScriptObject = JavaScriptBridge.get_interface("location")
+		return str(loc.origin) if loc else ""
 	return ""
 
 
@@ -238,8 +240,8 @@ func _sync_cycle(remote: Variant, ver: int) -> bool:
 		var got := await _request(HTTPClient.METHOD_GET, "/api/save/" + code.uri_encode())
 		if not _handle_fail(got):
 			return false
-		remote = got["body"].get("data", {})
-		ver = int(got["body"].get("version", 0))
+		remote = CloudMerge.sanitize(got["body"].get("data"))
+		ver = _int(got["body"].get("version"))
 	elif remote == null:
 		ver = version
 	for attempt in 4:
@@ -252,13 +254,13 @@ func _sync_cycle(remote: Variant, ver: int) -> bool:
 			return true
 		var put := await _request(HTTPClient.METHOD_PUT, "/api/save/" + code.uri_encode(), {"version": ver, "data": merged})
 		if int(put["code"]) == 409 and typeof(put["body"]) == TYPE_DICTIONARY:
-			remote = put["body"].get("data", {})
-			ver = int(put["body"].get("version", 0))
+			remote = CloudMerge.sanitize(put["body"].get("data"))
+			ver = _int(put["body"].get("version"))
 			continue
 		if not _handle_fail(put):
 			_dirty = true
 			return false
-		version = int(put["body"].get("version", ver + 1))
+		version = _int(put["body"].get("version"), ver + 1)
 		save_state()
 		_ok()
 		return true
@@ -323,14 +325,20 @@ func create_code() -> Dictionary:
 	var blob := CloudMerge.merge(local_blob(), base_blob, spent, reward())
 	var res := await _request(HTTPClient.METHOD_POST, "/api/save/new", {"data": blob})
 	_busy = false
-	if int(res["code"]) != 201 or typeof(res["body"]) != TYPE_DICTIONARY:
+	var new_code := ""
+	if int(res["code"]) == 201 and typeof(res["body"]) == TYPE_DICTIONARY:
+		new_code = normalize_code(str(res["body"].get("code", "")))
+	if new_code == "":
 		if is_linked():
 			_handle_fail(res)
 		else:
 			_set_status(Status.OFF)
-		return {"ok": false, "message": "No se pudo crear el código (¿sin conexión?)"}
-	code = str(res["body"]["code"])
-	version = int(res["body"]["version"])
+		var why := "No se pudo crear el código (¿sin conexión?)"
+		if int(res["code"]) == 429 or int(res["code"]) == 503:
+			why = "La nube está saturada ahora mismo; prueba más tarde"
+		return {"ok": false, "message": why}
+	code = new_code
+	version = _int(res["body"].get("version"), 1)
 	_apply(blob)
 	_ok()
 	return {"ok": true, "message": "Código creado"}
@@ -360,9 +368,9 @@ func link_code(input: String) -> Dictionary:
 		_set_status(Status.OFFLINE if is_linked() else Status.OFF)
 		return {"ok": false, "message": "No se pudo conectar con la nube"}
 	code = c
-	version = int(got["body"].get("version", 0))
+	version = _int(got["body"].get("version"))
 	save_state()
-	var ok: bool = await _sync_cycle(got["body"].get("data", {}), version)
+	var ok: bool = await _sync_cycle(CloudMerge.sanitize(got["body"].get("data")), version)
 	_busy = false
 	return {"ok": ok, "message": "Progreso fusionado" if ok else status_text()}
 
@@ -403,6 +411,13 @@ static func normalize_code(input: String) -> String:
 
 
 # --- Red --------------------------------------------------------------------------
+
+## Entero de una respuesta del servidor (o `default` si no es un número finito).
+static func _int(v: Variant, default := 0) -> int:
+	if (typeof(v) == TYPE_INT) or (typeof(v) == TYPE_FLOAT and is_finite(v)):
+		return int(clampf(float(v), 0.0, 2000000000.0))
+	return default
+
 
 ## Petición JSON a la API. Devuelve {code (0 = sin red), body}.
 func _request(method: int, route: String, body: Variant = null) -> Dictionary:

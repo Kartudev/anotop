@@ -180,10 +180,11 @@ func _web_dev_args() -> Dictionary:
 	var args := {}
 	if not OS.has_feature("web"):
 		return args
-	var host := str(JavaScriptBridge.eval("location.hostname", true))
+	var loc: JavaScriptObject = JavaScriptBridge.get_interface("location")  # sin eval (CSP)
+	var host := str(loc.hostname) if loc else ""
 	if host != "localhost" and host != "127.0.0.1":
 		return args
-	var q := str(JavaScriptBridge.eval("location.search", true)).trim_prefix("?")
+	var q := str(loc.search).trim_prefix("?")
 	for part in q.split("&", false):
 		var kv := part.split("=", true, 1)
 		args[kv[0].uri_decode()] = kv[1].uri_decode() if kv.size() > 1 else ""

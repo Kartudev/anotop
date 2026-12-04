@@ -316,13 +316,13 @@ La plantilla del export (`game/web_shell.html`, `html/custom_html_shell` en `exp
 
 - El lienzo (`#game`) ocupa todo lo que dejan libre los huecos visibles (CSS grid). Godot reescala solo al cambiar su tamaño.
 - Para enseñar o colapsar un hueco: `anotopAds.show('bottom')` / `anotopAds.hide('bottom')` (también `left` y `right`), o quitar o poner el atributo `hidden`. `anotopAds.slot('bottom')` devuelve el elemento donde la red de anuncios pinta el anuncio.
-- Al integrar la red: el script del proveedor va en la plantilla (o en `html/head_include`), y la CSP de `web/_headers` (si la hay) debe permitir sus dominios. Lo recomendable es mostrar el hueco solo cuando haya anuncio (para no dejar bandas vacías) y no mostrar anuncios durante la partida en móvil, donde el banner quita mucho alto.
+- Al integrar la red: el script del proveedor va en la plantilla (o en `html/head_include`), y la CSP (la genera `tools/post_export.py`, `game_csp()`; ver «Seguridad» en el README raíz) debe permitir sus dominios. Lo recomendable es mostrar el hueco solo cuando haya anuncio (para no dejar bandas vacías) y no mostrar anuncios durante la partida en móvil, donde el banner quita mucho alto.
 - `html/canvas_resize_policy` es `0` (None): el tamaño del lienzo lo pone la plantilla (`fitCanvas`), no Godot. No lo cambies a `2` (Adaptive): Godot estiraría el lienzo a toda la ventana, por encima de los huecos.
 - La plantilla parte de la de Godot 4.7.2. El script de arranque del final es el original, y `tools/post_export.py` busca en él la línea que crea el `Engine`. Al actualizar Godot, compara ese script con el `godot.html` de las plantillas nuevas.
 
 ### Despliegue (.wasm en R2)
 
-El `.wasm` (~38 MB) supera el límite de 25 MiB de Cloudflare static assets, así que no va en el Worker. `tools/post_export.py` (lo ejecuta el CI tras el export) lo mueve a `build/r2/index.<hash>.wasm` y deja `web/index.html` cargándolo desde `https://cdn.anotop.app/` (bucket R2 `anotop-assets`). `web/` es salida generada y no se versiona (solo `_headers` y `.assetsignore`). Para probarlo en local sin CDN, sirve `web/` tal cual sale del export (`python -m http.server --directory web`).
+El `.wasm` (~38 MB) supera el límite de 25 MiB de Cloudflare static assets, así que no va en el Worker. `tools/post_export.py` (lo ejecuta el CI tras el export) lo mueve a `build/r2/index.<hash>.wasm` y deja `web/index.html` cargándolo desde `https://cdn.anotop.app/` (bucket R2 `anotop-assets`). `web/` es salida generada y no se versiona (solo `_headers`, `.assetsignore` y `privacidad.html`). Para probarlo en local sin CDN, sirve `web/` tal cual sale del export (`python -m http.server --directory web`).
 
 ## UI de información y opciones
 

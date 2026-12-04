@@ -62,6 +62,32 @@ const REWARDS := {
 ## Archivos que se sincronizan -> secciones ([] = todas).
 const FILES := {"progreso": [], "ajustes": ["guia"]}
 
+## Saneado de lo que llega del servidor (sanitize): un guardado lo puede haber
+## escrito cualquiera que tenga el código, así que no se fía de nada.
+## Números: finitos y en [-MAX_NUM, MAX_NUM]; textos: MAX_STR; listas y
+## diccionarios: MAX_ITEMS; nombres de sección/clave: KEY_RE; anidamiento:
+## MAX_DEPTH bajo la clave.
+const MAX_NUM := 1000000000
+const MAX_STR := 256
+const MAX_ITEMS := 1024
+const MAX_DEPTH := 3
+const MAX_DEVICES := 64
+const KEY_RE := "^[A-Za-z0-9_.-]{1,64}$"
+## Tipo obligatorio de las claves conocidas (lo que Meta y Settings leen con
+## tipo fijo). "num" número, "dict" diccionario, "dict_num" diccionario de
+## números, "list_str" lista de textos. Si no cuadra, la clave se descarta.
+const TYPES := {
+	"progreso/cartera/comisiones": "num",
+	"progreso/cartera/ganadas": "num",
+	"progreso/cartera/partidas": "num",
+	"progreso/mejoras/compras": "dict_num",
+	"progreso/mapas/ganados": "dict_num",
+	"progreso/modos/elegidos": "dict",
+	"progreso/logros/progreso": "dict_num",
+	"progreso/logros/hechos": "list_str",
+	"ajustes/guia/conseguidas": "list_str",
+}
+
 
 ## Regla de una clave.
 static func rule(file: String, section: String, key: String) -> String:
@@ -135,6 +161,155 @@ static func from_json(text: String) -> Variant:
 		return null
 	var v: Variant = JSON.parse_string(text)
 	return plain(v) if v != null else null
+
+
+# --- Saneado de lo remoto --------------------------------------------------------
+
+static var _key_re: RegEx
+
+
+static func _valid_key(k: Variant) -> bool:
+	if typeof(k) != TYPE_STRING:
+		return false
+	if _key_re == null:
+		_key_re = RegEx.create_from_string(KEY_RE)
+	return _key_re.search(k) != null
+
+
+## Número seguro (int si es entero) o null si no es un número finito.
+static func _clean_num(v: Variant) -> Variant:
+	if typeof(v) == TYPE_INT:
+		return clampi(v, -MAX_NUM, MAX_NUM)
+	if typeof(v) == TYPE_FLOAT:
+		if not is_finite(v):
+			return null
+		var f := clampf(v, -MAX_NUM, MAX_NUM)
+		return int(f) if f == floorf(f) else f
+	return null
+
+
+## Valor de una clave: solo tipos de JSON, acotados. null = se descarta.
+static func _clean_value(v: Variant, depth: int) -> Variant:
+	match typeof(v):
+		TYPE_BOOL:
+			return v
+		TYPE_INT, TYPE_FLOAT:
+			return _clean_num(v)
+		TYPE_STRING:
+			return v.substr(0, MAX_STR)
+		TYPE_ARRAY:
+			if depth >= MAX_DEPTH:
+				return null
+			var a := []
+			for x in v:
+				if a.size() >= MAX_ITEMS:
+					break
+				var c: Variant = _clean_value(x, depth + 1)
+				if c != null and not a.has(c):
+					a.append(c)
+			return a
+		TYPE_DICTIONARY:
+			if depth >= MAX_DEPTH:
+				return null
+			var d := {}
+			for k in v:
+				if d.size() >= MAX_ITEMS:
+					break
+				if not _valid_key(k):
+					continue
+				var c: Variant = _clean_value(v[k], depth + 1)
+				if c != null:
+					d[k] = c
+			return d
+	return null
+
+
+static func _has_type(v: Variant, t: String) -> bool:
+	match t:
+		"num":
+			return _is_num(v)
+		"dict":
+			return typeof(v) == TYPE_DICTIONARY
+		"dict_num":
+			if typeof(v) != TYPE_DICTIONARY:
+				return false
+			for k in v:
+				if not _is_num(v[k]):
+					return false
+			return true
+		"list_str":
+			if typeof(v) != TYPE_ARRAY:
+				return false
+			for x in v:
+				if typeof(x) != TYPE_STRING:
+					return false
+			return true
+	return true
+
+
+## Blob que viene del servidor -> blob con la forma esperada y valores acotados
+## (lo que no encaja se descarta; nunca falla). Un guardado malicioso (tipos
+## raros, números enormes o infinitos, claves inesperadas, anidamiento) no
+## puede romper la fusión ni lo que Meta/Settings leen después.
+static func sanitize(blob: Variant) -> Dictionary:
+	var out := empty_blob()
+	if typeof(blob) != TYPE_DICTIONARY:
+		return out
+	var files: Variant = blob.get("files")
+	if typeof(files) == TYPE_DICTIONARY:
+		for f in FILES:
+			var secs: Variant = files.get(f)
+			if typeof(secs) != TYPE_DICTIONARY:
+				continue
+			var allowed: Array = FILES[f]
+			var fo := {}
+			for s in secs:
+				if not _valid_key(s) or (not allowed.is_empty() and not allowed.has(s)):
+					continue
+				if typeof(secs[s]) != TYPE_DICTIONARY:
+					continue
+				var so := {}
+				for k in secs[s]:
+					if so.size() >= MAX_ITEMS:
+						break
+					if not _valid_key(k):
+						continue
+					var c: Variant = _clean_value(secs[s][k], 0)
+					if c == null:
+						continue
+					var t: String = TYPES.get("%s/%s/%s" % [f, s, k], "")
+					if t != "" and not _has_type(c, t):
+						continue
+					so[k] = c
+				fo[s] = so
+			out["files"][f] = fo
+	var ledger: Variant = blob.get("ledger")
+	if typeof(ledger) == TYPE_DICTIONARY:
+		for path in SCHEMA:
+			if not SCHEMA[path] in ["counter", "balance"]:
+				continue
+			var entry: Variant = ledger.get(path)
+			if typeof(entry) != TYPE_DICTIONARY:
+				continue
+			var eo := {}
+			for dev in entry:
+				if eo.size() >= MAX_DEVICES:
+					break
+				var pn: Variant = entry[dev]
+				if not _valid_key(dev) or typeof(pn) != TYPE_ARRAY or pn.size() != 2:
+					continue
+				var p: Variant = _clean_num(pn[0])
+				var n: Variant = _clean_num(pn[1])
+				if p == null or n == null:
+					continue
+				eo[dev] = [maxi(0, int(p)), maxi(0, int(n))]
+			out["ledger"][path] = eo
+	var epochs: Variant = blob.get("epochs")
+	if typeof(epochs) == TYPE_DICTIONARY:
+		var e: Variant = _clean_num(epochs.get(LEVELS))
+		if e != null and int(e) > 0:
+			out["epochs"][LEVELS] = int(e)
+	return out
 
 
 # --- Ledger ---------------------------------------------------------------------
