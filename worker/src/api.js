@@ -1,5 +1,5 @@
 // Worker anotop-jugar: assets estáticos del juego (./web) + API de guardado en
-// la nube bajo /api/*. Detalles y reglas en README.md, «Guardado en la nube».
+// la nube bajo /api/*. Detalles y reglas en docs/guardado-nube.md.
 //
 //   POST /api/save/new     -> 201 {code, version, updated_at}   (cuerpo opcional: {data})
 //   GET  /api/save/:code   -> 200 {version, updated_at, data} | 404
@@ -9,7 +9,7 @@
 // En D1 solo va el SHA-256 del código. Las IPs solo se usan en memoria, en los
 // limitadores de Workers (bindings *_LIMITER), y nunca se guardan.
 //
-// Defensas (auditoría de seguridad, README «Seguridad»):
+// Defensas (auditoría de seguridad, docs/seguridad.md):
 //   - límite por IP en todo /api (RATE_LIMITER, 60/min) y otro más estricto
 //     para crear guardados (NEW_LIMITER, 5/min por IP);
 //   - tope global de creación: NEW_GLOBAL_LIMITER (por colo, en memoria) y un

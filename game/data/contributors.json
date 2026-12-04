@@ -1,0 +1,7 @@
+{
+  "_comment": "Contribuidores del repositorio (pantalla Menú → Contribuir). Lo regenera el workflow de despliegue en cada release con tools/update_contributors.py (gh api repos/<repo>/contributors, sin bots); si falla, se usa este archivo tal cual. El juego no llama a la API de GitHub.",
+  "updated": "2026-12-04",
+  "contributors": [
+    {"login": "Kartudev", "contributions": 102}
+  ]
+}

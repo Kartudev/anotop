@@ -1,5 +1,5 @@
 # Cabeceras de los assets estáticos (Workers static assets). Las de la API
-# (/api/*) las pone el Worker (worker/src/api.js). Ver README, «Seguridad».
+# (/api/*) las pone el Worker (worker/src/api.js). Ver docs/seguridad.md.
 #
 # La Content-Security-Policy del juego (/ y /index.html) no está aquí: la
 # añade tools/post_export.py al final de este archivo con los hashes de los

@@ -4,8 +4,8 @@ on:
     types: [published]
   workflow_dispatch:
 
-# Mínimo privilegio: el GITHUB_TOKEN solo lee el repo. Lo que despliega usa
-# los secretos de Cloudflare, no el token de GitHub.
+# Mínimo privilegio: el GITHUB_TOKEN solo lee el repo (y la lista de
+# contribuidores). Lo que despliega usa los secretos de Cloudflare.
 permissions:
   contents: read
 
@@ -31,6 +31,22 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+
+      # Lista de contribuidores de Menú → Contribuir (game/data/contributors.json).
+      # El juego no llama a la API de GitHub (CSP connect-src 'self'): se genera
+      # aquí, antes de exportar. Si falla, aviso y se usa el archivo del repo.
+      - name: Contribuidores (gh api)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          if gh api --paginate "repos/${GITHUB_REPOSITORY}/contributors" > "$RUNNER_TEMP/contribuidores.json" \
+            && python3 tools/update_contributors.py "$RUNNER_TEMP/contribuidores.json"; then
+            cat game/data/contributors.json
+          else
+            git checkout -- game/data/contributors.json || true
+            echo "::warning::No se pudo regenerar la lista de contribuidores; se usa la del repo"
+          fi
 
       # Godot headless + plantillas Web (la .tpz pesa ~1,2 GB: se cachea).
       - name: Cache de Godot

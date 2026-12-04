@@ -1,0 +1,45 @@
+name: Idea o propuesta
+description: Un arma, un rival, un mapa, un modo o una mejora.
+title: "[Idea] "
+labels: [idea]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Presenta tu moción. Antes de proponerla, repasa las [normas](https://github.com/Kartudev/anotop/blob/main/CONTRIBUTING.md#normas-del-proyecto):
+        cada arma tiene una mecánica que no tiene ninguna otra, nada de nombres reales y nada de meterse con religiones ni colectivos.
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: Qué propones
+      options:
+        - Arma o fusión
+        - Rival o jefe
+        - Mapa
+        - Objeto del mapa o pasiva
+        - Modo de juego o progresión
+        - Interfaz o accesibilidad
+        - Otra cosa
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: La idea
+      description: Qué hace, cómo se juega y, si es un arma, en qué se diferencia su mecánica de las que ya hay.
+    validations:
+      required: true
+  - type: textarea
+    id: chiste
+    attributes:
+      label: El chiste
+      description: De qué se ríe (siempre con apodos y arquetipos ficticios).
+  - type: checkboxes
+    id: normas
+    attributes:
+      label: Normas
+      options:
+        - label: No usa nombres, logos ni voces de personas o partidos reales.
+          required: true
+        - label: No ataca a religiones ni a colectivos.
+          required: true

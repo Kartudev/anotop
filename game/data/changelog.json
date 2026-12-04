@@ -2,6 +2,16 @@
   "_comment": "Notas de parche del menú principal. La primera entrada sin \"pending\" es la versión del juego (única fuente de verdad). Más reciente arriba. Ver README.md, sección «Notas de parche».",
   "entries": [
     {
+      "version": "0.12.2",
+      "date": "2026-12-04",
+      "title": "Taquígrafos",
+      "notes": [
+        "Anotop es de código abierto: el código, el arte y la música están en GitHub, a la vista de todos (código con AGPL-3.0; arte, música y textos con CC BY-NC-SA 4.0).",
+        "Nuevo apartado Menú → Contribuir: el autor (@Kartudev), el repositorio, cómo contribuir en cuatro pasos y la lista de quienes ya han echado una mano.",
+        "Si encuentras un fallo o tienes una idea de arma, ya sabes dónde presentar tu moción. Eso sí: sin nombres reales y sin meterse con religiones ni colectivos."
+      ]
+    },
+    {
       "version": "0.12.1",
       "date": "2026-12-04",
       "title": "Puertas abiertas",

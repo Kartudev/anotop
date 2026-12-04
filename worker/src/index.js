@@ -1,5 +1,5 @@
 // Worker anotop-jugar: assets estáticos del juego (./web) + API de guardado en
-// la nube bajo /api/* (api.js). Detalles y reglas en README.md, «Guardado en la nube».
+// la nube bajo /api/* (api.js). Detalles y reglas en docs/guardado-nube.md.
 // El punto de entrada solo exporta el handler (workerd no admite otras exportaciones).
 
 import { handleApi, error } from "./api.js";

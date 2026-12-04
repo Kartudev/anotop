@@ -1,4 +1,4 @@
--- Guardados en la nube (ver README, «Guardado en la nube»).
+-- Guardados en la nube (ver docs/guardado-nube.md).
 -- Solo se guarda el hash SHA-256 (hex) del código de sincronización, nunca el
 -- código en claro. Sin IPs ni datos personales.
 CREATE TABLE saves (

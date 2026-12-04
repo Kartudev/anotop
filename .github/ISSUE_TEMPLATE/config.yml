@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Vulnerabilidad de seguridad
+    url: https://github.com/Kartudev/anotop/security/advisories/new
+    about: No abras un issue público. Avísanos en privado (ver SECURITY.md).
+  - name: Jugar a Anotop
+    url: https://jugar.anotop.app
+    about: El juego, en el navegador.

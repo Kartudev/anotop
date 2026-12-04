@@ -1,7 +1,7 @@
 extends Control
 ## Menú principal. Composición asimétrica: título y botones a la izquierda,
 ## a la derecha, en papel, las notas de parche y el aviso de "ficción". Abre la
-## guía de fusiones y las opciones como ventanas encima.
+## guía de fusiones, las opciones y Contribuir como ventanas encima.
 
 var _shop: Button
 var _cloud: Button
@@ -54,6 +54,7 @@ func _ready() -> void:
 	var guide := FusionGuide.new()
 	var options := OptionsPanel.new()
 	var cloud := CloudPanel.new()
+	var contribute := ContributePanel.new()
 	options.cloud = cloud
 	# logros y guía comparten fila (no caben más botones sobre la ayuda)
 	var row := HBoxContainer.new()
@@ -61,7 +62,12 @@ func _ready() -> void:
 	row.add_child(UI.button("Logros", func(): Session.goto(Session.SCENE_ACHIEVEMENTS), 64))
 	row.add_child(UI.button("Guía de fusiones", func(): guide.open(), 112))
 	col.add_child(row)
-	col.add_child(UI.button("Opciones", func(): options.open(), 180))
+	# opciones y contribuir, también en una fila
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", UI.S1)
+	row2.add_child(UI.button("Opciones", func(): options.open(), 88))
+	row2.add_child(UI.button("Contribuir", func(): contribute.open(), 88))
+	col.add_child(row2)
 	if OS.get_name() != "Web":
 		col.add_child(UI.button("Salir", func(): get_tree().quit(), 180, "GhostButton"))
 	first.grab_focus()
@@ -92,6 +98,7 @@ func _ready() -> void:
 	add_child(guide)
 	add_child(options)
 	add_child(cloud)
+	add_child(contribute)
 	# indicador discreto del guardado en la nube (arriba a la derecha; abre el panel)
 	if CloudSave.enabled:
 		_cloud = UI.button("", func(): cloud.open(), 0, "GhostButton")

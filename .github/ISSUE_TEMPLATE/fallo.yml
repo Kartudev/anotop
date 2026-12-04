@@ -1,0 +1,45 @@
+name: Fallo (bug)
+description: Algo no funciona como debería.
+title: "[Fallo] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por denunciar el bulo. Cuanto más concreto, antes se arregla.
+        ¿Es un problema de seguridad? No lo cuentes aquí: usa [Security → Report a vulnerability](https://github.com/Kartudev/anotop/security/advisories/new).
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué ha pasado
+      description: Lo que viste y lo que esperabas ver.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Cómo repetirlo
+      description: Pasos, candidato, mapa, armas, minuto de la partida…
+      placeholder: |
+        1. Elijo a … en Las calles
+        2. En el minuto 4 cojo …
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión del juego
+      description: Sale en el menú principal, en las notas de parche (p. ej. v0.12.2).
+  - type: input
+    id: donde
+    attributes:
+      label: Dónde juegas
+      description: Navegador y sistema (p. ej. Chrome 131 en Android, Firefox en Windows) o el editor de Godot.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Capturas o consola
+      description: Capturas, vídeo o errores de la consola del navegador (F12). Sin tu código de guardado en la nube.

@@ -8,7 +8,7 @@ pasa a cargarlos desde la CDN (R2).
 
 Además escribe la Content-Security-Policy del juego en web/_headers (para / y
 /index.html), con los hashes SHA-256 de los <script> y <style> en línea del
-index.html final y el origen de la CDN en connect-src. Ver README, «Seguridad».
+index.html final y el origen de la CDN en connect-src. Ver docs/seguridad.md.
 
 Uso: python tools/post_export.py [--web web] [--out build/r2]
                                  [--cdn https://cdn.anotop.app] [--limit-mib 25]
@@ -62,7 +62,7 @@ def game_csp(html: str, cdn: str) -> str:
     'unsafe-inline' ni 'unsafe-eval'), 'wasm-unsafe-eval' para compilar el
     .wasm y la CDN solo en connect-src (Engine.load lo descarga con fetch).
     Huecos de anuncios: al integrar una red habrá que añadir sus orígenes a
-    script-src, frame-src, img-src y connect-src (ver README)."""
+    script-src, frame-src, img-src y connect-src (ver docs/seguridad.md)."""
     scripts, styles = [], []
     for m in INLINE_RE.finditer(html):
         tag, attrs, body = m.group(1).lower(), m.group(2) or "", m.group(3)

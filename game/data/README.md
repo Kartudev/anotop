@@ -20,6 +20,28 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
 | `meta.json` | Meta-progresión: moneda (comisiones), mejoras permanentes de la tienda y subida de dificultad tras cada jefe. |
 | `achievements.json` | Logros: categorías, plantillas (uno por arma, candidato y mapa) y lista; cada uno da 1 comisión una vez. El de cada arma abre su limit break. |
 | `changelog.json` | Notas de parche del menú principal y **versión del juego** (no es contenido: no lo valida `GameData`, sino `Changelog`). |
+| `contributors.json` | Contribuidores del repositorio para *Menú → Contribuir* (lo regenera el CI; lo lee `Contributors`). |
+
+## Contribuidores (`contributors.json`)
+
+Lista de la pantalla *Menú → Contribuir*. La lee `scripts/core/contributors.gd`
+(`Contributors`) y la regenera el workflow de despliegue en cada release con
+`tools/update_contributors.py` a partir de `gh api repos/<repo>/contributors`
+(ver [`docs/desarrollo.md`](../../docs/desarrollo.md#contribuidores-en-el-juego)).
+El juego nunca llama a la API de GitHub.
+
+```json
+{
+  "updated": "2026-12-04",
+  "contributors": [{"login": "Kartudev", "contributions": 102}]
+}
+```
+
+- `login`: usuario de GitHub (letras, números y guiones). Los bots
+  (`…[bot]`) y los nombres raros se descartan al generar y al leer.
+- `contributions`: número de commits que GitHub atribuye a esa cuenta.
+- De más a menos aportaciones. Si el archivo falta o está mal, el juego enseña
+  al menos al autor. Los tests comprueban que se parsea y valida.
 
 ## Notas de parche (`changelog.json`)
 

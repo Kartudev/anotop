@@ -90,6 +90,7 @@ func _initialize() -> void:
 	test_endless_scaling()
 	test_performance_endless()
 	test_changelog()
+	test_contributors()
 	test_cloud_codes()
 	test_cloud_merge()
 	test_cloud_merge_unknown_fields()
@@ -124,6 +125,7 @@ func _process(_delta: float) -> bool:
 		return false
 	if _frame < 4:  # que los contenedores se coloquen
 		return false
+	test_contribute_menu(_menu)
 	test_changelog_menu(_menu)
 	print("\n%d comprobaciones, %d fallos" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -3439,6 +3441,65 @@ func test_changelog_menu(menu: Node) -> void:
 		get_root().push_input(w)
 	check(sc.scroll_vertical > 0, "menú: la rueda desplaza las notas (%d)" % sc.scroll_vertical)
 	menu.queue_free()
+
+
+## data/contributors.json: se parsea, valida y da la lista para la pantalla
+## Contribuir (sin bots ni nombres raros, de más a menos aportaciones).
+func test_contributors() -> void:
+	var data := Contributors.load_file()
+	check(not data.is_empty(), "contribuidores: contributors.json se lee y es JSON")
+	check(Contributors.validate(data).is_empty(), "contribuidores: formato correcto %s" % str(Contributors.validate(data)))
+	var people := Contributors.list(data)
+	check(not people.is_empty(), "contribuidores: hay al menos uno")
+	check(people.any(func(c): return c["login"] == Contributors.OWNER), "contribuidores: está el autor (@%s)" % Contributors.OWNER)
+	check(str(data.get("updated", "")).length() == 10, "contribuidores: lleva fecha de actualización")
+	var messy := {"contributors": [
+		{"login": "ana", "contributions": 3},
+		{"login": "dependabot[bot]", "contributions": 50},
+		{"login": "<script>", "contributions": 9},
+		{"login": "Bea-2", "contributions": 7.0},
+		{"login": "ANA", "contributions": 1},
+		"x",
+	]}
+	var l := Contributors.list(messy)
+	check(l.map(func(c): return c["login"]) == ["Bea-2", "ana"], "contribuidores: descarta bots, nombres raros y repetidos y ordena (%s)" % str(l))
+	check(l[0]["contributions"] is int, "contribuidores: aportaciones como entero")
+	check(not Contributors.validate(messy).is_empty(), "contribuidores: el validador detecta entradas raras")
+	check(Contributors.list({}).size() == 1, "contribuidores: archivo vacío → al menos el autor")
+	check(Contributors.profile_url("Kartudev") == Contributors.PROFILE_URL, "contribuidores: enlace al perfil")
+
+
+## La pantalla Contribuir: botón en el menú, enlaces al autor, al repositorio y
+## a CONTRIBUTING, lista con scroll y foco entre los enlaces y la lista.
+func test_contribute_menu(menu: Node) -> void:
+	var btn: Button = null
+	var panel: Control = null
+	for c in menu.find_children("*", "", true, false):
+		if c is Button and c.text == "Contribuir" and c.is_visible_in_tree():
+			btn = c
+		elif c.get_script() != null and c.get_script().resource_path.ends_with("contribute_panel.gd"):
+			panel = c
+	check(btn != null and panel != null, "contribuir: botón en el menú y ventana")
+	if btn == null or panel == null:
+		return
+	btn.pressed.emit()
+	check(panel.visible, "contribuir: el botón abre la ventana")
+	var tips: Array = panel.get("links").map(func(b): return b.tooltip_text)
+	for url in [Contributors.PROFILE_URL, Contributors.REPO_URL, Contributors.CONTRIBUTING_URL]:
+		check(url in tips, "contribuir: enlace a %s" % url)
+	for url in tips:
+		check(str(url).begins_with("https://github.com/Kartudev"), "contribuir: los enlaces van a GitHub (%s)" % url)
+	var sc: ScrollContainer = panel.get("scroll")
+	var frame := Rect2((menu as Control).get_global_rect().position, Vector2(640, 360))
+	check(frame.encloses(sc.get_global_rect()), "contribuir: la lista cabe en pantalla (%s)" % sc.get_global_rect())
+	for b in panel.get("links"):
+		check(frame.encloses(b.get_global_rect()), "contribuir: «%s» cabe en pantalla" % b.text)
+		check(b.find_valid_focus_neighbor(SIDE_RIGHT) == sc, "contribuir: derecha desde «%s» va a la lista" % b.text)
+	check(sc.find_valid_focus_neighbor(SIDE_LEFT) == panel.get("links")[0], "contribuir: izquierda vuelve a los enlaces")
+	var labels := sc.find_children("*", "Label", true, false).map(func(l): return l.text)
+	check(("@" + Contributors.OWNER) in labels, "contribuir: la lista enseña al autor")
+	panel.call("close")
+	check(not panel.visible, "contribuir: se cierra")
 
 
 func _action(name: String) -> InputEventAction:

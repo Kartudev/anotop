@@ -1,4 +1,4 @@
--- Contadores globales de la API (auditoría de seguridad, README «Seguridad»).
+-- Contadores globales de la API (auditoría de seguridad, docs/seguridad.md).
 -- Hoy solo "new": guardados creados en el día `bucket` (días desde epoch, UTC),
 -- para el cupo diario de POST /api/save/new (vars.NEW_SAVES_PER_DAY). Una fila
 -- por contador: ni IPs ni nada por jugador.
