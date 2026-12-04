@@ -7,17 +7,17 @@
   },
   "price_base": 1,
   "price_factor": 2,
-  "bonus": 0.25,
+  "bonus": 0.05,
   "upgrades": [
-    {"id": "vida",        "stat": "max_hp",     "name": "Escaño blindado",      "description": "+25 % de vida máxima por compra."},
-    {"id": "dano",        "stat": "might",      "name": "Argumentario afilado", "description": "+25 % de daño de todas tus armas por compra."},
-    {"id": "cadencia",    "stat": "cooldown",   "name": "Agenda exprés",        "description": "Las armas recargan un 25 % más rápido por compra.", "invert": true},
-    {"id": "area",        "stat": "area",       "name": "Mitin multitudinario", "description": "+25 % de área (proyectiles, auras, órbitas) por compra."},
-    {"id": "velocidad",   "stat": "move_speed", "name": "Coche oficial",        "description": "+25 % de velocidad de movimiento por compra."},
-    {"id": "recogida",    "stat": "pickup",     "name": "Red clientelar",       "description": "+25 % de radio para atraer papeletas por compra."},
-    {"id": "votos",       "stat": "growth",     "name": "Cocina demoscópica",   "description": "+25 % de votos (experiencia) por compra."},
-    {"id": "suerte",      "stat": "luck",       "name": "Enchufe",              "description": "+25 % de suerte por compra: caen más objetos y las urnas dan más mejoras."},
-    {"id": "regeneracion", "stat": "recovery",  "name": "Tila institucional",   "description": "+25 % a toda curación (cafés, tortillas, regeneración) por compra."}
+    {"id": "vida",        "stat": "max_hp",     "name": "Escaño blindado",      "description": "+5 % de vida máxima por compra."},
+    {"id": "dano",        "stat": "might",      "name": "Argumentario afilado", "description": "+5 % de daño de todas tus armas por compra."},
+    {"id": "cadencia",    "stat": "cooldown",   "name": "Agenda exprés",        "description": "Las armas recargan un 5 % más rápido por compra.", "invert": true},
+    {"id": "area",        "stat": "area",       "name": "Mitin multitudinario", "description": "+5 % de área (proyectiles, auras, órbitas) por compra."},
+    {"id": "velocidad",   "stat": "move_speed", "name": "Coche oficial",        "description": "+5 % de velocidad de movimiento por compra."},
+    {"id": "recogida",    "stat": "pickup",     "name": "Red clientelar",       "description": "+5 % de radio para atraer papeletas por compra."},
+    {"id": "votos",       "stat": "growth",     "name": "Cocina demoscópica",   "description": "+5 % de votos (experiencia) por compra."},
+    {"id": "suerte",      "stat": "luck",       "name": "Enchufe",              "description": "+5 % de suerte por compra: caen más objetos y las urnas dan más mejoras."},
+    {"id": "regeneracion", "stat": "recovery",  "name": "Tila institucional",   "description": "+5 % a toda curación (cafés, tortillas, regeneración) por compra."}
   ],
   "max_level": 8,
   "modes": {

@@ -578,7 +578,7 @@ func _recompute_stats() -> void:
 			stats[k] = float(stats.get(k, 0.0)) + float(per[k]) * int(passives[pid])
 	for k in bonus_stats:
 		stats[k] = float(stats.get(k, 0.0)) + float(bonus_stats[k])
-	# mejoras permanentes de la tienda (+25 % por compra) sobre lo del candidato,
+	# mejoras permanentes de la tienda (+5 % por compra) sobre lo del candidato,
 	# su rasgo, sus pasivas y lo ganado en la partida; los buffs temporales, después
 	db.apply_meta(stats, meta_levels)
 	# huecos de arma quitados: +xp_per_slot de votos por cada uno

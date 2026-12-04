@@ -2122,12 +2122,12 @@ func test_meta_data() -> void:
 		check(db.stats.has(str(u["stat"])), "meta: la mejora %s sube una estadística que existe" % u["id"])
 	check(db.meta_price(0) == 1 and db.meta_price(1) == 2 and db.meta_price(2) == 4 and db.meta_price(3) == 8 and db.meta_price(6) == 64,
 		"meta: el precio empieza en 1 y se duplica (1, 2, 4, 8... 64)")
-	check(is_equal_approx(db.meta_mult(0), 1.0) and is_equal_approx(db.meta_mult(1), 1.25) and is_equal_approx(db.meta_mult(4), 2.0),
-		"meta: +25 % por compra (x1,25 con una, x2 con cuatro)")
+	check(is_equal_approx(db.meta_mult(0), 1.0) and is_equal_approx(db.meta_mult(1), 1.05) and is_equal_approx(db.meta_mult(4), 1.2),
+		"meta: +5 % por compra (x1,05 con una, x1,2 con cuatro)")
 	var st := {"max_hp": 100.0, "cooldown": 1.0, "might": 1.0}
 	db.apply_meta(st, {"vida": 2, "cadencia": 1})
-	check(is_equal_approx(st["max_hp"], 150.0) and is_equal_approx(st["cooldown"], 0.8) and is_equal_approx(st["might"], 1.0),
-		"meta: apply_meta multiplica la vida (x1,5) y divide la recarga (/1,25) (%s)" % str(st))
+	check(is_equal_approx(st["max_hp"], 110.0) and is_equal_approx(st["cooldown"], 1.0 / 1.05) and is_equal_approx(st["might"], 1.0),
+		"meta: apply_meta multiplica la vida (x1,1) y divide la recarga (/1,05) (%s)" % str(st))
 	var bad := GameData.new()
 	bad.stats = db.stats
 	bad.stages = db.stages
@@ -2200,22 +2200,22 @@ func test_meta_applies_to_world() -> void:
 	var w := World.new()
 	_worlds.append(w)
 	w.setup(db, "perro_farsez", str(db.stage_list()[0]["id"]), 3, {"vida": 1, "dano": 2, "cadencia": 1, "velocidad": 4, "suerte": 2, "regeneracion": 1})
-	check(is_equal_approx(float(w.stats["max_hp"]), float(plain.stats["max_hp"]) * 1.25) and is_equal_approx(w.hp, float(w.stats["max_hp"])),
-		"meta en partida: +25 % de vida máxima y empiezas con ella llena")
-	check(is_equal_approx(float(w.stats["might"]), float(plain.stats["might"]) * 1.5), "meta en partida: +50 % de daño con dos compras")
-	check(is_equal_approx(float(w.stats["cooldown"]), float(plain.stats["cooldown"]) / 1.25), "meta en partida: recarga /1,25")
-	check(is_equal_approx(float(w.stats["move_speed"]), float(plain.stats["move_speed"]) * 2.0), "meta en partida: x2 de velocidad con cuatro compras")
-	check(is_equal_approx(float(w.stats["luck"]), float(plain.stats["luck"]) * 1.5), "meta en partida: suerte x1,5 sobre la del candidato")
+	check(is_equal_approx(float(w.stats["max_hp"]), float(plain.stats["max_hp"]) * 1.05) and is_equal_approx(w.hp, float(w.stats["max_hp"])),
+		"meta en partida: +5 % de vida máxima y empiezas con ella llena")
+	check(is_equal_approx(float(w.stats["might"]), float(plain.stats["might"]) * 1.1), "meta en partida: +10 % de daño con dos compras")
+	check(is_equal_approx(float(w.stats["cooldown"]), float(plain.stats["cooldown"]) / 1.05), "meta en partida: recarga /1,05")
+	check(is_equal_approx(float(w.stats["move_speed"]), float(plain.stats["move_speed"]) * 1.2), "meta en partida: x1,2 de velocidad con cuatro compras")
+	check(is_equal_approx(float(w.stats["luck"]), float(plain.stats["luck"]) * 1.1), "meta en partida: suerte x1,1 sobre la del candidato")
 	var wp: Weapon = w.weapons[0]
-	check(is_equal_approx(wp.damage(w), plain.weapons[0].damage(plain) * 1.5), "meta en partida: las armas pegan un 50 % más")
+	check(is_equal_approx(wp.damage(w), plain.weapons[0].damage(plain) * 1.1), "meta en partida: las armas pegan un 10 % más")
 	# las pasivas se suman antes y la mejora multiplica el total
 	w.add_passive("escolta")
 	var hp_after := float(w.stats["max_hp"])
-	check(hp_after >= float(plain.stats["max_hp"]) * 1.25, "meta en partida: se mantiene al coger pasivas")
-	# recuperación: cura un 25 % más
+	check(hp_after >= float(plain.stats["max_hp"]) * 1.05, "meta en partida: se mantiene al coger pasivas")
+	# recuperación: cura un 5 % más
 	w.hp = 10.0
 	w.heal(20.0)
-	check(is_equal_approx(w.hp, 35.0), "meta en partida: recuperación x1,25 en las curas (%.1f)" % w.hp)
+	check(is_equal_approx(w.hp, 31.0), "meta en partida: recuperación x1,05 en las curas (%.1f)" % w.hp)
 
 
 func test_maps_data() -> void:
