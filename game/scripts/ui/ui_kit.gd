@@ -106,6 +106,8 @@ func _ready() -> void:
 ##   --shot=<archivo.png>  guarda una captura tras --frames=N (60) y sale
 ##   --perf                medidor de rendimiento (también con F3 en partida)
 ##   --lowend              como en móvil (tope de enemigos scaling.max_enemies_mobile)
+##   --unlock              todos los mapas abiertos (no se guarda)
+##   --comisiones=<n>      suma n comisiones a la cartera (sí se guarda)
 ## En el export Web van en la URL (?start=perro_farsez&time=300&god&autopick&perf),
 ## pero solo si la página se sirve desde localhost o 127.0.0.1.
 func _dev_args() -> void:
@@ -125,6 +127,10 @@ func _dev_args() -> void:
 	session.dev_weapons = str(args.get("weapons", ""))
 	session.dev_passives = str(args.get("passives", ""))
 	session.dev_drops = str(args.get("drop", ""))
+	var meta := get_node("/root/Meta")
+	meta.dev_unlock_all = args.has("unlock")
+	if args.has("comisiones"):
+		meta.add_commissions(int(args["comisiones"]))
 	if args.has("start"):
 		session.choose(args["start"], str(args.get("stage", "")))
 		get_tree().change_scene_to_file(session.SCENE_GAME)

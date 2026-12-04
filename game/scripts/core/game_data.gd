@@ -9,6 +9,7 @@ extends RefCounted
 ##   res://data/enemies/*.json      enemigos
 ##   res://data/stages/*.json       fases: suelo, decorado, rompibles, oleadas y eventos
 ##   res://data/pickups/*.json      objetos del mapa (café, folleto, moción, urna...)
+##   res://data/meta.json           meta-progresión: comisiones, mejoras permanentes, subida tras jefe
 ## Los archivos que empiezan por "_" se ignoran (plantillas, borradores).
 
 const DATA := "res://data"
@@ -61,7 +62,9 @@ const MECHANIC_FLAGS := {
 const ANY_FLAGS := ["kill_bonus"]
 
 ## Efectos de los objetos del mapa (data/pickups). Ver data/README.md.
-const PICKUP_EFFECTS := ["heal", "votes", "level", "magnet", "nuke", "freeze", "invuln", "chest"]
+const PICKUP_EFFECTS := ["heal", "votes", "level", "magnet", "nuke", "freeze", "invuln", "chest", "commission"]
+## Claves de la subida de dificultad tras cada jefe (meta.boss_spike o la de la fase).
+const SPIKE_KEYS := ["hp", "damage", "density", "speed"]
 
 var stats: Dictionary = {}
 var progression: Dictionary = {}
@@ -71,6 +74,7 @@ var passives: Dictionary = {}
 var enemies: Dictionary = {}
 var stages: Dictionary = {}
 var pickups: Dictionary = {}
+var meta: Dictionary = {}
 var errors: PackedStringArray = []
 var warnings: PackedStringArray = []
 
@@ -87,6 +91,8 @@ func load_all() -> GameData:
 	enemies = _read_dir_by_id(DATA + "/enemies")
 	stages = _read_dir_by_id(DATA + "/stages")
 	pickups = _read_dir_by_id(DATA + "/pickups")
+	meta = _read_json(DATA + "/meta.json")
+	meta.erase("_doc")
 	_validate()
 	for w in warnings:
 		push_warning("[GameData] " + w)
@@ -199,6 +205,65 @@ func base_stats(character_id: String) -> Dictionary:
 	for k in own:
 		out[k] = float(own[k])
 	return out
+
+
+# ---------------------------------------------------------------------------
+# Meta-progresión (data/meta.json): tienda de mejoras permanentes, mapas y
+# subida de dificultad tras cada jefe. El estado del jugador (comisiones,
+# compras, mapas ganados) lo guarda el autoload Meta.
+# ---------------------------------------------------------------------------
+
+## Mejoras permanentes de la tienda, en orden.
+func meta_upgrades() -> Array:
+	return meta.get("upgrades", [])
+
+
+func meta_upgrade(id: String) -> Dictionary:
+	for u in meta_upgrades():
+		if str(u["id"]) == id:
+			return u
+	return {}
+
+
+## Compras como mucho de una mejora permanente (la suya o meta.max_level).
+func meta_max_level(id: String) -> int:
+	return int(meta_upgrade(id).get("max_level", meta.get("max_level", 8)))
+
+
+## Precio de la siguiente compra de una mejora que ya tiene `level` compras:
+## price_base * price_factor^level (1, 2, 4, 8...).
+func meta_price(level: int) -> int:
+	return int(meta.get("price_base", 1)) * int(pow(float(meta.get("price_factor", 2)), level))
+
+
+## Multiplicador de una mejora con `level` compras: 1 + bonus * level (+25 % por compra).
+func meta_mult(level: int) -> float:
+	return 1.0 + float(meta.get("bonus", 0.25)) * maxi(0, level)
+
+
+## Aplica a `stats` las mejoras permanentes compradas (`levels`: id -> compras).
+## Multiplica la estadística (o la divide si "invert", p. ej. la recarga).
+func apply_meta(stats_in: Dictionary, levels: Dictionary) -> Dictionary:
+	for u in meta_upgrades():
+		var lv := int(levels.get(str(u["id"]), 0))
+		var k := str(u["stat"])
+		if lv <= 0 or not stats_in.has(k):
+			continue
+		var m := meta_mult(lv)
+		stats_in[k] = float(stats_in[k]) / m if u.get("invert", false) else float(stats_in[k]) * m
+	return stats_in
+
+
+## ¿Se puede jugar la fase? Sí si no pide nada ("unlock" vacío) o si ya se ha
+## ganado la fase que pide (`won`: id de fase -> victorias).
+func stage_unlocked(stage_id: String, won: Dictionary) -> bool:
+	var need := str(stages.get(stage_id, {}).get("unlock", ""))
+	return need == "" or int(won.get(need, 0)) > 0
+
+
+## Subida de dificultad por cada jefe tumbado: la de la fase o meta.boss_spike.
+func boss_spike(stage_id: String) -> Dictionary:
+	return stages.get(stage_id, {}).get("boss_spike", meta.get("boss_spike", {}))
 
 
 ## Votos necesarios para pasar del nivel `level` al siguiente.
@@ -391,6 +456,7 @@ func _validate() -> void:
 	if stages.is_empty():
 		errors.append("no hay ninguna fase en data/stages/")
 	_validate_pickups()
+	_validate_meta()
 
 
 ## Objetos del mapa y todo lo que los suelta (bajas, enemigos, élites, urnas, rompibles).
@@ -487,6 +553,77 @@ func _validate_pickups() -> void:
 			errors.append("fase %s: '%s' no tiene \"breakable\": true" % [id, eid])
 		if float(br.get("interval", 0)) <= 0:
 			errors.append("fase %s: breakables.interval debe ser > 0" % id)
+
+
+## Meta-progresión: mejoras (estadística conocida, ids únicos), precios, subida
+## tras jefe y los campos de mapa de cada fase (unlock, enemy_hp_mult, boss_commissions).
+func _validate_meta() -> void:
+	if meta.is_empty():
+		errors.append("meta.json: falta o está vacío")
+		return
+	if int(meta.get("price_base", 0)) < 1 or int(meta.get("price_factor", 0)) < 1:
+		errors.append("meta.json: price_base y price_factor deben ser 1 o más")
+	if float(meta.get("bonus", 0)) <= 0.0:
+		errors.append("meta.json: bonus debe ser positivo")
+	_check_res("meta.json currency", str(meta.get("currency", {}).get("icon", "")))
+	var seen := {}
+	for u in meta_upgrades():
+		var where := "meta.json mejora %s" % u.get("id", "?")
+		_need(u, ["id", "stat", "name", "description"], where)
+		if seen.has(str(u.get("id", ""))):
+			errors.append("%s: id repetido" % where)
+		seen[str(u.get("id", ""))] = true
+		if not stats.has(str(u.get("stat", ""))):
+			errors.append("%s: estadística desconocida '%s'" % [where, u.get("stat", "")])
+		if meta_max_level(str(u.get("id", ""))) < 1:
+			errors.append("%s: max_level debe ser 1 o más" % where)
+	_check_spike(meta.get("boss_spike", {}), "meta.json boss_spike")
+	var has_commission := false
+	for p in pickups.values():
+		if str(p.get("effect", "")) == "commission":
+			has_commission = true
+	for id in stages:
+		var s: Dictionary = stages[id]
+		var where := "fase %s" % id
+		var need := str(s.get("unlock", ""))
+		if need != "" and (not stages.has(need) or need == id):
+			errors.append("%s: unlock '%s' no es otra fase" % [where, need])
+		if float(s.get("enemy_hp_mult", 1)) <= 0.0:
+			errors.append("%s: enemy_hp_mult debe ser positivo" % where)
+		if int(s.get("boss_commissions", 0)) < 0:
+			errors.append("%s: boss_commissions negativo" % where)
+		if int(s.get("boss_commissions", 0)) > 0 and not has_commission:
+			errors.append("%s: suelta comisiones pero no hay objeto con effect 'commission'" % where)
+		if s.has("boss_spike"):
+			_check_spike(s["boss_spike"], where + " boss_spike")
+	# al menos una fase jugable desde el principio y sin ciclos de desbloqueo
+	var free := false
+	for id in stages:
+		if str(stages[id].get("unlock", "")) == "":
+			free = true
+		var cur := str(id)
+		for i in stages.size() + 1:
+			cur = str(stages.get(cur, {}).get("unlock", ""))
+			if cur == "":
+				break
+			if cur == id:
+				errors.append("fase %s: el desbloqueo hace un ciclo" % id)
+				break
+	if not stages.is_empty() and not free:
+		errors.append("ninguna fase se puede jugar desde el principio (todas llevan 'unlock')")
+
+
+func _check_spike(sp, where: String) -> void:
+	if not sp is Dictionary:
+		errors.append("%s: debe ser un objeto" % where)
+		return
+	for k in sp:
+		if k == "announce":
+			continue
+		if not k in SPIKE_KEYS:
+			errors.append("%s: clave desconocida '%s'" % [where, k])
+		elif float(sp[k]) <= 0.0:
+			errors.append("%s: '%s' debe ser positivo" % [where, k])
 
 
 func _check_pickup(where: String, id: String) -> void:

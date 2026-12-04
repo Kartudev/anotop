@@ -17,6 +17,7 @@ Session="*res://scripts/core/session.gd"
 UI="*res://scripts/ui/ui_kit.gd"
 Audio="*res://scripts/core/audio.gd"
 Settings="*res://scripts/core/settings.gd"
+Meta="*res://scripts/core/meta.gd"
 
 [display]
 

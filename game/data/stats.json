@@ -9,5 +9,7 @@
   "armor":      {"name": "Blindaje",           "icon": "res://assets/icons/block.png",      "default": 0,   "format": "int", "description": "Resta daño a cada golpe recibido (mínimo 1)."},
   "regen":      {"name": "Regeneración",       "icon": "res://assets/icons/regen.png",      "default": 0.0, "format": "dec", "description": "Vida que recuperas por segundo."},
   "pickup":     {"name": "Alcance de votos",   "icon": "res://assets/icons/magnet.png",     "default": 48,  "format": "int", "description": "Radio (px) desde el que atraes las papeletas."},
-  "growth":     {"name": "Crecimiento",        "icon": "res://assets/icons/growth.png",     "default": 1.0, "format": "pct", "description": "Multiplica los votos (experiencia) que recoges."}
+  "growth":     {"name": "Crecimiento",        "icon": "res://assets/icons/growth.png",     "default": 1.0, "format": "pct", "description": "Multiplica los votos (experiencia) que recoges."},
+  "luck":       {"name": "Suerte",             "icon": "res://assets/icons/luck.png",       "default": 1.0, "format": "pct", "description": "Multiplica la probabilidad de que los enemigos suelten objetos (cafés, folletos, premios)."},
+  "recovery":   {"name": "Recuperación",       "icon": "res://assets/icons/recovery.png",   "default": 1.0, "format": "pct", "description": "Multiplica toda la vida que recuperas (objetos, regeneración, armas que curan)."}
 }

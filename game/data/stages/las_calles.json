@@ -5,6 +5,8 @@
   "subtitle": "Acto I",
   "description": "Plaza, mercadillo y bar. Aguanta diez minutos de precampaña.",
   "duration": 600,
+  "enemy_hp_mult": 1,
+  "boss_commissions": 1,
   "ground": "res://assets/stage/calles/suelo.png",
   "props": [
     {"sprite": "res://assets/stage/calles/farola.png", "weight": 3},

@@ -1,0 +1,14 @@
+{
+  "id": "fontanero",
+  "name": "Fontanero",
+  "description": "Arregla filtraciones... a su manera. Duro y pesado.",
+  "sprite": "res://assets/sprites/field/fontanero.png",
+  "portrait": "res://assets/sprites/enemies/fontanero.png",
+  "scale": 1,
+  "hp": 70,
+  "speed": 34,
+  "damage": 8,
+  "radius": 7,
+  "xp": 5,
+  "knockback_resist": 0.6
+}

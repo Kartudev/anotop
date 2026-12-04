@@ -97,6 +97,13 @@ var snd_hurt := 0
 var snd_boss := 0
 ## Jefes vivos ahora mismo (para la música del jefe).
 var bosses_alive := 0
+## Meta-progresión: compras de la tienda (id de mejora -> compras; ver
+## GameData.apply_meta), comisiones recogidas en esta partida, jefes tumbados
+## (cada uno sube la dificultad, ver WaveDirector) y comisiones que suelta cada jefe.
+var meta_levels: Dictionary = {}
+var commissions := 0
+var boss_kills := 0
+var boss_commissions := 0
 var _pair := 0
 
 # --- Enemigos (estructura de arrays; índices compactos 0..e_count-1)
@@ -301,8 +308,10 @@ class Fx:
 	var t0 := 0.1
 
 
-func setup(data: GameData, character_id: String, stage_id: String, seed_value := -1) -> void:
+## `meta`: compras de la tienda de mejoras permanentes (id -> compras), del autoload Meta.
+func setup(data: GameData, character_id: String, stage_id: String, seed_value := -1, meta := {}) -> void:
 	db = data
+	meta_levels = meta.duplicate()
 	if seed_value >= 0:
 		rng.seed = seed_value
 	else:
@@ -310,6 +319,7 @@ func setup(data: GameData, character_id: String, stage_id: String, seed_value :=
 	character = db.characters[character_id]
 	stage = db.stages[stage_id]
 	duration = float(stage.get("duration", 600))
+	boss_commissions = int(stage.get("boss_commissions", 0))
 	player_radius = float(db.progression.get("player_radius", 6))
 	for id in db.enemies:
 		var d: Dictionary = db.enemies[id]
@@ -399,6 +409,7 @@ func step(dt: float, move: Vector2) -> void:
 	elif time >= duration:
 		over = true
 		victory = true
+		_sweep_commissions()
 		won.emit()
 
 
@@ -425,7 +436,8 @@ func _update_player(dt: float, move: Vector2) -> void:
 	if moving:
 		facing = move.normalized()
 	ppos += move * float(stats["move_speed"]) * dt
-	hp = minf(float(stats["max_hp"]), hp + float(stats["regen"]) * dt)
+	if float(stats["regen"]) > 0.0:
+		heal(float(stats["regen"]) * dt)
 	invuln = maxf(0.0, invuln - dt)
 	hurt_flash = maxf(0.0, hurt_flash - dt)
 
@@ -436,13 +448,14 @@ func _recompute_stats() -> void:
 		var per: Dictionary = db.passives[pid].get("per_level", {})
 		for k in per:
 			stats[k] = float(stats.get(k, 0.0)) + float(per[k]) * int(passives[pid])
+	db.apply_meta(stats, meta_levels)
 	stats["cooldown"] = maxf(0.2, float(stats["cooldown"]))
 	stats["max_hp"] = maxf(1.0, float(stats["max_hp"]))
 
 
-## Cura `amount` sin pasar de la vida máxima.
+## Cura `amount` (por la recuperación del jugador) sin pasar de la vida máxima.
 func heal(amount: float) -> void:
-	hp = minf(float(stats["max_hp"]), hp + amount)
+	hp = minf(float(stats["max_hp"]), hp + amount * float(stats.get("recovery", 1.0)))
 
 
 func get_weapon(id: String) -> Weapon:
@@ -664,7 +677,7 @@ func apply_choice(c: Dictionary) -> void:
 		"ultra":
 			apply_ultra(str(c["id"]))
 		"heal":
-			hp = minf(float(stats["max_hp"]), hp + float(c.get("amount", 0)))
+			heal(float(c.get("amount", 0)))
 		"votes":
 			add_xp(int(c.get("amount", 0)))
 	pending_levels = maxi(0, pending_levels - 1)
@@ -810,20 +823,62 @@ func _on_death(i: int) -> void:
 		snd_kills += 1
 		if t["boss"]:
 			bosses_alive -= 1
+			_boss_down(p)
+		var luck := float(stats.get("luck", 1.0))
 		for d in db.progression.get("kill_drops", []):
-			if rng.randf() < float(d.get("chance", 0.0)):
+			if rng.randf() < float(d.get("chance", 0.0)) * luck:
 				drop_pickup(str(d["pickup"]), p + Vector2(6, 0))
 	var n := 0
 	for id in t["drops"]:
-		if rng.randf() < float(t["drops"][id]):
+		if rng.randf() < _lucky(float(t["drops"][id])):
 			n += 1
 			drop_pickup(id, p + Vector2(-6 * n, 4))
 	if e_elite[i] == 1:
 		var el: Dictionary = db.progression.get("elite", {}).get("drops", {})
 		for id in el:
-			if rng.randf() < float(el[id]):
+			if rng.randf() < _lucky(float(el[id])):
 				n += 1
 				drop_pickup(id, p + Vector2(-6 * n, 4))
+
+
+## Probabilidad con la suerte del jugador (las seguras, 1 o más, no cambian).
+func _lucky(chance: float) -> float:
+	return chance if chance >= 1.0 else chance * float(stats.get("luck", 1.0))
+
+
+## Un jefe ha caído: suelta sus comisiones (stage.boss_commissions, en una sola
+## saca) y sube la dificultad de golpe (WaveDirector.boss_spike).
+func _boss_down(p: Vector2) -> void:
+	boss_kills += 1
+	if boss_commissions > 0:
+		var k: int = ptype_kind.get(_commission_id(), -1)
+		if k > 0:
+			drop_gem(p + Vector2(0, -8), boss_commissions, k)
+	director.on_boss_killed()
+
+
+## Id del objeto del mapa que da comisiones (effect "commission").
+func _commission_id() -> String:
+	for pt in ptypes:
+		if str(pt["effect"]) == "commission":
+			return str(pt["id"])
+	return ""
+
+
+## Al ganar, las comisiones que queden en el suelo se recogen solas.
+func _sweep_commissions() -> void:
+	var k: int = ptype_kind.get(_commission_id(), -1)
+	var i := 0
+	while i < g_count:
+		if g_kind[i] == k:
+			collect_pickup(str(ptypes[k - 1]["id"]), g_val[i])
+			g_count -= 1
+			g_pos[i] = g_pos[g_count]
+			g_val[i] = g_val[g_count]
+			g_kind[i] = g_kind[g_count]
+			g_mag[i] = g_mag[g_count]
+			continue
+		i += 1
 
 
 ## Una tirada por peso: [{"pickup": id, "weight": w} | {"votes": n, "weight": w}].
@@ -1219,7 +1274,7 @@ func _update_shots(dt: float) -> void:
 					gone = true
 					var heal := s.weapon.g("heal_on_return")
 					if heal > 0.0:
-						hp = minf(float(stats["max_hp"]), hp + heal)
+						heal(heal)
 			s.life = 1.0 if s.age < s.life0 * 3.0 else 0.0
 		if s.pause > 0.0 and not s.paused and s.age >= 0.3:
 			# se para a "reflexionar" y luego sale lanzado hacia el más cercano
@@ -1796,13 +1851,16 @@ func pickups_on_floor(id: String) -> int:
 
 
 ## Aplica el efecto de un objeto del mapa (ver data/README.md, «Objetos del mapa»).
-func collect_pickup(id: String) -> void:
+## `value`: lo que lleva ese objeto en concreto (las comisiones de un jefe).
+func collect_pickup(id: String, value := 0) -> void:
 	var p: Dictionary = ptypes[int(ptype_kind[id]) - 1]
 	pickups_taken[id] = int(pickups_taken.get(id, 0)) + 1
 	snd_pickups += 1
 	match str(p["effect"]):
 		"heal":
-			hp = minf(float(stats["max_hp"]), hp + float(p.get("amount", 0)))
+			heal(float(p.get("amount", 0)))
+		"commission":
+			commissions += value if value > 0 else int(p.get("amount", 1))
 		"votes":
 			add_xp(int(p.get("amount", 0)) + int(ceil(float(p.get("pct_next", 0.0)) * xp_next)))
 		"level":
@@ -1957,7 +2015,7 @@ func _update_gems(dt: float) -> void:
 				if kind == 0:
 					add_xp(val)
 				else:
-					collect_pickup(str(ptypes[kind - 1]["id"]))
+					collect_pickup(str(ptypes[kind - 1]["id"]), val)
 				continue
 			g_pos[i] += to / d * minf(d, GEM_SPEED * (3.0 if g_mag[i] == 2 else 1.0) * dt)
 		i += 1
@@ -1980,4 +2038,5 @@ func result() -> Dictionary:
 		"time": time, "level": level, "kills": kills, "votes": votes, "damage": dmg,
 		"weapons": weapons.map(func(w): return [w.id, w.level]),
 		"passives": passives.duplicate(), "killer": killer, "pickups": pickups_taken.duplicate(),
+		"commissions": commissions, "boss_kills": boss_kills,
 	}

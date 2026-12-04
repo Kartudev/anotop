@@ -1169,6 +1169,8 @@ def main():
     trenes.main()
     import objetos  # noqa: E402  (objetos del mapa y rompibles)
     objetos.main()
+    import mapas  # noqa: E402  (mapas 2 y 3, enemigos nuevos, comisión, iconos de la tienda)
+    mapas.main()
     print("ok:", len(CHARACTERS), "personajes,", len(ENEMIES), "enemigos,", len(BACKGROUNDS), "fondos,", len(ICONS), "iconos")
 
 

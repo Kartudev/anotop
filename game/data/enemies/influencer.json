@@ -1,0 +1,14 @@
+{
+  "id": "influencer",
+  "name": "Influencer",
+  "description": "Rápida, frágil y siempre grabando. Llega en tromba.",
+  "sprite": "res://assets/sprites/field/influencer.png",
+  "portrait": "res://assets/sprites/enemies/influencer.png",
+  "scale": 1,
+  "hp": 10,
+  "speed": 60,
+  "damage": 3,
+  "radius": 5,
+  "xp": 1,
+  "knockback_resist": 0
+}

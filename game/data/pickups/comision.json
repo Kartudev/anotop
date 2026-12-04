@@ -1,0 +1,10 @@
+{
+  "order": 10,
+  "id": "comision",
+  "name": "Comisión",
+  "description": "La sueltan los jefes al caer. Se guarda al acabar la partida (ganes o pierdas) para comprar mejoras permanentes en el menú.",
+  "sprite": "res://assets/sprites/pickups/comision.png",
+  "effect": "commission",
+  "amount": 1,
+  "pointer": true
+}

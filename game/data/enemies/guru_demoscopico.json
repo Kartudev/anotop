@@ -1,0 +1,18 @@
+{
+  "id": "guru_demoscopico",
+  "name": "Gurú demoscópico",
+  "description": "Jefe. Cocina las encuestas y te las sirve frías.",
+  "sprite": "res://assets/sprites/field/guru_demoscopico.png",
+  "portrait": "res://assets/sprites/enemies/guru_demoscopico.png",
+  "scale": 2,
+  "hp": 900,
+  "speed": 40,
+  "damage": 13,
+  "radius": 13,
+  "xp": 30,
+  "knockback_resist": 0.9,
+  "boss": true,
+  "drops": {
+    "urna": 1
+  }
+}

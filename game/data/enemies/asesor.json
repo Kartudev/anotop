@@ -1,0 +1,14 @@
+{
+  "id": "asesor",
+  "name": "Asesor",
+  "description": "Del pinganillo al argumentario. Aguanta más de lo que parece.",
+  "sprite": "res://assets/sprites/field/asesor.png",
+  "portrait": "res://assets/sprites/enemies/asesor.png",
+  "scale": 1,
+  "hp": 28,
+  "speed": 42,
+  "damage": 4,
+  "radius": 6,
+  "xp": 2,
+  "knockback_resist": 0.2
+}

@@ -1,0 +1,18 @@
+{
+  "id": "inquilino",
+  "name": "El Inquilino",
+  "description": "Jefe final. No piensa dejar el palacio por las buenas.",
+  "sprite": "res://assets/sprites/field/inquilino.png",
+  "portrait": "res://assets/sprites/enemies/inquilino.png",
+  "scale": 2,
+  "hp": 1400,
+  "speed": 38,
+  "damage": 16,
+  "radius": 14,
+  "xp": 40,
+  "knockback_resist": 0.92,
+  "boss": true,
+  "drops": {
+    "urna": 1
+  }
+}

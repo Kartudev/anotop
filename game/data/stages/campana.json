@@ -1,0 +1,59 @@
+{
+  "order": 2,
+  "id": "campana",
+  "name": "Campaña",
+  "subtitle": "Acto II",
+  "description": "Pabellón de mitin, globos y furgonetas con megáfono. Influencers y asesores por todas partes.",
+  "duration": 600,
+  "unlock": "las_calles",
+  "enemy_hp_mult": 2,
+  "boss_commissions": 4,
+  "ground": "res://assets/stage/campana/suelo.png",
+  "props": [
+    {"sprite": "res://assets/stage/campana/silla.png", "weight": 4},
+    {"sprite": "res://assets/stage/campana/globos.png", "weight": 2},
+    {"sprite": "res://assets/stage/campana/altavoz.png", "weight": 2},
+    {"sprite": "res://assets/stage/campana/atril.png", "weight": 1},
+    {"sprite": "res://assets/stage/campana/pancarta_roja.png", "weight": 1},
+    {"sprite": "res://assets/stage/campana/pancarta_azul.png", "weight": 1},
+    {"sprite": "res://assets/stage/campana/furgoneta.png", "weight": 1}
+  ],
+  "props_per_chunk": 1.8,
+  "scaling": {
+    "hp":      [[0, 1.0], [60, 1.2], [180, 2.0], [300, 3.4], [420, 5.2], [600, 8.5]],
+    "hp_per_level": 0.025,
+    "damage":  [[0, 1.0], [180, 1.15], [360, 1.4], [600, 1.9]],
+    "speed":   [[0, 1.0], [300, 1.06], [600, 1.15]],
+    "density": [[0, 1.0], [60, 1.3], [180, 1.9], [300, 2.5], [450, 3.0], [600, 3.4]],
+    "max_enemies": 900,
+    "max_enemies_mobile": 550
+  },
+  "hordes": {"from": 75, "every": 60, "duration": 10, "rate": 3, "alive_mult": 1.5,
+    "announce": ["¡Pegada de carteles!", "¡Mitin multitudinario!", "¡Caravana electoral!", "¡Debate a cinco!", "¡Directo en redes!"]},
+  "swarms": {"from": 105, "every": 50, "radius": 350,
+    "count": [[105, 18], [300, 36], [600, 70]],
+    "enemies": {"influencer": 3, "troll": 2},
+    "announce": ["¡Te rodean los influencers!", "¡Story en directo!", "¡Asesores al acecho!"]},
+  "breakables": {"enemy": "saca_de_correos", "max": 4, "interval": 4, "min_dist": 340, "max_dist": 460},
+  "waves": [
+    {"from": 0,   "to": 60,  "interval": 1.2,  "count": 2, "max_alive": 20,  "enemies": {"influencer": 2, "troll": 2}},
+    {"from": 45,  "to": 150, "interval": 1.0,  "count": 3, "max_alive": 50,  "enemies": {"tertuliano": 2, "influencer": 2}},
+    {"from": 60,  "to": 200, "interval": 0.7,  "count": 4, "max_alive": 110, "enemies": {"influencer": 3, "asesor": 1}},
+    {"from": 150, "to": 330, "interval": 0.8,  "count": 4, "max_alive": 160, "enemies": {"asesor": 3, "cacique": 1, "influencer": 2}},
+    {"from": 300, "to": 460, "interval": 0.55, "count": 5, "max_alive": 260, "enemies": {"asesor": 2, "cacique": 2, "influencer": 3}},
+    {"from": 450, "to": 600, "interval": 0.45, "count": 6, "max_alive": 380, "enemies": {"cacique": 2, "asesor": 3, "influencer": 3}}
+  ],
+  "events": [
+    {"time": 90,  "enemy": "influencer", "count": 24, "pattern": "ring", "announce": "¡Lluvia de stories!"},
+    {"time": 150, "enemy": "asesor", "count": 1, "pattern": "edge", "elite": true, "announce": "¡Un asesor élite! Guarda una urna"},
+    {"time": 180, "enemy": "asesor", "count": 10, "pattern": "ring", "announce": "Llegan los asesores"},
+    {"time": 240, "enemy": "guru_demoscopico", "count": 1, "pattern": "edge", "announce": "¡Aparece el Gurú demoscópico!"},
+    {"time": 300, "enemy": "cacique", "count": 1, "pattern": "edge", "elite": true, "announce": "¡Un cacique élite! Guarda una urna"},
+    {"time": 360, "enemy": "influencer", "count": 40, "pattern": "ring", "announce": "¡Tendencia mundial!"},
+    {"time": 420, "enemy": "asesor", "count": 1, "pattern": "edge", "elite": true, "announce": "¡Otro asesor élite!"},
+    {"time": 480, "enemy": "guru_demoscopico", "count": 1, "pattern": "edge", "announce": "¡El Gurú vuelve con el Barón!"},
+    {"time": 480, "enemy": "baron_de_los_pactos", "count": 1, "pattern": "edge"},
+    {"time": 540, "enemy": "asesor", "count": 1, "pattern": "edge", "elite": true, "announce": "¡Élites a la desesperada!"},
+    {"time": 540, "enemy": "cacique", "count": 1, "pattern": "edge", "elite": true}
+  ]
+}

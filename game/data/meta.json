@@ -1,0 +1,30 @@
+{
+  "_doc": "Meta-progresión (fuera de partida). Ver data/README.md, «Meta-progresión». currency: la moneda (comisiones) que sueltan los jefes. Mejoras permanentes (tienda del menú): cada compra suma 'bonus' (fracción) a su estadística, multiplicando el valor del personaje con sus pasivas (invert: true divide, para la recarga); el precio de la compra n (desde 0) es price_base * price_factor^n; max_level = compras como mucho. boss_spike: subida de dificultad por cada jefe tumbado (multiplica hp, damage, density y speed de lo que sale después; una fase puede llevar su propio boss_spike).",
+  "currency": {
+    "name": "Comisiones",
+    "singular": "comisión",
+    "icon": "res://assets/sprites/pickups/comision.png"
+  },
+  "price_base": 1,
+  "price_factor": 2,
+  "bonus": 0.25,
+  "upgrades": [
+    {"id": "vida",        "stat": "max_hp",     "name": "Escaño blindado",      "description": "+25 % de vida máxima por compra."},
+    {"id": "dano",        "stat": "might",      "name": "Argumentario afilado", "description": "+25 % de daño de todas tus armas por compra."},
+    {"id": "cadencia",    "stat": "cooldown",   "name": "Agenda exprés",        "description": "Las armas recargan un 25 % más rápido por compra.", "invert": true},
+    {"id": "area",        "stat": "area",       "name": "Mitin multitudinario", "description": "+25 % de área (proyectiles, auras, órbitas) por compra."},
+    {"id": "velocidad",   "stat": "move_speed", "name": "Coche oficial",        "description": "+25 % de velocidad de movimiento por compra."},
+    {"id": "recogida",    "stat": "pickup",     "name": "Red clientelar",       "description": "+25 % de radio para atraer papeletas por compra."},
+    {"id": "votos",       "stat": "growth",     "name": "Cocina demoscópica",   "description": "+25 % de votos (experiencia) por compra."},
+    {"id": "suerte",      "stat": "luck",       "name": "Enchufe",              "description": "+25 % de suerte por compra: más cafés, folletos y premios al tumbar enemigos."},
+    {"id": "regeneracion", "stat": "recovery",  "name": "Tila institucional",   "description": "+25 % a toda curación (cafés, tortillas, regeneración) por compra."}
+  ],
+  "max_level": 8,
+  "boss_spike": {
+    "hp": 1.45,
+    "damage": 1.2,
+    "density": 1.2,
+    "speed": 1.03,
+    "announce": ["¡Se tensa la legislatura!", "¡La oposición se crece!", "¡Todos contra ti!"]
+  }
+}

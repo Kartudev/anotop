@@ -28,7 +28,7 @@ func _ready() -> void:
 	world = World.new()
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	world.low_end = world.low_end or Session.dev_low_end
-	world.setup(db, Session.character_id, Session.stage_id)
+	world.setup(db, Session.character_id, Session.stage_id, -1, Meta.levels)
 	world.god = Session.dev_god
 	if Session.dev_start_time > 0.0:
 		world.skip_to(Session.dev_start_time)
@@ -218,6 +218,9 @@ func _finish(delay: float) -> void:
 	Settings.discover_from(world.weapons.map(func(x): return x.def))
 	Session.last_result = world.result()
 	Session.last_result["abandoned"] = delay == 0.0 and not world.victory and world.hp > 0.0
+	# comisiones y victoria a la meta-progresión (también si pierdes o abandonas)
+	Session.last_result["unlocked"] = Meta.record_run(Session.last_result)
+	Session.last_result["commissions_total"] = Meta.commissions
 	get_tree().paused = false
 	if delay > 0.0:
 		await get_tree().create_timer(delay).timeout

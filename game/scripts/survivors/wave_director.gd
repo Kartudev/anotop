@@ -20,6 +20,12 @@ extends RefCounted
 ##           max_enemies = tope de enemigos activos (los lejanos se reciclan);
 ##           max_enemies_mobile = el tope en móviles (World.low_end).
 ## Sin "scaling.hp", la vida crece como antes: x(1 + hp_growth_per_minute * min).
+##   enemy_hp_mult: multiplica la vida de todo lo que sale en la fase (mapa 2: x2,
+##           mapa 3: x4; los rompibles no).
+##   boss_spike (de la fase o de data/meta.json): por cada jefe tumbado, la vida,
+##           el daño, la densidad y la velocidad de lo que sale después se
+##           multiplican por "hp", "damage", "density" y "speed" (se acumulan:
+##           con 2 jefes, hp^2). Se anuncia con "announce" (lista, en rueda).
 
 const RING_RADIUS := 300.0
 
@@ -40,6 +46,8 @@ var _horde_left := 0.0
 var _horde_n := 0
 var _next_swarm := INF
 var _swarm_n := 0
+var enemy_hp_mult := 1.0
+var spike: Dictionary = {}
 
 
 func _init(stage: Dictionary, world) -> void:
@@ -55,6 +63,8 @@ func _init(stage: Dictionary, world) -> void:
 		_next_horde = float(hordes.get("from", 60))
 	if not swarms.is_empty():
 		_next_swarm = float(swarms.get("from", 60))
+	enemy_hp_mult = float(stage.get("enemy_hp_mult", 1.0))
+	spike = world.db.boss_spike(str(stage.get("id", ""))) if world.db else {}
 	breakables = stage.get("breakables", {})
 	_br_acc = float(breakables.get("interval", 0.0))  # el primero sale enseguida
 	_acc.resize(waves.size())
@@ -98,22 +108,38 @@ func curve(id: String, default := 1.0) -> float:
 	return eval_curve(scaling.get(id, []), w.time, default)
 
 
-## Multiplicador de vida de los enemigos que salen ahora (tiempo y nivel del jugador).
+## Multiplicador de vida de los enemigos que salen ahora (tiempo, nivel del
+## jugador, mapa y jefes tumbados).
 func hp_mult() -> float:
 	var m: float = curve("hp") if scaling.has("hp") else 1.0 + hp_growth * w.time / 60.0
-	return m * (1.0 + float(scaling.get("hp_per_level", 0.0)) * maxi(0, int(w.level) - 1))
+	m *= 1.0 + float(scaling.get("hp_per_level", 0.0)) * maxi(0, int(w.level) - 1)
+	return m * enemy_hp_mult * spike_mult("hp")
 
 
 func damage_mult() -> float:
-	return curve("damage")
+	return curve("damage") * spike_mult("damage")
 
 
 func speed_mult() -> float:
-	return curve("speed")
+	return curve("speed") * spike_mult("speed")
 
 
 func density() -> float:
-	return curve("density")
+	return curve("density") * spike_mult("density")
+
+
+## Lo que multiplica la subida tras los jefes tumbados a `key` (hp, damage...).
+func spike_mult(key: String) -> float:
+	if int(w.boss_kills) <= 0:
+		return 1.0
+	return pow(float(spike.get(key, 1.0)), int(w.boss_kills))
+
+
+## Lo llama World al caer un jefe (ya contado en w.boss_kills): avisa de la subida.
+func on_boss_killed() -> void:
+	var ann: Array = spike.get("announce", [])
+	if not ann.is_empty():
+		w.announced.emit(str(ann[(int(w.boss_kills) - 1) % ann.size()]))
 
 
 func in_horde() -> bool:

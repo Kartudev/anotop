@@ -1,0 +1,58 @@
+{
+  "order": 3,
+  "id": "la_moncloa",
+  "name": "La Moncloa",
+  "subtitle": "Acto III",
+  "description": "Jardines de palacio, coches oficiales y fontaneros. El Inquilino no se va por las buenas.",
+  "duration": 600,
+  "unlock": "campana",
+  "enemy_hp_mult": 4,
+  "boss_commissions": 16,
+  "ground": "res://assets/stage/moncloa/suelo.png",
+  "props": [
+    {"sprite": "res://assets/stage/moncloa/seto.png", "weight": 3},
+    {"sprite": "res://assets/stage/moncloa/macetero.png", "weight": 3},
+    {"sprite": "res://assets/stage/moncloa/farol.png", "weight": 2},
+    {"sprite": "res://assets/stage/moncloa/columna.png", "weight": 1},
+    {"sprite": "res://assets/stage/moncloa/fuente.png", "weight": 1},
+    {"sprite": "res://assets/stage/moncloa/coche_oficial.png", "weight": 1}
+  ],
+  "props_per_chunk": 1.5,
+  "scaling": {
+    "hp":      [[0, 1.0], [60, 1.2], [180, 2.0], [300, 3.4], [420, 5.2], [600, 8.5]],
+    "hp_per_level": 0.025,
+    "damage":  [[0, 1.0], [180, 1.15], [360, 1.4], [600, 1.9]],
+    "speed":   [[0, 1.0], [300, 1.06], [600, 1.15]],
+    "density": [[0, 1.0], [60, 1.3], [180, 1.9], [300, 2.5], [450, 3.0], [600, 3.4]],
+    "max_enemies": 900,
+    "max_enemies_mobile": 550
+  },
+  "hordes": {"from": 75, "every": 60, "duration": 10, "rate": 3, "alive_mult": 1.5,
+    "announce": ["¡Consejo de Ministros!", "¡Rueda de prensa!", "¡Moción en el horizonte!", "¡Crisis de gobierno!", "¡Filtración masiva!"]},
+  "swarms": {"from": 105, "every": 50, "radius": 350,
+    "count": [[105, 18], [300, 36], [600, 70]],
+    "enemies": {"asesor": 2, "influencer": 2, "troll": 1},
+    "announce": ["¡Te rodea el gabinete!", "¡Los fontaneros cierran el paso!", "¡Pasillos llenos de asesores!"]},
+  "breakables": {"enemy": "saca_de_correos", "max": 4, "interval": 4, "min_dist": 340, "max_dist": 460},
+  "waves": [
+    {"from": 0,   "to": 60,  "interval": 1.2,  "count": 2, "max_alive": 20,  "enemies": {"asesor": 2, "influencer": 2}},
+    {"from": 45,  "to": 150, "interval": 1.0,  "count": 3, "max_alive": 50,  "enemies": {"asesor": 3, "tertuliano": 1}},
+    {"from": 60,  "to": 200, "interval": 0.7,  "count": 4, "max_alive": 110, "enemies": {"influencer": 3, "asesor": 1}},
+    {"from": 150, "to": 330, "interval": 0.8,  "count": 4, "max_alive": 160, "enemies": {"asesor": 3, "fontanero": 1, "influencer": 2}},
+    {"from": 300, "to": 460, "interval": 0.55, "count": 5, "max_alive": 260, "enemies": {"asesor": 2, "fontanero": 2, "influencer": 3}},
+    {"from": 450, "to": 600, "interval": 0.45, "count": 6, "max_alive": 380, "enemies": {"fontanero": 3, "asesor": 2, "influencer": 3}}
+  ],
+  "events": [
+    {"time": 90,  "enemy": "influencer", "count": 24, "pattern": "ring", "announce": "¡Prensa del corazón!"},
+    {"time": 150, "enemy": "fontanero", "count": 1, "pattern": "edge", "elite": true, "announce": "¡Un fontanero élite! Guarda una urna"},
+    {"time": 180, "enemy": "fontanero", "count": 10, "pattern": "ring", "announce": "Llegan los fontaneros"},
+    {"time": 240, "enemy": "guru_demoscopico", "count": 1, "pattern": "edge", "announce": "¡El Gurú cocina tu derrota!"},
+    {"time": 300, "enemy": "asesor", "count": 1, "pattern": "edge", "elite": true, "announce": "¡Un asesor élite! Guarda una urna"},
+    {"time": 360, "enemy": "asesor", "count": 40, "pattern": "ring", "announce": "¡Remodelación del gabinete!"},
+    {"time": 420, "enemy": "fontanero", "count": 1, "pattern": "edge", "elite": true, "announce": "¡Otro fontanero élite!"},
+    {"time": 480, "enemy": "inquilino", "count": 1, "pattern": "edge", "announce": "¡El Inquilino sale a defender el palacio!"},
+    {"time": 480, "enemy": "baron_de_los_pactos", "count": 1, "pattern": "edge"},
+    {"time": 540, "enemy": "fontanero", "count": 1, "pattern": "edge", "elite": true, "announce": "¡Élites a la desesperada!"},
+    {"time": 540, "enemy": "asesor", "count": 1, "pattern": "edge", "elite": true}
+  ]
+}

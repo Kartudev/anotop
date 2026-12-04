@@ -6,6 +6,8 @@ const SCENE_MENU := "res://scenes/menu.tscn"
 const SCENE_SELECT := "res://scenes/character_select.tscn"
 const SCENE_GAME := "res://scenes/game.tscn"
 const SCENE_GAME_OVER := "res://scenes/game_over.tscn"
+const SCENE_MAPS := "res://scenes/map_select.tscn"
+const SCENE_SHOP := "res://scenes/shop.tscn"
 
 var character_id := ""
 var stage_id := ""
@@ -30,10 +32,15 @@ func _ready() -> void:
 	Controls.register()
 
 
+## Elige candidato y, si se da, mapa. Sin mapa se queda el elegido (si existe)
+## o el primero.
 func choose(char_id: String, stage := "") -> void:
 	character_id = char_id
+	var db: GameData = get_node("/root/Database").data
 	if stage == "":
-		var list: Array = get_node("/root/Database").data.stage_list()
+		stage = stage_id
+	if not db.stages.has(stage):
+		var list: Array = db.stage_list()
 		stage = str(list[0]["id"]) if not list.is_empty() else ""
 	stage_id = stage
 
