@@ -13,4 +13,5 @@ node_modules/
 web/*
 !web/_headers
 !web/.assetsignore
+!web/og.png
 build/

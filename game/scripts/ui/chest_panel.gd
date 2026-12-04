@@ -135,7 +135,7 @@ func _row(c: Dictionary) -> Control:
 	h.add_theme_constant_override("separation", UI.S2)
 	var f := Control.new()
 	f.custom_minimum_size = Vector2(22, 22)
-	var img := UI.image(str(c.get("icon", "")), 2)
+	var img := UI.image(str(c.get("icon", "")), 2, 22)
 	img.position = (Vector2(22, 22) - img.size) * 0.5
 	f.add_child(img)
 	h.add_child(f)

@@ -114,7 +114,21 @@ def hexagram(size=15):
     return ["".join(r) for r in out]
 
 
-ESTRELLA = hexagram(17)
+# Icono de 13 px dibujado a mano (a la escala de los demás iconos: x2 en las
+# fichas cabe en su marco); hexagram() queda para estrellas más grandes.
+ESTRELLA = ["......k......",
+            ".....kik.....",
+            "....kiwik....",
+            ".kkkiwwwikkk.",
+            "kiiiiiiiiiiik",
+            ".kiwwwwwwwik.",
+            "..kiwwwwwik..",
+            ".kiwwwwwwwik.",
+            "kiiiiiiiiiiik",
+            ".kkkiwwwikkk.",
+            "....kiwik....",
+            ".....kik.....",
+            "......k......"]
 APOYO = ["...kk...", "..kek...", "..kek...", "kkkeekkk", "kbkeeeek", "kbkeeeek", "kbkeeeek", "kbkkkkk.", "kkk....."]
 NOMINA = ["kkkkkkk", "kwwwwwk", "kwsssgk", "kwwwwwk", "kwsssgk", "kwwwwwk", "kkkkkkk"]
 SELLO = ["...kkk...", "...knk...", "...knk...", "..kkkkk..", ".knnnnnk.", "kkkkkkkkk", "krrrrrrrk", "kkkkkkkkk"]
@@ -127,6 +141,7 @@ TODES = [".kkkkkkk.", "kwwwwwwwk", "kwwkkkwwk", "kwkwwwkwk", "kwkkkkkwk", "kwkww
 CADENA = [".kkk..kkk..", "kgggkkgggk.", "kgkkgkgkkgk", "kgk.kgk.kgk", "kgkkgkgkkgk", ".kgggkkgggk", "..kkk..kkk."]
 ABEJA = ["...kkk.kkk..", "..kwwwkwwwk.", "...kwwkwwk..", ".kkkkkkkkkk.", "kyykyykyykkk", "kyykyykyykwk",
          ".kkkkkkkkkk."]
+MINI_ABEJA = [".kk...", "kwwkk.", "kykyyk", ".kkkk."]
 # Celda del panal (hexágono plano de 12x10): encaja en columnas cada 9 px y filas
 # cada 9 px, las impares bajadas 4 o 5 px (World/WorldView: la colmena).
 CELDA = ["...kkkkkk...", "..kHhhhhhk..", ".kHhwhhhhyk.", "kHhwhhhhhyHk", "kHhhhhyyyyHk", "kHhhyyyyyyHk",
@@ -211,17 +226,14 @@ def main():
 
 
 def panal_icon():
-    """Icono de La colmena del barrio: tres celdas del panal y una abeja."""
+    """Icono de La colmena del barrio: una celda del panal con una abeja encima
+    (13x13, a la escala de los demás iconos)."""
     from PIL import Image
     cell = chars_art(CELDA).img
-    bee = chars_art(ABEJA).img
-    img = Image.new("RGBA", (21, 17), (0, 0, 0, 0))
-    for x, y in ((0, 7), (9, 3), (9, 12 - 5)):
-        img.alpha_composite(cell, (x, y))
-    img = Image.new("RGBA", (21, 18), (0, 0, 0, 0))
-    for x, y in ((0, 4), (9, 0), (9, 8)):
-        img.alpha_composite(cell, (x, y))
-    img.alpha_composite(bee, (1, 0))
+    bee = chars_art(MINI_ABEJA).img
+    img = Image.new("RGBA", (13, 13), (0, 0, 0, 0))
+    img.alpha_composite(cell, (0, 3))
+    img.alpha_composite(bee, (7, 0))
     return img
 
 

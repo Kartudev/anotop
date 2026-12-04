@@ -18,6 +18,7 @@ var _build: HBoxContainer
 var _passive_row: HBoxContainer
 var _announce: Label
 var _announce_t := 0.0
+var _announce_chip: PanelContainer
 var _hint: Label
 var _hint_chip: Control
 var _build_sig := ""
@@ -101,12 +102,19 @@ func setup(world: World) -> Hud:
 		row.visible = false
 		fx.add_child(row)
 		_effects.append([str(p["id"]), row, l])
+	# avisos grandes (mapa, hordas, jefes): en pastilla para leerse sobre césped
 	_announce = UI.shadow_label("", true, UI.C_GOLD)
-	_announce.position = Vector2(0, 72)
-	_announce.size = Vector2(640, 24)
 	_announce.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_announce.modulate.a = 0.0
-	add_child(_wide(_announce))
+	_announce_chip = _chip(_announce, Vector2(0, 72))
+	(_announce_chip.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_left = UI.S2
+	(_announce_chip.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_right = UI.S2
+	_announce_chip.anchor_left = 0.5
+	_announce_chip.anchor_right = 0.5
+	_announce_chip.offset_left = 0
+	_announce_chip.offset_right = 0
+	_announce_chip.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_announce_chip.modulate.a = 0.0
+	add_child(_announce_chip)
 	_hint = UI.shadow_label("Muévete con WASD, flechas, mando o arrastrando el dedo. Tus armas disparan solas. Esc: pausa.", false, UI.C_TEXT)
 	_hint_chip = _chip(_hint, Vector2(0, 334))
 	_hint_chip.anchor_left = 0.5
@@ -183,9 +191,10 @@ func _process(delta: float) -> void:
 	_set_text(_kills, "Bajas %d · Votos %d" % [w.kills, w.votes])
 	if _announce_t > 0.0:
 		_announce_t -= delta
-		_announce.modulate.a = clampf(_announce_t, 0.0, 1.0)
+		_announce_chip.modulate.a = clampf(_announce_t, 0.0, 1.0)
 	_hint_chip.modulate.a = clampf(8.0 - w.time, 0.0, 1.0)
-	_hint_chip.visible = _hint_chip.modulate.a > 0.0
+	# (con la elección del arma inicial abierta, la ventana la taparía a medias)
+	_hint_chip.visible = _hint_chip.modulate.a > 0.0 and not get_tree().paused
 	if w.commissions != _comm_n:
 		if _comm_n >= 0:
 			_comm_t = 1.2
@@ -231,7 +240,7 @@ Limit break: %s." % InfoText.limit_summary(w.db, wp.lb)
 func _slot(icon: String, lv: int, max_lv: int, title: String, body: String) -> Control:
 	var p := TipBox.new()
 	p.add_theme_stylebox_override("panel", UI.box(Color(UI.C_BG, 0.85), UI.C_GOLD if lv >= max_lv else UI.C_BORDER, 1, 1))
-	p.add_part(UI.image(icon, 1))
+	p.add_part(UI.image(icon, 1, 13))
 	var l := UI.label(str(lv) if lv < max_lv else "M", false, UI.C_GOLD if lv >= max_lv else UI.C_TEXT)
 	p.add_part(l)
 	p.set_tip(title, "%s\nNivel %d de %d." % [body, lv, max_lv])

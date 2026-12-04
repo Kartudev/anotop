@@ -376,12 +376,25 @@ func button(text: String, cb: Callable, min_w := 0, variation := "") -> Button:
 	return b
 
 
-func image(path: String, scale := 1) -> TextureRect:
+## `max_px` > 0: baja la escala entera hasta que el lado mayor quepa en ese
+## tamaño (iconos más grandes que los demás no se salen de su marco); si ni a x1
+## cabe, se encoge conservando la proporción.
+func image(path: String, scale := 1, max_px := 0) -> TextureRect:
 	var r := TextureRect.new()
 	r.texture = tex(path)
 	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_SCALE
+	if r.texture and max_px > 0:
+		var big := maxf(r.texture.get_width(), r.texture.get_height())
+		while scale > 1 and big * scale > max_px:
+			scale -= 1
+		if big > max_px:
+			r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			r.custom_minimum_size = Vector2(max_px, max_px)
+			r.size = r.custom_minimum_size
+			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			return r
 	if r.texture:
 		r.custom_minimum_size = r.texture.get_size() * scale
 		r.size = r.custom_minimum_size
@@ -390,7 +403,9 @@ func image(path: String, scale := 1) -> TextureRect:
 
 
 ## Fondo 320x180 a pantalla completa: x2 en 16:9; en otras proporciones, el
-## múltiplo entero que cubre todo el lienzo, centrado (recorta lo que sobre).
+## mayor múltiplo entero que cabe, centrado, sin recortar nada: lo que sobra
+## arriba y abajo se rellena con el color de la primera y la última fila, y lo
+## de los lados, estirando la primera y la última columna.
 ## Pensado como hijo directo de un design_frame().
 func background(path: String, dim := 0.0) -> Control:
 	var holder := Control.new()
@@ -404,9 +419,25 @@ func background(path: String, dim := 0.0) -> Control:
 	for c: ColorRect in [top, bottom]:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(c)
+	# Más ancho (21:9) se cubre el alto y los lados se rellenan estirando la
+	# primera y la última columna (el cielo y el suelo siguen sin cortes): así
+	# no se recorta arriba ni abajo, donde están el logo y las banderas.
+	var left := TextureRect.new()
+	var right := TextureRect.new()
 	var r := image(path, 2)
-	holder.add_child(r)
 	var img: Image = r.texture.get_image() if r.texture else null
+	for side: TextureRect in [left, right]:
+		side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		side.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		side.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		side.stretch_mode = TextureRect.STRETCH_SCALE
+		if img:
+			var at := AtlasTexture.new()
+			at.atlas = r.texture
+			at.region = Rect2(0 if side == left else img.get_width() - 1, 0, 1, img.get_height())
+			side.texture = at
+		holder.add_child(side)
+	holder.add_child(r)
 	if img:
 		top.color = img.get_pixel(img.get_width() / 2, 0)
 		bottom.color = img.get_pixel(img.get_width() / 2, img.get_height() - 1)
@@ -416,16 +447,19 @@ func background(path: String, dim := 0.0) -> Control:
 			return
 		var ts := r.texture.get_size()
 		var hs := holder.size
-		var k := ceilf(hs.x / ts.x - 0.01)
-		if hs.x / hs.y >= ts.x / ts.y:
-			k = ceilf(maxf(hs.x / ts.x, hs.y / ts.y) - 0.01)
-		k = maxf(2.0, k)
+		# la mayor escala entera que cabe entera (mínimo x2): nunca se recorta el
+		# logo ni las banderas; lo que sobra se rellena (franjas y columnas)
+		var k := maxf(2.0, floorf(minf(hs.x / ts.x, hs.y / ts.y) + 0.01))
 		r.custom_minimum_size = ts * k
 		r.size = ts * k
 		r.position = ((hs - r.size) * 0.5).floor()
 		top.size = Vector2(hs.x, maxf(0.0, r.position.y))
 		bottom.position = Vector2(0, r.position.y + r.size.y)
-		bottom.size = Vector2(hs.x, maxf(0.0, hs.y - bottom.position.y)))
+		bottom.size = Vector2(hs.x, maxf(0.0, hs.y - bottom.position.y))
+		left.position = Vector2(0, r.position.y)
+		left.size = Vector2(maxf(0.0, r.position.x), r.size.y)
+		right.position = Vector2(r.position.x + r.size.x, r.position.y)
+		right.size = Vector2(maxf(0.0, hs.x - right.position.x), r.size.y))
 	if dim > 0:
 		var c := ColorRect.new()
 		c.color = Color(C_BG, dim)
