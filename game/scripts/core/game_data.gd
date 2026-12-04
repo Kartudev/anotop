@@ -275,6 +275,58 @@ func stage_unlocked(stage_id: String, won: Dictionary) -> bool:
 	return need == "" or int(won.get(need, 0)) > 0
 
 
+## Modos de partida (meta.modes): limit_break, slots, endless. Cada uno se abre
+## ganando la fase de su "unlock" y se elige antes de jugar (Meta.run_modes).
+const MODE_IDS := ["limit_break", "slots", "endless"]
+
+
+func mode(id: String) -> Dictionary:
+	return meta.get("modes", {}).get(id, {})
+
+
+## ¿Está abierto el modo `id` con estas victorias (`won`: id de fase -> victorias)?
+func mode_unlocked(id: String, won: Dictionary) -> bool:
+	var m := mode(id)
+	if m.is_empty():
+		return false
+	var need := str(m.get("unlock", ""))
+	return need == "" or int(won.get(need, 0)) > 0
+
+
+## Opciones de mejora del limit break (daño, cadencia, área, disparos).
+func limit_options() -> Array:
+	return mode("limit_break").get("options", [])
+
+
+## Las opciones del limit break que tienen sentido para el arma `def`: la
+## estadística (o una de "also") está en sus valores base; el daño, si pega.
+func limit_options_for(def: Dictionary) -> Array:
+	var base: Dictionary = def.get("base", {})
+	var out: Array = []
+	for o in limit_options():
+		var k := str(o.get("stat", o.get("id", "")))
+		var ok := base.has(k)
+		for a in o.get("also", []):
+			ok = ok or base.has(str(a))
+		if k == "damage":
+			ok = float(base.get("damage", 0.0)) > 0.0
+		if ok:
+			out.append(o)
+	return out
+
+
+## Huecos de arma de la partida quitando `removed` (modo slots), nunca menos de
+## min_slots (el del arma inicial).
+func weapon_slots(removed: int) -> int:
+	var mx := int(progression.get("max_weapons", 4))
+	return clampi(mx - maxi(0, removed), mini(mx, maxi(1, int(mode("slots").get("min_slots", 1)))), mx)
+
+
+## Cuántos huecos de arma se pueden quitar como mucho.
+func max_slots_removed() -> int:
+	return int(progression.get("max_weapons", 4)) - weapon_slots(999)
+
+
 ## Subida de dificultad por cada jefe tumbado: la de la fase o meta.boss_spike.
 func boss_spike(stage_id: String) -> Dictionary:
 	return stages.get(stage_id, {}).get("boss_spike", meta.get("boss_spike", {}))
@@ -634,6 +686,35 @@ func _validate_meta() -> void:
 		if meta_max_level(str(u.get("id", ""))) < 1:
 			errors.append("%s: max_level debe ser 1 o más" % where)
 	_check_spike(meta.get("boss_spike", {}), "meta.json boss_spike")
+	for mid in meta.get("modes", {}):
+		var where := "meta.json modo %s" % mid
+		var m: Dictionary = meta["modes"][mid]
+		if not mid in MODE_IDS:
+			errors.append("%s: modo desconocido (%s)" % [where, ", ".join(MODE_IDS)])
+		_need(m, ["unlock", "name", "description"], where)
+		if str(m.get("unlock", "")) != "" and not stages.has(str(m.get("unlock", ""))):
+			errors.append("%s: unlock '%s' no es una fase" % [where, m.get("unlock", "")])
+	var lb := mode("limit_break")
+	if not lb.is_empty():
+		if float(lb.get("enemy_hp", 1)) <= 0.0 or float(lb.get("enemy_damage", 1)) <= 0.0:
+			errors.append("meta.json limit_break: enemy_hp y enemy_damage deben ser positivos")
+		var ids := {}
+		for o in limit_options():
+			var where := "meta.json limit_break opción %s" % o.get("id", "?")
+			_need(o, ["id", "stat", "name", "max", "desc"], where)
+			if ids.has(str(o.get("id", ""))):
+				errors.append("%s: id repetido" % where)
+			ids[str(o.get("id", ""))] = true
+			if not (o.has("per") or o.has("add")) or int(o.get("max", 0)) < 1:
+				errors.append("%s: necesita per o add y max >= 1" % where)
+			if o.has("per") and 1.0 + float(o["per"]) * int(o.get("max", 1)) <= 0.0:
+				errors.append("%s: per × max deja el multiplicador en 0 o menos" % where)
+	var sl := mode("slots")
+	if not sl.is_empty() and float(sl.get("xp_per_slot", 0)) < 0.0:
+		errors.append("meta.json slots: xp_per_slot negativo")
+	var en := mode("endless")
+	if not en.is_empty() and (float(en.get("hp_growth_per_minute", 1)) < 1.0 or float(en.get("event_cycle", 300)) <= 0.0):
+		errors.append("meta.json endless: hp_growth_per_minute debe ser >= 1 y event_cycle > 0")
 	var has_commission := false
 	for p in pickups.values():
 		if str(p.get("effect", "")) == "commission":

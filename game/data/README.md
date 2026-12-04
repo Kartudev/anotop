@@ -358,3 +358,46 @@ Lo que se conserva entre partidas (lo guarda el autoload `Meta` en `user://progr
 - **Subida tras jefe** (`boss_spike`): cada jefe tumbado multiplica la vida (`hp`), el daño (`damage`), la densidad (`density`: cuántos salen y caben) y la velocidad (`speed`) de lo que sale **después**; se acumula (con 3 jefes, `hp^3`). Se anuncia con `announce` (en rueda). Una fase puede llevar su propio `boss_spike`.
 - **Mapas**: el 2 se abre ganando el 1 y el 3 ganando el 2 (`stage.unlock`); cada uno empieza con el doble de vida de enemigos que el anterior (`enemy_hp_mult`) y sus jefes sueltan 4 veces más comisiones (`boss_commissions`).
 
+### Modos de partida (`meta.json` → `modes`)
+
+Tres opciones que se abren ganando cada mapa y se eligen **antes de la partida**, en la pantalla *Elige mapa* (una ficha bajo el mapa que la abre; cerradas, con candado y «Gana X para abrirlo»). El desbloqueo sale de los mapas ganados (`Meta.won`, en `user://progreso.cfg`) y lo elegido se guarda en la misma partida guardada (sección `modos`). Se pueden combinar. La selección de candidato y el aviso al empezar dicen cuáles van activos.
+
+```json
+"modes": {
+  "limit_break": {"unlock": "las_calles", "name": "Limit break", "description": "...", "enemy_hp": 1.5, "enemy_damage": 1.5,
+    "options": [{"id": "damage", "stat": "damage", "name": "Daño", "per": 0.10, "max": 20, "desc": "+10 % de daño del arma"}, ...]},
+  "slots": {"unlock": "campana", "name": "Huecos restringidos", "description": "...", "xp_per_slot": 0.10, "min_slots": 1},
+  "endless": {"unlock": "la_moncloa", "name": "Modo ilimitado", "description": "...", "hp_growth_per_minute": 1.4142,
+    "damage_growth_per_minute": 1.08, "event_cycle": 300, "announce": "¡Mandato indefinido! ..."}
+}
+```
+
+Claves comunes: `unlock` (fase que hay que ganar), `name`, `description` (tooltip de la ficha).
+
+**1. Limit break** (ganar el mapa 1).
+- **Rivales un 50 % más poderosos en vida y en daño**: `enemy_hp` multiplica la vida de todo lo que sale (jefes incluidos, rompibles no) y `enemy_damage` el daño de contacto. Las dos cosas, porque solo vida haría el modo lento pero no peligroso, y la recompensa (armas sin tope) es sobre todo daño.
+- **A cambio**, cuando un arma llega a su nivel máximo (las fusiones y la ultra lo están siempre), las subidas de nivel y las urnas ofrecen mejoras **más allá del máximo** (carta naranja, «Límite n/máx»). Cada opción de `options` es una carta distinta, así que eliges qué subir:
+
+  | Opción | Qué da por mejora | Tope por arma | Total al tope |
+  |---|---|---|---|
+  | Daño | +10 % del daño del arma (lineal: ×(1 + 0,10·n)) | 20 | ×3 |
+  | Cadencia | −4 % de recarga (×(1 − 0,04·n)) | 10 | ×0,6 (dispara 1,67 veces más) |
+  | Área | +8 % de área y radio (×(1 + 0,08·n)) | 10 | ×1,8 |
+  | Disparos | +1 en `amount` | 3 | +3 |
+
+  `per` multiplica la estadística del arma (`stat`, y las de `also`) por 1 + per·n; `add` le suma add·n. Se aplica en `Weapon.recompute()` (`Weapon.apply_limit`), antes de las estadísticas del jugador, así que todo lo demás (contundencia, recarga, área) sigue multiplicando encima. Solo se ofrecen las opciones que el arma usa (`GameData.limit_options_for`: el daño si pega, los disparos si tiene `amount`, el área si tiene `area` o `radius`). Al llegar a su `max` una opción deja de salir; con todo al tope, el arma ya no ofrece nada.
+- Peso: las opciones de un arma al máximo pesan, entre todas, lo mismo que subir de nivel un arma que llevas (`owned_weight × weapon_weight × afinidad`); en la urna, lo mismo que una mejora de arma.
+- Al **fusionar**, lo ganado con el limit break pasa a la fusión.
+- La ficha de la subida (y la de la urna) enseña el arma, la opción, la vez (n/máx) y sus stats antes » después con tus estadísticas; la de la pausa y el HUD, lo que lleva («M+n», en naranja).
+
+**2. Huecos de arma restringidos** (ganar el mapa 2).
+- Eliges cuántos huecos de arma quitas (izquierda/derecha, clic o clic derecho en la ficha). Como mucho `max_weapons − min_slots` (5): **siempre queda el del arma inicial**.
+- Cada hueco quitado da **+`xp_per_slot` (10 %) de votos** en la partida: multiplica la estadística `growth` (después de la tienda), así que se ve en la pausa.
+- La gracia: menos armas = sus niveles se reparten entre menos líneas, se llenan antes y con el limit break activo se llega antes a él (el test `test_slots_and_xp` lo comprueba). Ojo: la **ultra fusión** pide 4 armas propias al máximo; con menos de 4 huecos no sale.
+
+**3. Modo ilimitado** (ganar el mapa 3).
+- **No hay límite de 10 minutos**. Al pasar `duration` el mapa cuenta como ganado (desbloqueos, comisiones del suelo recogidas, aviso `announce`), pero se sigue jugando hasta caer o abandonar. El fin de partida dice «¡Mandato indefinido!».
+- **Curva de vida** a partir del minuto 10: la de la fase (×8,5 en el 10) multiplicada por `hp_growth_per_minute`^(minutos pasados) = **×√2 por minuto: se dobla cada 2 minutos** (×2 en el 12, ×4 en el 14, ×32 en el 20, ×1024 en el 30). En los tres últimos minutos normales la vida sube ×1,63; en tres minutos de ilimitado, ×2,83. El daño de los rivales sube aparte ×1,08 por minuto (`damage_growth_per_minute`; ×4,7 en el minuto 30), para que tampoco se pueda aguantar eternamente esquivando.
+- **Oleadas**: las que llegaban al final (`to` ≥ `duration`) siguen sin fin; las hordas y los enjambres siguen con su `every` (el corro se queda en su último `count`). El tope de enemigos (`max_enemies`, 550 en móvil) no cambia: con la pantalla llena, los nuevos reciclan a los lejanos.
+- **Jefes y eventos**: los eventos de los últimos `event_cycle` s (300: del minuto 5 al 10, con sus jefes y élites) se repiten en bucle cada `event_cycle` s. En Las calles, el Barón de los Pactos vuelve en el 13:00, 18:00, 23:00... Cada jefe sigue soltando comisiones y sumando la subida tras jefe (`boss_spike`), encima de la curva.
+

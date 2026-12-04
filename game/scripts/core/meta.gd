@@ -7,6 +7,10 @@ extends Node
 ##     efecto en data/meta.json (GameData.meta_price / apply_meta).
 ##   - Mapas ganados (id de fase -> victorias): desbloquean el siguiente
 ##     (data/stages/<fase>.json, "unlock").
+##   - Modos de partida (data/meta.json "modes"): limit break, huecos de arma
+##     restringidos y modo ilimitado. Se abren ganando el mapa de su "unlock"
+##     (se deduce de los mapas ganados, que se guardan) y lo último elegido
+##     para cada uno se guarda también (sección "modos").
 ## Reembolsar devuelve todo lo gastado y deja las mejoras a cero.
 
 signal changed
@@ -18,6 +22,8 @@ var commissions := 0
 var levels: Dictionary = {}
 ## id de fase -> victorias
 var won: Dictionary = {}
+## Lo elegido para los modos: {"limit_break": bool, "slots": huecos quitados, "endless": bool}.
+var modes: Dictionary = {}
 ## Totales para la tienda y el fin de partida.
 var earned_total := 0
 var runs := 0
@@ -25,6 +31,8 @@ var runs := 0
 var path := PATH
 ## Atajo de desarrollo (--unlock / ?unlock): todos los mapas abiertos, sin guardarlo.
 var dev_unlock_all := false
+## Modos que abrió la última partida apuntada (record_run), para el fin de partida.
+var last_modes_opened: Array = []
 
 
 func _ready() -> void:
@@ -51,6 +59,7 @@ func load_file() -> void:
 	runs = 0
 	levels.clear()
 	won.clear()
+	modes.clear()
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
 		return
@@ -65,6 +74,9 @@ func load_file() -> void:
 	for k in w:
 		if int(w[k]) > 0:
 			won[str(k)] = int(w[k])
+	var md: Dictionary = cfg.get_value("modos", "elegidos", {})
+	modes = {"limit_break": bool(md.get("limit_break", false)), "slots": maxi(0, int(md.get("slots", 0))),
+		"endless": bool(md.get("endless", false))}
 
 
 func save() -> void:
@@ -74,6 +86,7 @@ func save() -> void:
 	cfg.set_value("cartera", "partidas", runs)
 	cfg.set_value("mejoras", "compras", levels)
 	cfg.set_value("mapas", "ganados", won)
+	cfg.set_value("modos", "elegidos", modes)
 	cfg.save(path)
 
 
@@ -137,6 +150,41 @@ func is_unlocked(stage_id: String) -> bool:
 	return dev_unlock_all or _db().stage_unlocked(stage_id, won)
 
 
+## ¿Está abierto el modo de partida `id` (limit_break, slots, endless)?
+func mode_unlocked(id: String) -> bool:
+	return (dev_unlock_all and not _db().mode(id).is_empty()) or _db().mode_unlocked(id, won)
+
+
+## Elige un modo para las próximas partidas (y lo guarda). Los cerrados no se
+## activan; "slots" se limita a los huecos que se pueden quitar.
+func set_mode(id: String, value) -> void:
+	if id == "slots":
+		modes[id] = clampi(int(value), 0, _db().max_slots_removed()) if mode_unlocked(id) else 0
+	else:
+		modes[id] = bool(value) and mode_unlocked(id)
+	save()
+	changed.emit()
+
+
+## Los modos para empezar una partida: lo elegido, solo si está abierto.
+func run_modes() -> Dictionary:
+	var db := _db()
+	return {
+		"limit_break": bool(modes.get("limit_break", false)) and mode_unlocked("limit_break"),
+		"slots": clampi(int(modes.get("slots", 0)), 0, db.max_slots_removed()) if mode_unlocked("slots") else 0,
+		"endless": bool(modes.get("endless", false)) and mode_unlocked("endless"),
+	}
+
+
+## Modos que abre ganar ahora la fase `stage_id` (los que aún no estaban abiertos).
+func modes_opened_by(stage_id: String, before: Dictionary) -> Array:
+	var out: Array = []
+	for id in GameData.MODE_IDS:
+		if not bool(before.get(id, false)) and _db().mode_unlocked(id, won) and str(_db().mode(id).get("unlock", "")) == stage_id:
+			out.append(id)
+	return out
+
+
 func has_won(stage_id: String) -> bool:
 	return int(won.get(stage_id, 0)) > 0
 
@@ -148,6 +196,9 @@ func record_run(result: Dictionary) -> Array:
 	var before := {}
 	for id in db.stages:
 		before[id] = db.stage_unlocked(id, won)
+	var modes_before := {}
+	for id in GameData.MODE_IDS:
+		modes_before[id] = db.mode_unlocked(id, won)
 	var got := maxi(0, int(result.get("commissions", 0)))
 	commissions += got
 	earned_total += got
@@ -162,6 +213,7 @@ func record_run(result: Dictionary) -> Array:
 		var id := str(s["id"])
 		if not before[id] and db.stage_unlocked(id, won):
 			opened.append(id)
+	last_modes_opened = modes_opened_by(st, modes_before)
 	return opened
 
 
@@ -172,5 +224,6 @@ func reset_all() -> void:
 	runs = 0
 	levels.clear()
 	won.clear()
+	modes.clear()
 	save()
 	changed.emit()

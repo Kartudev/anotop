@@ -173,7 +173,7 @@ func _process(delta: float) -> void:
 		e[1].visible = t_left > 0.0
 		if t_left > 0.0:
 			_set_text(e[2], "%d s" % int(ceil(t_left)))
-	var sig := str(w.weapons.map(func(x): return "%s%d" % [x.id, x.level])) + str(w.passives)
+	var sig := str(w.weapons.map(func(x): return "%s%d+%d" % [x.id, x.level, x.lb_total()])) + str(w.passives)
 	if sig != _build_sig:
 		_build_sig = sig
 		_rebuild_build()
@@ -188,7 +188,14 @@ func _rebuild_build() -> void:
 	for c in _build.get_children() + _passive_row.get_children():
 		c.queue_free()
 	for wp in w.weapons:
-		_build.add_child(_slot(str(wp.def.get("icon", "")), wp.level, wp.max_level(), str(wp.def["name"]), str(wp.def["description"])))
+		var s: TipBox = _slot(str(wp.def.get("icon", "")), wp.level, wp.max_level(), str(wp.def["name"]), str(wp.def["description"]))
+		if wp.lb_total() > 0:
+			# limit break: «M+n» en naranja
+			s.value_label.text = "M+%d" % wp.lb_total()
+			s.value_label.add_theme_color_override("font_color", InfoCards.C_LIMIT)
+			s.tip_body += "
+Limit break: %s." % InfoText.limit_summary(w.db, wp.lb)
+		_build.add_child(s)
 	for pid in w.passives:
 		var d: Dictionary = w.db.passives[pid]
 		_passive_row.add_child(_slot(str(d["icon"]), int(w.passives[pid]), int(d["max_level"]), str(d["name"]), str(d["description"])))

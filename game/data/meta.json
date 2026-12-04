@@ -1,5 +1,5 @@
 {
-  "_doc": "Meta-progresión (fuera de partida). Ver data/README.md, «Meta-progresión». currency: la moneda (comisiones) que sueltan los jefes. Mejoras permanentes (tienda del menú): cada compra suma 'bonus' (fracción) a su estadística, multiplicando el valor del personaje con sus pasivas (invert: true divide, para la recarga); el precio de la compra n (desde 0) es price_base * price_factor^n; max_level = compras como mucho. boss_spike: subida de dificultad por cada jefe tumbado (multiplica hp, damage, density y speed de lo que sale después; una fase puede llevar su propio boss_spike).",
+  "_doc": "Meta-progresión (fuera de partida). Ver data/README.md, «Meta-progresión». currency: la moneda (comisiones) que sueltan los jefes. Mejoras permanentes (tienda del menú): cada compra suma 'bonus' (fracción) a su estadística, multiplicando el valor del personaje con sus pasivas (invert: true divide, para la recarga); el precio de la compra n (desde 0) es price_base * price_factor^n; max_level = compras como mucho. boss_spike: subida de dificultad por cada jefe tumbado (multiplica hp, damage, density y speed de lo que sale después; una fase puede llevar su propio boss_spike). modes: modos de partida que se desbloquean ganando mapas (unlock = id de la fase) y se eligen antes de jugar (ver data/README.md, «Modos de partida»).",
   "currency": {
     "name": "Comisiones",
     "singular": "comisión",
@@ -20,6 +20,37 @@
     {"id": "regeneracion", "stat": "recovery",  "name": "Tila institucional",   "description": "+25 % a toda curación (cafés, tortillas, regeneración) por compra."}
   ],
   "max_level": 8,
+  "modes": {
+    "limit_break": {
+      "unlock": "las_calles",
+      "name": "Limit break",
+      "description": "Rivales un 50 % más duros (vida y daño). A cambio, las armas al nivel máximo siguen mejorando: daño, cadencia, área o disparos.",
+      "enemy_hp": 1.5,
+      "enemy_damage": 1.5,
+      "options": [
+        {"id": "damage",   "stat": "damage",   "name": "Daño",     "per": 0.10,  "max": 20, "desc": "+10 % de daño del arma"},
+        {"id": "cooldown", "stat": "cooldown", "name": "Cadencia", "per": -0.04, "max": 10, "desc": "−4 % de recarga del arma"},
+        {"id": "area",     "stat": "area",     "name": "Área",     "per": 0.08,  "max": 10, "also": ["radius"], "desc": "+8 % de área y radio del arma"},
+        {"id": "amount",   "stat": "amount",   "name": "Disparos", "add": 1,     "max": 3,  "desc": "+1 disparo del arma"}
+      ]
+    },
+    "slots": {
+      "unlock": "campana",
+      "name": "Huecos restringidos",
+      "description": "Juegas con menos huecos de arma. Cada hueco que quitas da +10 % de votos (experiencia): llenas antes las armas y llegas antes al limit break.",
+      "xp_per_slot": 0.10,
+      "min_slots": 1
+    },
+    "endless": {
+      "unlock": "la_moncloa",
+      "name": "Modo ilimitado",
+      "description": "Sin límite de 10 minutos. Desde el minuto 10 la vida de los rivales se dobla cada 2 minutos y los jefes vuelven cada 5.",
+      "hp_growth_per_minute": 1.4142,
+      "damage_growth_per_minute": 1.08,
+      "event_cycle": 300,
+      "announce": "¡Mandato indefinido! La oposición no descansa"
+    }
+  },
   "boss_spike": {
     "hp": 1.5,
     "damage": 1.25,

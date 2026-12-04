@@ -177,6 +177,20 @@ Con mejoras permanentes: %s (sin ellas, %s)." % [db.format_stat(k, v2), db.forma
 	var sl := UI.styled("%s · %s: %s" % [stage.get("subtitle", ""), stage.get("name", ""), stage.get("description", "")], "DimLabel", W)
 	sl.position = Vector2(0, 270)
 	detail_root.add_child(sl)
+	# modos de partida elegidos en «Elige mapa»
+	var rm := Meta.run_modes()
+	var on: Array = []
+	if rm["limit_break"]:
+		on.append(str(db.mode("limit_break").get("name", "Limit break")))
+	if int(rm["slots"]) > 0:
+		on.append("%d %s de arma (+%d %% votos)" % [db.weapon_slots(int(rm["slots"])), "hueco" if db.weapon_slots(int(rm["slots"])) == 1 else "huecos",
+			int(round(float(db.mode("slots").get("xp_per_slot", 0.1)) * int(rm["slots"]) * 100.0))])
+	if rm["endless"]:
+		on.append(str(db.mode("endless").get("name", "Modo ilimitado")))
+	if not on.is_empty():
+		var ml := UI.label("Modos: " + " · ".join(on), false, InfoCards.C_LIMIT)
+		ml.position = Vector2(0, 270 + sl.get_combined_minimum_size().y + 2)
+		detail_root.add_child(ml)
 
 
 ## Estadísticas que se enseñan en la ficha: SELECT_STATS siempre y el resto de

@@ -5,12 +5,15 @@ extends RefCounted
 ## poner en un panel fijo o envolver como tooltip con `as_tooltip`.
 
 const TIP_W := 196
+## Color de las mejoras de limit break (más allá del nivel máximo).
+const C_LIMIT := Color("ff8a50")
 
 
 ## Ficha de un arma. level 0 = sin nivel (selección de candidato, guía).
 ## pstats: estadísticas del jugador para dar valores efectivos (o {}).
 ## extra: [texto, color] a añadir bajo la cabecera (p. ej. «Daño hecho: 1234»).
-static func weapon(db: GameData, id: String, level: int, width: int, pstats: Dictionary = {}, extra: Array = []) -> VBoxContainer:
+## lb: mejoras de limit break del arma (id de opción -> veces), si las lleva.
+static func weapon(db: GameData, id: String, level: int, width: int, pstats: Dictionary = {}, extra: Array = [], lb: Dictionary = {}) -> VBoxContainer:
 	var d: Dictionary = db.weapons.get(id, {})
 	var v := _col()
 	var tags: Array = []
@@ -29,7 +32,9 @@ static func weapon(db: GameData, id: String, level: int, width: int, pstats: Dic
 	if not extra.is_empty():
 		v.add_child(UI.label(str(extra[0]), false, extra[1] if extra.size() > 1 else UI.C_DIM))
 	v.add_child(UI.styled(str(d.get("description", "")), "", width))
-	var stats := InfoText.weapon_stats(d, maxi(1, level), pstats)
+	if not lb.is_empty():
+		v.add_child(UI.label("Limit break: " + InfoText.limit_summary(db, lb), false, C_LIMIT))
+	var stats := InfoText.weapon_stats(d, maxi(1, level), pstats, lb, db.limit_options())
 	if not stats.is_empty():
 		var g := GridContainer.new()
 		g.columns = 4
@@ -122,6 +127,8 @@ static func choice(db: GameData, c: Dictionary, ctx: Dictionary, width: int) -> 
 		elif t == "weapon":
 			_add_text(v, "Con esto llega al nivel máximo.", width, UI.C_DIM)
 		_progress(v, InfoText.fusion_progress(db, "weapon", id, maxi(1, lv), ctx), width)
+	elif t == "limit" and db.weapons.has(id):
+		_limit_card(db, v, c, ctx, width)
 	elif t == "passive" and db.passives.has(id):
 		var p: Dictionary = db.passives[id]
 		var mx := db.passive_max_level(id)
@@ -146,6 +153,35 @@ static func choice(db: GameData, c: Dictionary, ctx: Dictionary, width: int) -> 
 		v.add_child(_header(str(c.get("icon", "")), str(c.get("name", id)), "Recompensa", width, UI.C_GOLD))
 		_add_text(v, str(c.get("desc", c.get("description", ""))), width, UI.C_TEXT)
 	return v
+
+
+## Ficha de una mejora de limit break: arma, opción y vez (n/máx), stats del
+## arma antes » después (con tus estadísticas) y lo que lleva ya de limit break.
+## En la urna la mejora ya está aplicada (ctx.applied): el «después» es lo actual.
+static func _limit_card(db: GameData, v: VBoxContainer, c: Dictionary, ctx: Dictionary, width: int) -> void:
+	var id := str(c.get("id", ""))
+	var d: Dictionary = db.weapons[id]
+	var oid := str(c.get("opt", ""))
+	var opt: Dictionary = {}
+	for o in db.limit_options():
+		if str(o["id"]) == oid:
+			opt = o
+	var n := int(c.get("level", 1))
+	var mx := int(opt.get("max", c.get("max", 1)))
+	v.add_child(_header(str(d.get("icon", "")), "%s · %s" % [str(d.get("name", id)), str(opt.get("name", oid))],
+		"Limit break · %s %d/%d" % [str(opt.get("name", oid)), n, mx], width, C_LIMIT))
+	_add_text(v, "Más allá del nivel máximo: %s." % str(opt.get("desc", "mejora")), width, UI.C_BUFF)
+	var lb_b: Dictionary = ctx.get("limit", {}).get(id, {}).duplicate()
+	if not ctx.get("applied", false):
+		lb_b[oid] = n
+	var lb_a := lb_b.duplicate()
+	lb_a[oid] = n - 1
+	var lv: int = int(ctx.get("weapons", {}).get(id, db.weapon_max_level(id)))
+	_diff_grid(v, InfoText.limit_stat_diff(db, d, lv, lb_a, lb_b, ctx.get("stats", {})), width)
+	var sumtxt := InfoText.limit_summary(db, lb_b)
+	if sumtxt != "":
+		_add_text(v, "Limit break del arma: " + sumtxt, width, UI.C_DIM)
+	_add_text(v, "Tope: %d veces por arma. Si se fusiona, lo ganado pasa a la fusión." % mx if n < mx else "Con esto llega al tope de %s." % str(opt.get("name", oid)).to_lower(), width, UI.C_DIM)
 
 
 ## Texto opcional de humor de un arma o pasiva, si los datos lo traen.

@@ -131,6 +131,11 @@ func _dev_args() -> void:
 	session.dev_levels = int(args.get("levels", 0))
 	var meta := get_node("/root/Meta")
 	meta.dev_unlock_all = args.has("unlock")
+	# modos de partida para esta sesión, sin guardarlos: ?modos=limit_break,slots:3,endless
+	if args.has("modos"):
+		for part in str(args["modos"]).split(",", false):
+			var kv := part.split(":")
+			meta.modes[kv[0]] = int(kv[1]) if kv.size() > 1 else true
 	if args.has("comisiones"):
 		meta.add_commissions(int(args["comisiones"]))
 	if args.has("start"):

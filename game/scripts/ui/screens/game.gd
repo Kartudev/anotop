@@ -28,7 +28,7 @@ func _ready() -> void:
 	world = World.new()
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	world.low_end = world.low_end or Session.dev_low_end
-	world.setup(db, Session.character_id, Session.stage_id, -1, Meta.levels)
+	world.setup(db, Session.character_id, Session.stage_id, -1, Meta.levels, Meta.run_modes())
 	world.god = Session.dev_god
 	if Session.dev_start_time > 0.0:
 		world.skip_to(Session.dev_start_time)
@@ -103,8 +103,23 @@ func _ready() -> void:
 	Audio.stage_music(str(world.stage.get("id", "")))
 	var st: Dictionary = world.stage
 	hud.announce("%s · %s" % [st.get("subtitle", ""), st.get("name", "")])
+	var on := mode_names(world)
+	if not on.is_empty():
+		hud.announce(" · ".join(on))
 	for i in Session.dev_levels:
 		world.add_xp(world.xp_next)
+
+
+## Nombres cortos de los modos de partida activos en `w` (para avisos y fichas).
+static func mode_names(w: World) -> Array:
+	var out: Array = []
+	if w.limit_break:
+		out.append(str(w.db.mode("limit_break").get("name", "Limit break")))
+	if w.slots_removed > 0:
+		out.append("%d %s de arma (+%d %% votos)" % [w.weapon_slots(), "hueco" if w.weapon_slots() == 1 else "huecos", int(round((w.xp_mode_mult() - 1.0) * 100.0))])
+	if w.endless:
+		out.append(str(w.db.mode("endless").get("name", "Modo ilimitado")))
+	return out
 
 
 func _process(delta: float) -> void:
@@ -229,6 +244,7 @@ func _finish(delay: float) -> void:
 	Session.last_result["abandoned"] = delay == 0.0 and not world.victory and world.hp > 0.0
 	# comisiones y victoria a la meta-progresión (también si pierdes o abandonas)
 	Session.last_result["unlocked"] = Meta.record_run(Session.last_result)
+	Session.last_result["modes_unlocked"] = Meta.last_modes_opened.duplicate()
 	Session.last_result["commissions_total"] = Meta.commissions
 	print("[meta] fin de partida en %s: victoria=%s, +%d comisiones (cartera %d), desbloqueados %s" % [world.stage["id"],
 		world.victory, world.commissions, Meta.commissions, str(Session.last_result["unlocked"])])

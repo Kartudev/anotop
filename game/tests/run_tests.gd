@@ -80,6 +80,11 @@ func _initialize() -> void:
 	test_trait_fury()
 	test_trait_duration()
 	test_new_pickups()
+	test_modes_data_and_unlock()
+	test_limit_break()
+	test_slots_and_xp()
+	test_endless_scaling()
+	test_performance_endless()
 	for ch in db.character_list():
 		test_simulated_run(str(ch["id"]))
 	test_performance()
@@ -2883,3 +2888,301 @@ func test_performance_synergies() -> void:
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / n
 	print("  rendimiento sinergias: %.2f ms por tick con %d enemigos" % [ms, w.e_count])
 	check(ms < 8.0, "querella y cordón con el tope lleno: menos de 8 ms (%.2f)" % ms)
+
+
+
+# ---------------------------------------------------------------------------
+# Modos de partida (data/meta.json "modes"): limit break, huecos, ilimitado
+# ---------------------------------------------------------------------------
+
+func _mode_world(modes: Dictionary, char_id := "perro_farsez", seed_value := 21, stage := "") -> World:
+	var w := World.new()
+	_worlds.append(w)
+	w.setup(db, char_id, stage if stage != "" else str(db.stage_list()[0]["id"]), seed_value, {}, modes)
+	return w
+
+
+func test_modes_data_and_unlock() -> void:
+	var list: Array = db.stage_list()
+	check(str(db.mode("limit_break").get("unlock", "")) == str(list[0]["id"]) and str(db.mode("slots").get("unlock", "")) == str(list[1]["id"])
+		and str(db.mode("endless").get("unlock", "")) == str(list[2]["id"]), "modos: mapa 1 → limit break, 2 → huecos, 3 → ilimitado")
+	check(db.max_slots_removed() == int(db.progression.get("max_weapons", 6)) - 1 and db.weapon_slots(99) == 1,
+		"modos: se pueden quitar todos los huecos menos uno (el del arma inicial)")
+	var bad := GameData.new()
+	bad.stats = db.stats
+	bad.stages = db.stages
+	bad.pickups = db.pickups
+	bad.meta = db.meta.duplicate(true)
+	bad.meta["modes"]["raro"] = {"unlock": "no_existe", "name": "X", "description": ""}
+	bad.meta["modes"]["limit_break"]["options"].append({"id": "damage", "stat": "damage", "name": "D", "max": 0, "desc": ""})
+	bad._validate_meta()
+	check(bad.errors.size() >= 3, "modos: la validación detecta modo desconocido, unlock roto, id repetido y max 0 (%d)" % bad.errors.size())
+	# desbloqueo, guardado y lo elegido
+	var path := "user://progreso_modos_test.cfg"
+	DirAccess.remove_absolute(path)
+	var m: Node = load("res://scripts/core/meta.gd").new()
+	m.db = db
+	m.path = path
+	m.load_file()
+	check(not m.mode_unlocked("limit_break") and not m.mode_unlocked("slots") and not m.mode_unlocked("endless"), "modos: al empezar, los tres cerrados")
+	m.set_mode("limit_break", true)
+	m.set_mode("slots", 3)
+	check(m.run_modes() == {"limit_break": false, "slots": 0, "endless": false}, "modos: cerrados no se pueden activar (%s)" % str(m.run_modes()))
+	m.record_run({"stage": str(list[0]["id"]), "victory": false})
+	check(not m.mode_unlocked("limit_break"), "modos: perder en el mapa 1 no abre el limit break")
+	m.record_run({"stage": str(list[0]["id"]), "victory": true})
+	check(m.mode_unlocked("limit_break") and not m.mode_unlocked("slots") and m.last_modes_opened == ["limit_break"],
+		"modos: ganar el mapa 1 abre el limit break (y solo ese) (%s)" % str(m.last_modes_opened))
+	m.record_run({"stage": str(list[0]["id"]), "victory": true})
+	check(m.last_modes_opened.is_empty(), "modos: volver a ganar el mapa 1 no avisa otra vez")
+	m.set_mode("limit_break", true)
+	m.record_run({"stage": str(list[1]["id"]), "victory": true})
+	check(m.mode_unlocked("slots") and m.last_modes_opened == ["slots"], "modos: ganar el mapa 2 abre los huecos")
+	m.set_mode("slots", 99)
+	check(int(m.modes["slots"]) == db.max_slots_removed(), "modos: no se pueden quitar más huecos que el máximo (%d)" % int(m.modes["slots"]))
+	m.set_mode("slots", 2)
+	m.set_mode("endless", true)
+	check(not m.run_modes()["endless"], "modos: el ilimitado sigue cerrado sin ganar el mapa 3")
+	m.record_run({"stage": str(list[2]["id"]), "victory": true})
+	check(m.mode_unlocked("endless") and m.last_modes_opened == ["endless"], "modos: ganar el mapa 3 abre el ilimitado")
+	m.set_mode("endless", true)
+	var n: Node = load("res://scripts/core/meta.gd").new()
+	n.db = db
+	n.path = path
+	n.load_file()
+	check(n.mode_unlocked("limit_break") and n.mode_unlocked("slots") and n.mode_unlocked("endless"), "modos: los desbloqueos se guardan entre partidas")
+	check(n.run_modes() == {"limit_break": true, "slots": 2, "endless": true}, "modos: lo elegido se guarda (%s)" % str(n.run_modes()))
+	n.reset_all()
+	check(not n.mode_unlocked("limit_break") and n.run_modes() == {"limit_break": false, "slots": 0, "endless": false}, "modos: borrar el progreso los cierra")
+	n.dev_unlock_all = true
+	check(n.mode_unlocked("endless"), "modos: el atajo --unlock también abre los modos")
+	n.free()
+	m.free()
+	DirAccess.remove_absolute(path)
+
+
+## Sube el arma inicial (o `id`) hasta su nivel máximo.
+func _max_weapon(w: World, id := "") -> Weapon:
+	var wp: Weapon = w.weapons[0] if id == "" else w.add_weapon(id)
+	while wp.level < wp.max_level():
+		wp.level_up()
+	return wp
+
+
+func test_limit_break() -> void:
+	var plain := _mode_world({})
+	var lb := _mode_world({"limit_break": true})
+	var cfg := db.mode("limit_break")
+	check(is_equal_approx(lb.director.hp_mult() / plain.director.hp_mult(), float(cfg["enemy_hp"])), "limit break: vida de los rivales x%s" % str(cfg["enemy_hp"]))
+	check(is_equal_approx(lb.director.damage_mult() / plain.director.damage_mult(), float(cfg["enemy_damage"])), "limit break: daño de los rivales x%s" % str(cfg["enemy_damage"]))
+	var wp: Weapon = lb.weapons[0]
+	check(lb.limit_choices(wp).is_empty() and not lb.apply_limit(wp.id, "damage"), "limit break: nada antes del nivel máximo")
+	_max_weapon(lb)
+	_max_weapon(plain)
+	check(plain.limit_choices(plain.weapons[0]).is_empty() and not plain.apply_limit(plain.weapons[0].id, "damage"), "limit break: sin el modo, el arma al máximo no sigue")
+	var opts := lb.limit_choices(wp)
+	check(opts.size() == db.limit_options_for(wp.def).size() and opts.size() >= 3, "limit break: al máximo ofrece sus opciones (%d)" % opts.size())
+	check(opts.all(func(c): return c["type"] == "limit" and c["id"] == wp.id and int(c["level"]) == 1), "limit break: opciones de tipo limit, vez 1")
+	var dmg0 := wp.damage(lb)
+	var cd0 := wp.cooldown(lb)
+	var ar0 := wp.area(lb)
+	var am0 := wp.amount(lb)
+	lb.apply_choice({"type": "limit", "id": wp.id, "opt": "damage"})
+	check(is_equal_approx(wp.damage(lb), dmg0 * 1.1), "limit break: daño +10 % (%.2f → %.2f)" % [dmg0, wp.damage(lb)])
+	lb.apply_limit(wp.id, "damage")
+	check(is_equal_approx(wp.damage(lb), dmg0 * 1.2), "limit break: el daño suma en lineal (+20 % con dos)")
+	lb.apply_limit(wp.id, "cooldown")
+	check(is_equal_approx(wp.cooldown(lb), cd0 * 0.96), "limit break: recarga −4 %")
+	lb.apply_limit(wp.id, "area")
+	check(is_equal_approx(wp.area(lb), ar0 * 1.08), "limit break: área +8 %")
+	lb.apply_limit(wp.id, "amount")
+	check(wp.amount(lb) == am0 + 1, "limit break: +1 disparo")
+	for i in 10:
+		lb.apply_limit(wp.id, "amount")
+	var amax := 0
+	for o in db.limit_options():
+		if o["id"] == "amount":
+			amax = int(o["max"])
+	check(wp.amount(lb) == am0 + amax and not lb.limit_choices(wp).any(func(c): return c["opt"] == "amount"),
+		"limit break: los disparos tienen tope (+%d) y ya no se ofrecen" % amax)
+	check(wp.lb_total() == 2 + 1 + 1 + amax, "limit break: lb_total cuenta todas las mejoras (%d)" % wp.lb_total())
+	# opciones que no tienen sentido para el arma: un aura sin "amount" no ofrece disparos
+	for id in db.weapons:
+		var d: Dictionary = db.weapons[id]
+		if not d.get("base", {}).has("amount"):
+			check(not db.limit_options_for(d).any(func(o): return o["id"] == "amount"), "limit break: %s no tiene disparos, no los ofrece" % id)
+			break
+	# aparecen en las subidas de nivel y en las urnas
+	var lw := _mode_world({"limit_break": true, "slots": db.max_slots_removed()}, "perro_farsez", 22)
+	quiet(lw)
+	_max_weapon(lw)
+	for pid in db.passives:
+		if lw.passives.size() < int(db.progression.get("max_passives", 4)):
+			lw.add_passive(pid)
+	for pid in lw.passives.keys():
+		for i in 10:
+			lw.add_passive(pid)
+	var ch := lw.build_choices()
+	check(not ch.is_empty() and ch.all(func(c): return c["type"] == "limit"), "limit break: con todo al máximo, la subida ofrece limit break (%s)" % str(ch.map(func(c): return c.get("opt", c["type"]))))
+	lw.pending_chests = 1
+	var res := lw.open_chest()
+	check(not res["items"].is_empty() and res["items"].all(func(c): return c["type"] == "limit") and lw.weapons[0].lb_total() == res["items"].size(),
+		"limit break: la urna también da mejoras de limit break (%d)" % res["items"].size())
+	# fusión: lo ganado pasa al arma fusionada
+	var fw := _mode_world({"limit_break": true}, "perro_farsez", 23)
+	quiet(fw)
+	var base_id := ""
+	for id in db.own_weapons("perro_farsez"):
+		if db.weapons[id].has("evolution") and db.weapons[id]["evolution"].has("with"):
+			base_id = id
+			break
+	if base_id != "":
+		var bw := _max_weapon(fw, base_id)
+		fw.add_weapon(str(db.weapons[base_id]["evolution"]["with"]))
+		fw.apply_limit(base_id, "damage")
+		fw.apply_limit(base_id, "damage")
+		var into := str(db.weapons[base_id]["evolution"]["into"])
+		var ev := fw.evolve(base_id, into)
+		check(ev != null and int(ev.lb.get("damage", 0)) == 2 and is_equal_approx(ev.g("damage"), float(db.weapons[into]["base"]["damage"]) * 1.2),
+			"limit break: al fusionar, el +20 %% de daño pasa a la fusión")
+		check(not fw.limit_choices(ev).is_empty(), "limit break: la fusión sigue mejorando")
+		check(bw != null, "limit break: arma base de la fusión")
+	# ficha de la subida: stats antes » después
+	var ctx := InfoText.build_context(lb)
+	var c: Dictionary = lb.limit_choices(wp)[0]
+	var rows := InfoText.limit_stat_diff(db, wp.def, wp.level, {}, {str(c["opt"]): 1}, lb.stats)
+	check(rows.any(func(r): return r[1] != r[2]), "limit break: la ficha enseña lo que cambia (%s)" % str(rows))
+	# (las fichas de InfoCards necesitan el autoload UI: se ven en tests/tour_shots.gd y en el juego)
+	check(ctx.has("limit") and ctx["limit"].get(wp.id, {}).get("damage", 0) == 2, "limit break: el contexto de la ficha lleva lo ganado")
+	check(InfoText.limit_summary(db, wp.lb).begins_with("Daño +2"), "limit break: resumen «%s»" % InfoText.limit_summary(db, wp.lb))
+	check(lb.result().has("limit") and lb.result()["limit_break"], "limit break: va en el resultado de la partida")
+
+
+func test_slots_and_xp() -> void:
+	var plain := _mode_world({})
+	var sw := _mode_world({"slots": 2})
+	var per := float(db.mode("slots").get("xp_per_slot", 0.1))
+	check(sw.weapon_slots() == int(db.progression.get("max_weapons", 6)) - 2, "huecos: quitar 2 deja %d" % sw.weapon_slots())
+	check(is_equal_approx(float(sw.stats["growth"]), float(plain.stats["growth"]) * (1.0 + 2 * per)), "huecos: +%d %% de votos con 2 quitados" % int(per * 200))
+	plain.add_xp(3)
+	sw.add_xp(3)
+	check(is_equal_approx(sw.xp, plain.xp * (1.0 + 2 * per)), "huecos: los votos recogidos cuentan más (%.2f vs %.2f)" % [sw.xp, plain.xp])
+	var all := _mode_world({"slots": 99})
+	check(all.weapon_slots() == 1 and all.slots_removed == db.max_slots_removed() and all.weapons.size() == 1, "huecos: como poco queda el del arma inicial")
+	quiet(all)
+	var offered_new := false
+	for i in 200:
+		for c in all.build_choices():
+			offered_new = offered_new or (c["type"] == "weapon" and c["new"])
+			if i % 3 == 0:
+				all.apply_choice(c)
+				break
+	check(not offered_new and all.slots_used() == 1, "huecos: con un hueco no se ofrecen armas nuevas (%d armas)" % all.slots_used())
+	# con 4 huecos se llenan 4 armas y no más
+	var four := _mode_world({"slots": 2}, "almendro_trunez_frijol", 24)
+	quiet(four)
+	for i in 400:
+		var cs := four.build_choices()
+		var pick: Dictionary = cs[0]
+		for c in cs:
+			if c["type"] == "weapon" and c["new"]:
+				pick = c
+		four.apply_choice(pick)
+	check(four.slots_used() == 4, "huecos: con 2 quitados se llenan 4 armas, ni una más (%d)" % four.slots_used())
+	# la gracia: con menos huecos se llega antes al limit break
+	var t_full := _levels_to_limit({"limit_break": true}, 31)
+	var t_few := _levels_to_limit({"limit_break": true, "slots": 4}, 31)
+	check(t_few > 0 and (t_full < 0 or t_few < t_full), "huecos + limit break: con 2 huecos se llega antes al limit break (nivel %d frente a %d)" % [t_few, t_full])
+
+
+## Nivel al que la primera mejora de limit break sale en la subida (bot que elige
+## siempre la primera opción, sin votos: solo cuenta subidas). -1 si no llega.
+func _levels_to_limit(modes: Dictionary, seed_value: int) -> int:
+	var w := _mode_world(modes, "perro_farsez", seed_value)
+	quiet(w)
+	for lvl in range(2, 120):
+		var cs := w.build_choices()
+		if cs.any(func(c): return c["type"] == "limit"):
+			return lvl
+		w.apply_choice(cs[0])
+	return -1
+
+
+func test_endless_scaling() -> void:
+	var st := str(db.stage_list()[0]["id"])
+	var dur := float(db.stages[st].get("duration", 600))
+	# sin el modo: a los 10 minutos se gana y se acaba
+	var nw := _mode_world({})
+	quiet(nw)
+	nw.god = true
+	nw.skip_to(dur - 0.01)
+	nw.step(1.0 / 60.0, Vector2.ZERO)
+	check(nw.over and nw.victory, "ilimitado: sin el modo, a los %d min se gana y se acaba" % int(dur / 60))
+	var w := _mode_world({"endless": true})
+	w.god = true
+	w.skip_to(dur - 0.01)
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check(not w.over and w.victory and w.endless_on, "ilimitado: pasado el minuto %d se sigue jugando (y cuenta como ganado)" % int(dur / 60))
+	check(w.result()["victory"] and w.result()["endless"], "ilimitado: el resultado cuenta como victoria del mapa")
+	# curva de vida: se dobla cada 2 minutos desde el 10
+	var g := float(db.mode("endless")["hp_growth_per_minute"])
+	var h10: float = w.director.hp_mult()
+	w.time = dur + 120.0
+	var h12: float = w.director.hp_mult()
+	w.time = dur + 600.0
+	var h20: float = w.director.hp_mult()
+	check(absf(h12 / h10 - g * g) < 0.01 and absf(h12 / h10 - 2.0) < 0.01, "ilimitado: la vida x2 a los 12 min (%.2f)" % (h12 / h10))
+	check(absf(h20 / h10 - pow(g, 10)) < 0.5, "ilimitado: x%.0f a los 20 min" % (h20 / h10))
+	# más agresiva que la curva normal: los 3 últimos minutos normales suben x%.2f
+	var curve: Array = db.stages[st]["scaling"]["hp"]
+	var last3 := WaveDirector.eval_curve(curve, dur) / WaveDirector.eval_curve(curve, dur - 180.0)
+	check(pow(g, 3) > last3 * 1.5, "ilimitado: en 3 min sube x%.2f, más del doble de rápido que el final normal (x%.2f)" % [pow(g, 3), last3])
+	var d10 := WaveDirector.eval_curve(db.stages[st]["scaling"]["damage"], dur)
+	w.time = dur + 60.0
+	check(w.director.damage_mult() > d10 and w.director.damage_mult() < d10 * 1.2, "ilimitado: el daño sube poco a poco (x%.2f)" % (w.director.damage_mult() / d10))
+	# oleadas, hordas y jefes siguen pasado el final
+	var e := _mode_world({"endless": true}, "perro_farsez", 25)
+	e.god = true
+	e.skip_to(dur + 30.0)
+	var before := e.e_count
+	for i in 60 * 5:
+		e.step(1.0 / 60.0, Vector2.ZERO)
+	check(e.e_count > before + 10, "ilimitado: las oleadas siguen saliendo pasado el final (%d → %d)" % [before, e.e_count])
+	var cycle := float(db.mode("endless")["event_cycle"])
+	var boss_at := -1.0
+	for ev in db.stages[st]["events"]:
+		if float(ev["time"]) >= dur - cycle and db.enemies.get(str(ev["enemy"]), {}).get("boss", false):
+			boss_at = float(ev["time"]) + cycle
+			break
+	check(boss_at > dur, "ilimitado: hay un jefe en los últimos %d s que se repite" % int(cycle))
+	var b := _mode_world({"endless": true}, "perro_farsez", 26)
+	b.god = true
+	b.skip_to(boss_at - 1.0)
+	for i in 120:
+		b.step(1.0 / 60.0, Vector2.ZERO)
+	check(b.bosses_alive > 0, "ilimitado: el jefe vuelve a salir a los %d s" % int(boss_at))
+	b.skip_to(boss_at + cycle - 1.0)
+	var alive := b.bosses_alive
+	for i in 120:
+		b.step(1.0 / 60.0, Vector2.ZERO)
+	check(b.bosses_alive > alive, "ilimitado: y otra vez %d s después" % int(cycle))
+
+
+func test_performance_endless() -> void:
+	var st := str(db.stage_list()[0]["id"])
+	var w := _mode_world({"endless": true, "limit_break": true}, "perro_farsez", 27)
+	w.god = true
+	w.skip_to(float(db.stages[st].get("duration", 600)) + 600.0)
+	for id in ["manual_de_resistencia", "alta_velocidad", "maquina_del_fango"]:
+		w.add_weapon(id)
+	for i in 60 * 20:
+		w.step(1.0 / 60.0, bot_move(w, i))
+	var t0 := Time.get_ticks_usec()
+	var n := 240
+	for i in n:
+		w.step(1.0 / 60.0, bot_move(w, i))
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / n
+	print("  rendimiento ilimitado (min 20): %.2f ms por tick con %d enemigos (tope %d)" % [ms, w.e_count, w.max_enemies])
+	check(w.e_count <= w.max_enemies, "ilimitado: el tope de enemigos se respeta (%d)" % w.e_count)
+	check(w.e_count >= w.max_enemies * 0.5, "ilimitado: a los 20 min hay muchos rivales (%d)" % w.e_count)
+	check(ms < 8.0, "ilimitado: un tick a los 20 min tarda menos de 8 ms en escritorio (%.2f)" % ms)

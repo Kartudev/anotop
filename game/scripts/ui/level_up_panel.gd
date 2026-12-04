@@ -132,7 +132,15 @@ func _option(i: int, c: Dictionary) -> Button:
 	b.focus_entered.connect(func(): _inspect(i))
 	var ultra := str(c.get("type", "")) == "ultra"
 	var evo := ultra or str(c.get("type", "")) == "evolution"
-	if ultra:
+	var limit := str(c.get("type", "")) == "limit"
+	if limit:
+		# limit break: carta oscura con borde naranja
+		var lbx := UI.box(Color("3a2018"), InfoCards.C_LIMIT, 2, 4)
+		b.add_theme_stylebox_override("normal", lbx)
+		var lbh := UI.box(Color("5a3020"), Color("ffc090"), 2, 4)
+		b.add_theme_stylebox_override("hover", lbh)
+		b.add_theme_stylebox_override("focus", lbh)
+	elif ultra:
 		# carta ultra: púrpura con borde de oro
 		var u := UI.box(Color("4a1a5a"), UI.C_GOLD, 3, 4)
 		b.add_theme_stylebox_override("normal", u)
@@ -151,7 +159,7 @@ func _option(i: int, c: Dictionary) -> Button:
 	h.add_theme_constant_override("separation", UI.S3)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(h)
-	var frame := UI.panel(UI.C_BG, UI.C_GOLD if evo else UI.C_BORDER, 4)
+	var frame := UI.panel(UI.C_BG, InfoCards.C_LIMIT if limit else (UI.C_GOLD if evo else UI.C_BORDER), 4)
 	frame.custom_minimum_size = Vector2(40, 40)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var img := UI.image(str(c.get("icon", "")), 3)
@@ -168,7 +176,9 @@ func _option(i: int, c: Dictionary) -> Button:
 	var nm := UI.label("%d. %s" % [i + 1, c.get("name", "")], false, UI.C_GOLD)
 	top.add_child(nm)
 	var tag := ""
-	if ultra:
+	if limit:
+		tag = "Límite"
+	elif ultra:
 		tag = "¡ULTRA FUSIÓN!"
 	elif evo:
 		tag = "¡Fusión!"

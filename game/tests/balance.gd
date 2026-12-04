@@ -4,6 +4,8 @@ extends SceneTree
 ##     --stage=<fase>            juega ese mapa (por defecto el primero)
 ##     --meta=<compras>          con todas las mejoras permanentes compradas n veces
 ##     --meta=vida:2,dano:1...   o con esas compras concretas
+##     --modos=limit_break,slots:3,endless   con esos modos de partida (ilimitado:
+##                               sube --secs para pasar de los 10 min)
 ## Juega partidas enteras con el bot de los tests (elige siempre la primera
 ## mejora) y saca, minuto a minuto, enemigos vivos, nivel, vida, bajas y coste
 ## del tick. Sirve para ajustar las curvas de data/stages/<fase>.json.
@@ -30,16 +32,21 @@ func _initialize() -> void:
 		for part in spec.split(",", false):
 			var kv := part.split(":")
 			meta[kv[0]] = int(kv[1]) if kv.size() > 1 else 1
-	print("Mapa %s · mejoras permanentes %s" % [stage, str(meta)])
+	var modes := {}
+	for part in str(args.get("modos", "")).split(",", false):
+		var kv := part.split(":")
+		modes[kv[0]] = int(kv[1]) if kv.size() > 1 else true
+	print("Mapa %s · mejoras permanentes %s · modos %s" % [stage, str(meta), str(modes)])
 	var bot = Tests.new()
 	var survived := 0
+	var endless_t: Array = []
 	var runs := 0
 	for ch in db.character_list():
 		if args.has("char") and str(ch["id"]) != str(args["char"]):
 			continue
 		for s in seeds:
 			var w := World.new()
-			w.setup(db, str(ch["id"]), stage, seed0 + s, meta)
+			w.setup(db, str(ch["id"]), stage, seed0 + s, meta, modes)
 			print("%s (semilla %d)" % [ch["id"], seed0 + s])
 			print("   min  vivos  máx  nivel  vida  bajas  papeletas  recicl.  ms/tick  ms máx")
 			var peak := 0
@@ -47,6 +54,7 @@ func _initialize() -> void:
 			var worst_us := 0
 			var ticks := 0
 			var ultra_at := -1
+			var lb_at := -1
 			for i in 60 * secs:
 				var t0 := Time.get_ticks_usec()
 				w.step(1.0 / 60.0, bot.bot_move(w, i))
@@ -61,6 +69,8 @@ func _initialize() -> void:
 					w.open_chest()
 				if ultra_at < 0 and w.get_weapon(w.ultra_id()) != null:
 					ultra_at = int(w.time)
+				if lb_at < 0 and w.weapons.any(func(x): return x.lb_total() > 0):
+					lb_at = int(w.time)
 				if (i + 1) % 3600 == 0 or w.over:
 					print("  %4.1f  %5d  %4d  %5d  %4.0f  %5d  %9d  %7d  %7.2f  %6.1f" % [w.time / 60.0, w.e_count, peak,
 						w.level, w.hp, w.kills, w.g_count, w.recycled, acc_us / 1000.0 / ticks, worst_us / 1000.0])
@@ -73,14 +83,22 @@ func _initialize() -> void:
 			runs += 1
 			if w.victory or not w.over:
 				survived += 1
+			if w.endless:
+				endless_t.append(int(w.time))
 			var how := "GANA" if w.victory else ("MUERE" if w.over else "SIGUE VIVO")
+			if w.endless and w.victory:
+				how = "PASA EL FINAL Y CAE" if w.over else "SIGUE VIVO (ilimitado)"
 			print("  => %s a los %d s (le tumba: %s); ultra: %s; jefes %d, comisiones %d" % [how, int(w.time), w.killer,
 				("a los %d s" % ultra_at) if ultra_at >= 0 else "no", w.boss_kills, w.commissions])
+			if w.limit_break:
+				print("     limit break: %s (primero a los %s)" % [str(w.result()["limit"]), ("%d s" % lb_at) if lb_at >= 0 else "nunca"])
 			var names: Array = []
 			for wp in w.weapons:
 				names.append("%s%s:%d" % ["*" if GameData.is_common(wp.def) else "", wp.id, wp.level])
 			print("     armas (* = común): " + ", ".join(names))
 			w.free()
 	print("\nSobreviven %d de %d" % [survived, runs])
+	if not endless_t.is_empty():
+		print("Ilimitado: aguantan hasta %s s" % str(endless_t))
 	bot.free()
 	quit(0)

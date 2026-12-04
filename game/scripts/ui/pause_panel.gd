@@ -76,9 +76,11 @@ func open() -> void:
 	col.position = Vector2(LIST_X, 48)
 	col.add_theme_constant_override("separation", 2)
 	_content.add_child(col)
-	col.add_child(_heading("Armas", "%d/%d" % [w.slots_used(), int(db.progression.get("max_weapons", 6))]))
+	col.add_child(_heading("Armas", "%d/%d" % [w.slots_used(), w.weapon_slots()]))
 	for wp in w.weapons:
 		var lv := "Nv %d/%d" % [wp.level, wp.max_level()] if not InfoText.is_fusion(wp.def) else ("Ultra" if wp.def.get("ultra", false) else "Fusión")
+		if wp.lb_total() > 0:
+			lv += " +%d" % wp.lb_total()
 		var border := UI.C_GOLD if wp.level >= wp.max_level() else UI.C_BORDER
 		if wp.def.get("ultra", false):
 			border = Color("c890e0")
@@ -86,7 +88,8 @@ func open() -> void:
 		var row := _row(str(wp.def.get("icon", "")), str(wp.def["name"]), lv, border)
 		var wid := wp.id
 		var level := wp.level
-		row.inspect.connect(func(): _show(row, InfoCards.weapon(db, wid, level, DETAIL_W - 16, w.stats, ["Daño hecho: %d" % dmg, UI.C_DIM])))
+		var lb := wp.lb.duplicate()
+		row.inspect.connect(func(): _show(row, InfoCards.weapon(db, wid, level, DETAIL_W - 16, w.stats, ["Daño hecho: %d" % dmg, UI.C_DIM], lb)))
 		col.add_child(row)
 	col.add_child(_heading("Mejoras", "%d/%d" % [w.passives.size(), int(db.progression.get("max_passives", 4))]))
 	if w.passives.is_empty():

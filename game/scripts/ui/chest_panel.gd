@@ -110,7 +110,10 @@ func _accept() -> void:
 func _row(c: Dictionary) -> Control:
 	var ultra := str(c.get("type", "")) == "ultra"
 	var p := TipBox.new()
-	p.add_theme_stylebox_override("panel", UI.box(Color("4a1a5a") if ultra else Color(UI.C_PANEL, 0.95), UI.C_GOLD if c.get("type") != "pickup" else UI.C_BORDER, 1, 4))
+	var border := UI.C_GOLD if c.get("type") != "pickup" else UI.C_BORDER
+	if c.get("type") == "limit":
+		border = InfoCards.C_LIMIT
+	p.add_theme_stylebox_override("panel", UI.box(Color("4a1a5a") if ultra else Color(UI.C_PANEL, 0.95), border, 1, 4))
 	p.custom_minimum_size = Vector2(300, 0)
 	# ficha al pasar el ratón (el clic sigue llegando al panel: cierra)
 	p.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -139,6 +142,8 @@ func _row(c: Dictionary) -> Control:
 		top.add_child(UI.label("¡ULTRA FUSIÓN!", false, UI.C_BUFF))
 	elif str(c.get("type", "")) == "evolution":
 		top.add_child(UI.label("¡Fusión!", false, UI.C_BUFF))
+	elif str(c.get("type", "")) == "limit":
+		top.add_child(UI.label("Límite %d/%d" % [int(c.get("level", 1)), int(c.get("max", 1))], false, InfoCards.C_LIMIT))
 	elif int(c.get("level", 0)) > 0:
 		top.add_child(UI.label("Nv %d" % int(c["level"]), false, UI.C_BUFF))
 	v.add_child(top)

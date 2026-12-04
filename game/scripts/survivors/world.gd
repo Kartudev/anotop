@@ -152,6 +152,17 @@ var meta_levels: Dictionary = {}
 var commissions := 0
 var boss_kills := 0
 var boss_commissions := 0
+## Modos de partida (data/meta.json "modes"; se eligen antes de jugar, Meta.run_modes):
+## limit_break = rivales más duros y armas al máximo que siguen mejorando;
+## slots_removed = huecos de arma quitados (+xp_per_slot de votos cada uno);
+## endless = sin límite de tiempo (pasado `duration` la vida de los rivales se
+## dispara y los jefes vuelven). endless_on: ya se ha pasado `duration`.
+var limit_break := false
+var slots_removed := 0
+var endless := false
+var endless_on := false
+var mode_hp := 1.0
+var mode_damage := 1.0
 var _pair := 0
 
 # --- Enemigos (estructura de arrays; índices compactos 0..e_count-1)
@@ -396,9 +407,16 @@ class Fx:
 
 
 ## `meta`: compras de la tienda de mejoras permanentes (id -> compras), del autoload Meta.
-func setup(data: GameData, character_id: String, stage_id: String, seed_value := -1, meta := {}) -> void:
+func setup(data: GameData, character_id: String, stage_id: String, seed_value := -1, meta := {}, modes := {}) -> void:
 	db = data
 	meta_levels = meta.duplicate()
+	limit_break = bool(modes.get("limit_break", false))
+	if limit_break:
+		var lb := db.mode("limit_break")
+		mode_hp = float(lb.get("enemy_hp", 1.0))
+		mode_damage = float(lb.get("enemy_damage", 1.0))
+	slots_removed = clampi(int(modes.get("slots", 0)), 0, db.max_slots_removed())
+	endless = bool(modes.get("endless", false))
 	if seed_value >= 0:
 		rng.seed = seed_value
 	else:
@@ -502,6 +520,13 @@ func step(dt: float, move: Vector2) -> void:
 		hp = 0.0
 		over = true
 		died.emit()
+	elif time >= duration and endless:
+		# modo ilimitado: el mapa cuenta como ganado, pero se sigue jugando
+		if not endless_on:
+			endless_on = true
+			victory = true
+			_sweep_commissions()
+			announced.emit(str(db.mode("endless").get("announce", "¡Sin límite de tiempo!")))
 	elif time >= duration:
 		over = true
 		victory = true
@@ -549,6 +574,8 @@ func _recompute_stats() -> void:
 	# mejoras permanentes de la tienda (+25 % por compra) sobre lo del candidato,
 	# su rasgo, sus pasivas y lo ganado en la partida; los buffs temporales, después
 	db.apply_meta(stats, meta_levels)
+	# huecos de arma quitados: +xp_per_slot de votos por cada uno
+	stats["growth"] = float(stats.get("growth", 1.0)) * xp_mode_mult()
 	for b in buffs:
 		var k := str(b["stat"])
 		stats[k] = float(stats.get(k, 0.0)) * float(b["mult"]) + float(b["add"])
@@ -666,7 +693,7 @@ func add_xp(amount: int) -> void:
 ## (character.affinity.weapons/passives: sinergias con su estilo de juego).
 func build_choices() -> Array:
 	var pool: Array = []
-	var maxw := int(db.progression.get("max_weapons", 4))
+	var maxw := weapon_slots()
 	var maxp := int(db.progression.get("max_passives", 4))
 	var owned_w := float(db.progression.get("owned_weight", 1.0))
 	var weap_w := float(db.progression.get("weapon_weight", 1.0))
@@ -692,6 +719,12 @@ func build_choices() -> Array:
 			pool.append({"type": "passive", "id": id, "level": lv + 1, "new": lv == 0, "name": str(d["name"]),
 				"desc": str(d["description"]), "icon": str(d.get("icon", "")),
 				"w": (owned_w if lv > 0 else 1.0) * affinity("passives", id)})
+	# limit break: las armas al máximo pesan como una mejora más, repartida entre sus opciones
+	for wp in weapons:
+		var lcs := limit_choices(wp)
+		for c in lcs:
+			c["w"] = owned_w * weap_w * affinity("weapons", wp.id) / lcs.size()
+			pool.append(c)
 	# sorteo con pesos (lo que ya tienes sale más): clave u^(1/peso), de mayor a menor
 	for c in pool:
 		c["k"] = pow(rng.randf(), 1.0 / maxf(0.01, float(c["w"])))
@@ -713,6 +746,47 @@ func build_choices() -> Array:
 			c["new"] = false
 			out.append(c)
 	return out
+
+
+## Huecos de arma de esta partida (progression.max_weapons menos los quitados
+## en el modo de huecos restringidos; como poco el del arma inicial).
+func weapon_slots() -> int:
+	return db.weapon_slots(slots_removed)
+
+
+## Multiplicador de votos por los huecos quitados: 1 + xp_per_slot × quitados.
+func xp_mode_mult() -> float:
+	return 1.0 + float(db.mode("slots").get("xp_per_slot", 0.0)) * slots_removed if slots_removed > 0 else 1.0
+
+
+## Mejoras de limit break que se pueden ofrecer para el arma `wp`: con el modo
+## activo y el arma al nivel máximo (las fusiones y la ultra lo están siempre),
+## una por opción que aún no ha llegado a su "max".
+func limit_choices(wp: Weapon) -> Array:
+	var out: Array = []
+	if not limit_break or wp.level < wp.max_level():
+		return out
+	for o in db.limit_options_for(wp.def):
+		var n := int(wp.lb.get(str(o["id"]), 0))
+		if n >= int(o.get("max", 1)):
+			continue
+		out.append({"type": "limit", "id": wp.id, "opt": str(o["id"]), "level": n + 1, "max": int(o.get("max", 1)),
+			"new": false, "name": "%s · %s" % [str(wp.def["name"]), str(o["name"])],
+			"desc": "%s (%d/%d)" % [str(o.get("desc", "")), n + 1, int(o.get("max", 1))], "icon": str(wp.def.get("icon", ""))})
+	return out
+
+
+## Aplica una mejora de limit break (`opt_id`) al arma `id`.
+func apply_limit(id: String, opt_id: String) -> bool:
+	var wp := get_weapon(id)
+	if wp == null or not limit_break or wp.level < wp.max_level():
+		return false
+	for o in db.limit_options():
+		if str(o["id"]) == opt_id:
+			wp.lb_opts = db.limit_options()
+			wp.limit_up(o)
+			return true
+	return false
 
 
 ## Huecos de arma ocupados (la ultra va aparte y no cuenta).
@@ -824,6 +898,11 @@ func evolve(from_id: String, into: String) -> Weapon:
 	for i in weapons.size():
 		if weapons[i].id == from_id:
 			var nw := Weapon.new(db.weapons[into])
+			# lo ganado con el limit break pasa a la fusión
+			if not weapons[i].lb.is_empty():
+				nw.lb = weapons[i].lb.duplicate()
+				nw.lb_opts = db.limit_options()
+				nw.recompute()
 			weapons[i] = nw
 			damage_dealt[into] = float(damage_dealt.get(into, 0.0))
 			# lo que siga en pantalla del arma vieja deja de contar para sus topes
@@ -841,6 +920,8 @@ func apply_choice(c: Dictionary) -> void:
 			evolve(str(c["from"]), str(c["id"]))
 		"ultra":
 			apply_ultra(str(c["id"]))
+		"limit":
+			apply_limit(str(c["id"]), str(c["opt"]))
 		"heal":
 			heal(float(c.get("amount", 0)))
 		"votes":
@@ -2458,8 +2539,11 @@ func open_chest() -> Dictionary:
 		var c: Dictionary = _weighted_pick(pool)
 		if c["type"] == "weapon":
 			add_weapon(str(c["id"]))
+		elif c["type"] == "limit":
+			apply_limit(str(c["id"]), str(c["opt"]))
 		else:
 			add_passive(str(c["id"]))
+		c.erase("pw")
 		items.append(c)
 	if items.is_empty():
 		for id in cfg.get("fallback", []):
@@ -2481,10 +2565,10 @@ func _roll_weight(r: Dictionary) -> float:
 func _weighted_pick(pool: Array) -> Dictionary:
 	var total := 0.0
 	for c in pool:
-		total += affinity("weapons" if c["type"] == "weapon" else "passives", str(c["id"]))
+		total += affinity("passives" if c["type"] == "passive" else "weapons", str(c["id"])) * float(c.get("pw", 1.0))
 	var r := rng.randf() * total
 	for c in pool:
-		r -= affinity("weapons" if c["type"] == "weapon" else "passives", str(c["id"]))
+		r -= affinity("passives" if c["type"] == "passive" else "weapons", str(c["id"])) * float(c.get("pw", 1.0))
 		if r <= 0.0:
 			return c
 	return pool[pool.size() - 1]
@@ -2503,6 +2587,12 @@ func _owned_upgrades() -> Array:
 			var d: Dictionary = db.passives[pid]
 			out.append({"type": "passive", "id": pid, "level": lv + 1, "name": str(d["name"]),
 				"desc": str(d["description"]), "icon": str(d.get("icon", ""))})
+	# limit break: cada arma al máximo cuenta como una mejora, repartida entre sus opciones
+	for wp in weapons:
+		var lcs := limit_choices(wp)
+		for c in lcs:
+			c["pw"] = 1.0 / lcs.size()
+			out.append(c)
 	return out
 
 
@@ -2604,4 +2694,6 @@ func result() -> Dictionary:
 		"weapons": weapons.map(func(w): return [w.id, w.level]),
 		"passives": passives.duplicate(), "killer": killer, "pickups": pickups_taken.duplicate(),
 		"commissions": commissions, "boss_kills": boss_kills,
+		"endless": endless, "limit_break": limit_break, "slots_removed": slots_removed,
+		"limit": weapons.filter(func(w): return w.lb_total() > 0).map(func(w): return [w.id, w.lb_total()]),
 	}

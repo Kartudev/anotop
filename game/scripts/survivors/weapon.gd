@@ -67,6 +67,11 @@ var hives := 0
 ## Trenes: aviso del retraso del siguiente y cuándo darlo (cuando tocaba que pasara).
 var late_msg := ""
 var late_at := 0.0
+## Limit break (modo de partida): mejoras más allá del nivel máximo, id de
+## opción -> veces (daño, cadencia, área, disparos), y las opciones de
+## data/meta.json (modes.limit_break.options) con las que se calculan.
+var lb: Dictionary = {}
+var lb_opts: Array = []
 
 
 func _init(d: Dictionary) -> void:
@@ -91,6 +96,46 @@ func recompute() -> void:
 		for k in lv[i]:
 			if k != "desc":
 				s[k] = float(s.get(k, 0.0)) + float(lv[i][k])
+	apply_limit(s, lb, lb_opts)
+
+
+## Suma a los valores `st` de un arma lo del limit break: por cada opción con
+## n mejoras, "per" multiplica la estadística (y las de "also") por 1 + per·n
+## y "add" le suma add·n (solo si el arma la tiene).
+static func apply_limit(st: Dictionary, counts: Dictionary, opts: Array) -> Dictionary:
+	if counts.is_empty():
+		return st
+	for o in opts:
+		var n := int(counts.get(str(o["id"]), 0))
+		if n <= 0:
+			continue
+		var k := str(o.get("stat", o["id"]))
+		if o.has("add"):
+			if st.has(k):
+				st[k] = float(st[k]) + float(o["add"]) * n
+			continue
+		var m := maxf(0.05, 1.0 + float(o.get("per", 0.0)) * n)
+		if st.has(k) or k == "area":
+			st[k] = float(st.get(k, 1.0)) * m
+		for a in o.get("also", []):
+			if st.has(str(a)):
+				st[str(a)] = float(st[str(a)]) * m
+	return st
+
+
+## Mejoras de limit break que lleva el arma (todas las opciones).
+func lb_total() -> int:
+	var n := 0
+	for k in lb:
+		n += int(lb[k])
+	return n
+
+
+## Sube una opción del limit break (sin pasar de su "max").
+func limit_up(opt: Dictionary) -> void:
+	var oid := str(opt["id"])
+	lb[oid] = mini(int(lb.get(oid, 0)) + 1, int(opt.get("max", 1)))
+	recompute()
 
 
 func level_up() -> void:

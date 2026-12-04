@@ -111,7 +111,9 @@ static func arsenal_groups(db: GameData, character_id: String) -> Dictionary:
 
 
 ## Stats calculadas como Weapon.recompute() (base + niveles hasta `level`).
-static func weapon_values(def: Dictionary, level: int) -> Dictionary:
+## Con `lb` (limit break: id de opción -> veces) y sus opciones `opts`, también
+## lo que suma el limit break (Weapon.apply_limit).
+static func weapon_values(def: Dictionary, level: int, lb: Dictionary = {}, opts: Array = []) -> Dictionary:
 	var s := {}
 	var base: Dictionary = def.get("base", {})
 	for k in base:
@@ -121,14 +123,14 @@ static func weapon_values(def: Dictionary, level: int) -> Dictionary:
 		for k in lv[i]:
 			if k != "desc":
 				s[k] = float(s.get(k, 0.0)) + float(lv[i][k])
-	return s
+	return Weapon.apply_limit(s, lb, opts)
 
 
 ## Lista de [nombre, valor] de las stats de un arma a un nivel. Con `pstats`
 ## (las estadísticas del jugador) da los valores efectivos: daño × contundencia,
 ## recarga × recarga, cantidad + cantidad extra, tamaño y radio × área.
-static func weapon_stats(def: Dictionary, level: int, pstats: Dictionary = {}) -> Array:
-	var s := weapon_values(def, level)
+static func weapon_stats(def: Dictionary, level: int, pstats: Dictionary = {}, lb: Dictionary = {}, opts: Array = []) -> Array:
+	var s := weapon_values(def, level, lb, opts)
 	if not pstats.is_empty():
 		if s.has("damage"):
 			s["damage"] = float(s["damage"]) * float(pstats.get("might", 1.0))
@@ -307,9 +309,12 @@ static func _wname(db: GameData, id: String) -> String:
 ## {id: nivel} (fusiones incluidas), "passives": {id: nivel}, "stats"}.
 static func build_context(w: World) -> Dictionary:
 	var owned := {}
+	var limit := {}
 	for wp in w.weapons:
 		owned[wp.id] = wp.level
-	return {"character": str(w.character.get("id", "")), "weapons": owned,
+		if not wp.lb.is_empty():
+			limit[wp.id] = wp.lb.duplicate()
+	return {"character": str(w.character.get("id", "")), "weapons": owned, "limit": limit,
 		"passives": w.passives.duplicate(), "stats": w.stats.duplicate(), "meta": w.meta_levels.duplicate()}
 
 
@@ -344,6 +349,30 @@ static func weapon_stat_diff(def_a: Dictionary, lv_a: int, def_b: Dictionary, lv
 			var ex: Array = EXTRA_STATS.get(k, [str(k).capitalize(), "dec"])
 			out.append([ex[0], format_value(float(va[k]), ex[1]) if va.has(k) else "", format_value(float(vb[k]), ex[1])])
 	return out
+
+
+## Limit break: stats del arma (al nivel `level`) antes y después de una mejora
+## más: [[nombre, antes, después]], como weapon_stat_diff. `lb_a` y `lb_b` son
+## las mejoras de limit break (id de opción -> veces) antes y después.
+static func limit_stat_diff(db: GameData, def: Dictionary, level: int, lb_a: Dictionary, lb_b: Dictionary, pstats: Dictionary = {}) -> Array:
+	var opts := db.limit_options()
+	var a := {}
+	for r in weapon_stats(def, level, pstats, lb_a, opts):
+		a[r[0]] = r[1]
+	var out: Array = []
+	for r in weapon_stats(def, level, pstats, lb_b, opts):
+		out.append([r[0], str(a.get(r[0], "")), r[1]])
+	return out
+
+
+## Resumen del limit break de un arma: "Daño +3 · Área +1" ("" sin mejoras).
+static func limit_summary(db: GameData, lb: Dictionary) -> String:
+	var parts: Array = []
+	for o in db.limit_options():
+		var n := int(lb.get(str(o["id"]), 0))
+		if n > 0:
+			parts.append("%s +%d" % [str(o["name"]), n])
+	return " · ".join(parts)
 
 
 ## Qué hace una pasiva al pasar del nivel `lv_a` al `lv_b`: por cada stat

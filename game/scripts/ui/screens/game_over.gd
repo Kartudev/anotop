@@ -13,9 +13,13 @@ func _ready() -> void:
 		Audio.screen("win" if r.get("victory", false) else "lose")
 	else:
 		Audio.screen("menu")
-	var head := "¡Legislatura completa!" if r.get("victory", false) else ("Retirada a tiempo" if r.get("abandoned", false) else "Dimisión forzada")
+	var endless_win: bool = r.get("victory", false) and r.get("endless", false)
+	var head := ("¡Mandato indefinido!" if endless_win else "¡Legislatura completa!") if r.get("victory", false) else ("Retirada a tiempo" if r.get("abandoned", false) else "Dimisión forzada")
 	UI.header(self, head)
 	var sub_text := "%s ha aguantado hasta el final." % ch["name"] if r.get("victory", false) else "%s deja la política... por ahora." % ch["name"]
+	if endless_win:
+		sub_text = "%s pasó de los %d minutos y siguió en el cargo hasta el %s." % [ch["name"],
+			int(float(db.stages.get(str(r.get("stage", "")), {}).get("duration", 600)) / 60.0), "%02d:%02d" % [int(r.get("time", 0)) / 60, int(r.get("time", 0)) % 60]]
 	var sub := UI.styled(sub_text, "DimLabel")
 	sub.position = Vector2(UI.S4, 40)
 	add_child(sub)
@@ -63,6 +67,12 @@ func _ready() -> void:
 		var ul := UI.shadow_label("¡Mapa desbloqueado: %s!" % ", ".join(names), false, UI.C_BUFF)
 		ul.position = Vector2(136, 182)
 		add_child(ul)
+	var modes_open: Array = r.get("modes_unlocked", [])
+	if not modes_open.is_empty():
+		var mn: Array = modes_open.map(func(id): return str(db.mode(id).get("name", id)))
+		var ml := UI.shadow_label("¡Modo desbloqueado: %s!" % ", ".join(mn), false, UI.C_GOLD)
+		ml.position = Vector2(136, 182 + (12 if not unlocked.is_empty() else 0))
+		add_child(ml)
 	var st: Dictionary = db.stages.get(str(r.get("stage", "")), {})
 	if not st.is_empty():
 		var sl := UI.styled("%s · %s" % [st.get("subtitle", ""), st.get("name", "")], "DimLabel")

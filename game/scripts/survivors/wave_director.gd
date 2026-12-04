@@ -26,6 +26,14 @@ extends RefCounted
 ##           el daño, la densidad y la velocidad de lo que sale después se
 ##           multiplican por "hp", "damage", "density" y "speed" (se acumulan:
 ##           con 2 jefes, hp^2). Se anuncia con "announce" (lista, en rueda).
+## Modos de partida (data/meta.json "modes", World.limit_break / endless):
+##   limit_break: vida y daño de los rivales × enemy_hp / enemy_damage.
+##   endless (modo ilimitado): pasado `duration`, las oleadas que llegaban al
+##           final siguen, los eventos de los últimos "event_cycle" s (jefes y
+##           élites incluidos) se repiten en bucle cada "event_cycle" s, y la
+##           vida y el daño de lo que sale se multiplican por
+##           hp_growth_per_minute^(minutos pasados de `duration`) y
+##           damage_growth_per_minute^(...) (x1,4142/min = la vida se dobla cada 2 min).
 
 const RING_RADIUS := 300.0
 
@@ -48,6 +56,14 @@ var _next_swarm := INF
 var _swarm_n := 0
 var enemy_hp_mult := 1.0
 var spike: Dictionary = {}
+## Modo ilimitado: eventos que se repiten pasado `duration` (los de los últimos
+## event_cycle s), el siguiente de la lista y dónde empieza la vuelta actual.
+var endless_cfg: Dictionary = {}
+var _loop: Array = []
+var _loop_i := 0
+var _loop_base := 0.0
+var _cycle := 300.0
+var _stage_end := 600.0
 
 
 func _init(stage: Dictionary, world) -> void:
@@ -71,6 +87,14 @@ func _init(stage: Dictionary, world) -> void:
 	_acc.fill(0.0)
 	_carry.resize(waves.size())
 	_carry.fill(0.0)
+	_stage_end = float(stage.get("duration", 600))
+	if world.endless and world.db:
+		endless_cfg = world.db.mode("endless")
+		_cycle = maxf(10.0, float(endless_cfg.get("event_cycle", 300)))
+		for ev in events:
+			if float(ev["time"]) >= _stage_end - _cycle and float(ev["time"]) < _stage_end:
+				_loop.append(ev)
+		_loop_base = _stage_end
 
 
 func skip_to(t: float) -> void:
@@ -86,6 +110,34 @@ func skip_to(t: float) -> void:
 		while _next_swarm < t:
 			_next_swarm += every
 			_swarm_n += 1
+	_run_loop(t, false)
+
+
+## Modo ilimitado: lanza (o salta, con `fire` false) los eventos repetidos que
+## ya tocan en el segundo `t`. La vuelta k lanza el evento de `time` en
+## duration + k·cycle + (time − (duration − cycle)).
+func _run_loop(t: float, fire := true) -> void:
+	if _loop.is_empty() or t < _stage_end:
+		return
+	while true:
+		var ev: Dictionary = _loop[_loop_i]
+		var at := _loop_base + float(ev["time"]) - (_stage_end - _cycle)
+		if at > t:
+			return
+		if fire:
+			_event(ev)
+		_loop_i += 1
+		if _loop_i >= _loop.size():
+			_loop_i = 0
+			_loop_base += _cycle
+
+
+## Modo ilimitado: multiplicador de `key` ("hp" o "damage") por los minutos
+## pasados de `duration` (1 antes de llegar o sin el modo).
+func endless_mult(key: String) -> float:
+	if endless_cfg.is_empty() or w.time <= _stage_end:
+		return 1.0
+	return pow(float(endless_cfg.get(key + "_growth_per_minute", 1.0)), (w.time - _stage_end) / 60.0)
 
 
 ## Valor de la curva `curve` ([[t, v], ...], ordenada por t) en el segundo `t`:
@@ -113,11 +165,11 @@ func curve(id: String, default := 1.0) -> float:
 func hp_mult() -> float:
 	var m: float = curve("hp") if scaling.has("hp") else 1.0 + hp_growth * w.time / 60.0
 	m *= 1.0 + float(scaling.get("hp_per_level", 0.0)) * maxi(0, int(w.level) - 1)
-	return m * enemy_hp_mult * spike_mult("hp")
+	return m * enemy_hp_mult * spike_mult("hp") * float(w.mode_hp) * endless_mult("hp")
 
 
 func damage_mult() -> float:
-	return curve("damage") * spike_mult("damage")
+	return curve("damage") * spike_mult("damage") * float(w.mode_damage) * endless_mult("damage")
 
 
 func speed_mult() -> float:
@@ -160,6 +212,7 @@ func update(dt: float) -> void:
 	while _next_event < events.size() and float(events[_next_event]["time"]) <= t:
 		_event(events[_next_event])
 		_next_event += 1
+	_run_loop(t)
 	_update_hordes(dt)
 	if t >= _next_swarm:
 		_swarm()
@@ -170,7 +223,11 @@ func update(dt: float) -> void:
 	var alive: int = int(w.e_count) - int(w.breakables_alive)
 	for i in waves.size():
 		var wv: Dictionary = waves[i]
-		if t < float(wv.get("from", 0)) or t >= float(wv.get("to", 1e9)):
+		# en el modo ilimitado, las oleadas que llegan al final de la fase no acaban
+		var to := float(wv.get("to", 1e9))
+		if not endless_cfg.is_empty() and to >= _stage_end:
+			to = 1e9
+		if t < float(wv.get("from", 0)) or t >= to:
 			continue
 		_acc[i] += dt * rate
 		var iv := float(wv["interval"])
