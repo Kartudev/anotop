@@ -1,0 +1,13 @@
+{
+  "order": 12,
+  "id": "coche_blindado",
+  "name": "Coche blindado",
+  "description": "Te llevan entre cristales: +4 de blindaje durante 20 s.",
+  "sprite": "res://assets/sprites/pickups/coche_blindado.png",
+  "effect": "buff",
+  "stat": "armor",
+  "add": 4,
+  "duration": 20,
+  "limit": 1,
+  "announce": "Coche blindado: +4 de blindaje"
+}

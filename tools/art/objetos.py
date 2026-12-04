@@ -3,7 +3,9 @@
 también se puede ejecutar solo).
 
 - Objetos que se recogen (folleto, tortilla, moción, jornada de reflexión,
-  aforamiento, sobre, puerta giratoria y la urna del escrutinio)
+  aforamiento, sobre, puerta giratoria, la urna del escrutinio y los de las
+  sinergias: decreto ley, subidón, coche blindado, cordón sanitario, traca,
+  fondos europeos y décimo)
   -> assets/sprites/pickups/
 - Rompible de la fase (saca del voto por correo): tira de 2 fotogramas de 16x16
   -> assets/sprites/field/saca_de_correos.png
@@ -213,6 +215,144 @@ def saca_de_correos():
     return c
 
 
+# --- Objetos de sinergias (decreto, encuestas, coche, cordón, traca, fondos, décimo)
+
+def decretazo():
+    """Decreto ley: pliego con lazo rojo y un rayo (recarga doble)."""
+    c = Canvas(13, 14)
+    c.rect(1, 1, 10, 12, W)
+    c.rect(1, 1, 10, 2, shade(W, 0.85))
+    for y in (4, 6):
+        c.rect(2, y, 5, y, GREY_D)
+    # rayo
+    c.line(8, 3, 6, 7, GOLD)
+    c.line(6, 7, 9, 7, GOLD)
+    c.line(9, 7, 6, 11, GOLD)
+    c.px(7, 7, hexc("fff0a0"))
+    # lazo
+    c.rect(1, 9, 4, 10, RED)
+    c.px(4, 11, RED_D)
+    c.px(2, 11, RED_D)
+    c.outline()
+    return c
+
+
+def subidon():
+    """Subidón en las encuestas: barras que suben y flecha verde."""
+    c = Canvas(14, 13)
+    green = hexc("50c050")
+    c.rect(1, 9, 3, 11, GREY)
+    c.rect(5, 6, 7, 11, BLUE)
+    c.rect(9, 3, 11, 11, green)
+    c.rect(9, 3, 9, 11, shade(green, 1.2))
+    c.rect(0, 12, 12, 12, GREY_D)
+    # flecha
+    c.line(1, 6, 6, 2, hexc("2a7a2a"))
+    c.rect(5, 1, 7, 1, hexc("2a7a2a"))
+    c.px(7, 2, hexc("2a7a2a"))
+    c.outline()
+    return c
+
+
+def coche_blindado():
+    """Coche oficial blindado, negro y con lunas tintadas."""
+    c = Canvas(16, 11)
+    body = hexc("2a2a34")
+    glass = hexc("3a5a7a")
+    c.rect(1, 5, 14, 8, body)
+    c.rect(4, 2, 11, 5, body)
+    c.rect(5, 3, 7, 4, glass)
+    c.rect(9, 3, 10, 4, glass)
+    c.px(5, 3, hexc("7aa0c0"))
+    c.rect(1, 5, 14, 5, hexc("4a4a58"))
+    c.px(14, 6, GOLD)  # faro
+    c.px(1, 6, RED)
+    # banderitas en el capó
+    c.px(13, 3, RED)
+    c.px(13, 4, GREY)
+    # ruedas
+    c.ellipse(4, 9, 1.6, 1.4, OUTLINE)
+    c.ellipse(11, 9, 1.6, 1.4, OUTLINE)
+    c.px(4, 9, GREY)
+    c.px(11, 9, GREY)
+    c.outline()
+    return c
+
+
+def cordon_sanitario():
+    """Cordón sanitario: valla de obra con cinta a rayas."""
+    c = Canvas(15, 13)
+    for x0 in range(1, 14, 4):
+        c.rect(x0, 3, x0 + 1, 5, RED)
+        c.rect(x0 + 2, 3, x0 + 3, 5, W)
+    c.rect(1, 3, 13, 3, shade(W, 1.0))
+    for x0 in range(1, 14, 4):
+        c.rect(x0, 3, x0 + 1, 3, RED)
+    c.rect(2, 6, 2, 11, GREY_D)
+    c.rect(12, 6, 12, 11, GREY_D)
+    c.rect(1, 11, 3, 11, GREY_D)
+    c.rect(11, 11, 13, 11, GREY_D)
+    # luz de aviso
+    c.rect(2, 1, 3, 2, hexc("f08030"))
+    c.outline()
+    return c
+
+
+def traca():
+    """Traca de fin de mitin: ristra de petardos con la mecha encendida."""
+    c = Canvas(14, 14)
+    for i, (x, y) in enumerate([(2, 6), (5, 7), (8, 6), (11, 7)]):
+        col = RED if i % 2 == 0 else GOLD
+        c.rect(x, y, x + 1, y + 5, col)
+        c.px(x, y, shade(col, 1.25))
+        c.px(x + 1, y + 5, shade(col, 0.7))
+    c.line(2, 5, 12, 5, hexc("8a5a3a"))  # cuerda
+    c.line(12, 5, 12, 3, hexc("8a5a3a"))
+    # chispa
+    c.px(12, 1, hexc("fff0a0"))
+    c.px(11, 2, GOLD)
+    c.px(13, 2, GOLD)
+    c.px(12, 0, GOLD)
+    c.outline()
+    return c
+
+
+def fondos_europeos():
+    """Saco azul de fondos con un corro de estrellas doradas."""
+    c = Canvas(14, 15)
+    bag = hexc("2a4aa0")
+    c.ellipse(7, 9, 5.5, 4.8, bag)
+    c.rect(5, 3, 8, 5, bag)
+    c.rect(4, 2, 9, 2, shade(bag, 1.2))
+    c.rect(5, 4, 8, 4, GOLD_D)  # cuerda
+    for x, y in [(7, 6), (9, 7), (10, 9), (9, 11), (7, 12), (5, 11), (4, 9), (5, 7)]:
+        c.px(x, y, GOLD)
+    c.px(6, 8, shade(bag, 1.3))
+    c.outline()
+    return c
+
+
+def decimo():
+    """Décimo de lotería premiado (otra vez): papel con números y sello."""
+    c = Canvas(15, 11)
+    paper = hexc("f0d8e0")
+    c.rect(1, 1, 13, 9, paper)
+    c.rect(1, 1, 13, 2, hexc("d070a0"))
+    # números
+    for x in (3, 5, 7, 9):
+        c.rect(x, 4, x, 6, OUTLINE)
+    c.px(4, 4, OUTLINE)
+    c.px(8, 6, OUTLINE)
+    # sello dorado
+    c.ellipse(11, 6, 1.8, 1.8, GOLD)
+    c.px(11, 6, GOLD_D)
+    # borde troquelado
+    for y in range(1, 10, 2):
+        c.px(1, y, shade(paper, 0.8))
+    c.outline()
+    return c
+
+
 PICKUPS = {
     "folleto": folleto,
     "tortilla": tortilla,
@@ -222,6 +362,13 @@ PICKUPS = {
     "sobre": sobre,
     "puerta_giratoria": puerta_giratoria,
     "urna_dorada": urna_dorada,
+    "decretazo": decretazo,
+    "subidon": subidon,
+    "coche_blindado": coche_blindado,
+    "cordon_sanitario": cordon_sanitario,
+    "traca": traca,
+    "fondos_europeos": fondos_europeos,
+    "decimo": decimo,
 }
 
 

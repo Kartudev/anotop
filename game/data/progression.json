@@ -19,7 +19,14 @@
   ],
   "kill_drops": [
     {"pickup": "cafe", "chance": 0.012},
-    {"pickup": "folleto", "chance": 0.001}
+    {"pickup": "folleto", "chance": 0.001},
+    {"pickup": "decretazo", "chance": 0.0006},
+    {"pickup": "subidon", "chance": 0.0006},
+    {"pickup": "coche_blindado", "chance": 0.0006},
+    {"pickup": "cordon_sanitario", "chance": 0.0006},
+    {"pickup": "traca", "chance": 0.0008},
+    {"pickup": "fondos_europeos", "chance": 0.0004},
+    {"pickup": "decimo", "chance": 0.00025}
   ],
   "elite": {"hp_mult": 5, "scale": 1.5, "drops": {"urna": 1}},
   "chest": {

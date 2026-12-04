@@ -1,0 +1,13 @@
+{
+  "order": 11,
+  "id": "subidon",
+  "name": "Subidón en las encuestas",
+  "description": "Sales disparado en los sondeos: +50 % de contundencia durante 12 s.",
+  "sprite": "res://assets/sprites/pickups/subidon.png",
+  "effect": "buff",
+  "stat": "might",
+  "mult": 1.5,
+  "duration": 12,
+  "limit": 1,
+  "announce": "¡Subidón en las encuestas! +50 % de daño"
+}
