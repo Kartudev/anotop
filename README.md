@@ -40,6 +40,10 @@ El blob lleva los ConfigFile tal cual (`files`: `progreso.cfg` entero y la secci
 | `balance` | `cartera/comisiones` | el ledger lleva *comisiones + gastado(mejoras)*, que no cambia al comprar ni al reembolsar; saldo = ledger − gastado(mejoras fusionadas) |
 | `levels` | `mejoras/compras` | máximo por mejora; reembolsar sube la época y la época mayor gana entera |
 | `local` | `modos/elegidos` | preferencia de cada dispositivo (la remota solo si aquí no hay) |
+| `deep` | `logros/progreso` (contadores de logros) | máximo por contador (los «max_*» y los que suman en cada partida) |
+| `deep` | `logros/hechos` (logros conseguidos) | unión |
+
+**Logros y comisiones**: cada logro paga 1 comisión (`achievements.json` → `reward`) y suma a «ganadas». Esos premios no entran en el ledger: la cantidad del ledger les resta `reward × |hechos|` y el valor fusionado se la vuelve a sumar con los `hechos` fusionados (`CloudMerge.REWARDS`). Así un logro conseguido en dos dispositivos sin conexión se cobra una sola vez, y uno conseguido en un solo dispositivo llega a los demás con su comisión.
 
 Consecuencias: las comisiones ganadas en dos dispositivos se suman; lo gastado en dos dispositivos se descuenta de las mejoras que quedan (comprar la misma mejora en los dos se cobra una vez); nunca se crean comisiones de la nada. Si se gasta lo mismo dos veces sin conexión, el saldo queda en 0 con una deuda oculta que se paga con lo próximo que se gane. Repetir una sincronización no cambia nada (idempotente). Un cliente viejo que no conoce un campo no lo borra de la nube. Para que un campo nuevo se **sume** entre dispositivos en vez de tomar el máximo, añádelo a `SCHEMA` como `counter`.
 

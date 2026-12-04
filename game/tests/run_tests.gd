@@ -93,6 +93,7 @@ func _initialize() -> void:
 	test_cloud_codes()
 	test_cloud_merge()
 	test_cloud_merge_unknown_fields()
+	test_cloud_merge_achievements()
 	test_achievements_data()
 	test_weapon_kill_count()
 	test_achievement_reward_once()
@@ -3687,12 +3688,14 @@ func _cloud_spent(levels: Dictionary) -> int:
 
 
 ## Un "dispositivo": su Meta con su archivo y su base de sincronización.
-func _cloud_device(name: String) -> Dictionary:
+## Sin `achievements` los logros no pagan (cuentas exactas de la cartera).
+func _cloud_device(name: String, achievements := false) -> Dictionary:
 	var path := "user://progreso_nube_%s_test.cfg" % name
 	DirAccess.remove_absolute(path)
 	var m: Node = load("res://scripts/core/meta.gd").new()
 	m.db = db
 	m.path = path
+	m.achievements_on = achievements
 	m.load_file()
 	return {"meta": m, "id": name, "base": CloudMerge.empty_blob()}
 
@@ -3702,8 +3705,9 @@ func _cloud_device(name: String) -> Dictionary:
 func _cloud_sync(dev: Dictionary, server: Variant) -> Dictionary:
 	var m: Node = dev["meta"]
 	var local := {"progreso": CloudMerge.read_cfg(m.path, [])}
-	var folded := CloudMerge.fold_local(local, dev["base"], dev["id"], _cloud_spent)
-	var merged := CloudMerge.merge(folded, server if server != null else dev["base"], _cloud_spent)
+	var r := db.achievement_reward()
+	var folded := CloudMerge.fold_local(local, dev["base"], dev["id"], _cloud_spent, r)
+	var merged := CloudMerge.merge(folded, server if server != null else dev["base"], _cloud_spent, r)
 	# por el JSON, como en la red
 	merged = CloudMerge.from_json(CloudMerge.to_json(merged)) as Dictionary
 	CloudMerge.write_cfg(m.path, merged["files"].get("progreso", {}), true)
@@ -3870,3 +3874,59 @@ func test_cloud_merge_unknown_fields() -> void:
 	check(srv["files"]["progreso"].has("logros") and srv["files"]["progreso"]["logros"]["bajas_arma"]["lanza"] == 500,
 		"nube: lo que el cliente no conoce sobrevive a sus guardados")
 	_cloud_free([e])
+
+
+## Logros en dos dispositivos: contadores con máximo, conseguidos con unión y
+## el premio de cada logro cobrado una sola vez aunque salga en los dos.
+func test_cloud_merge_achievements() -> void:
+	var r := db.achievement_reward()
+	var a := _cloud_device("la", true)
+	var b := _cloud_device("lb", true)
+	var ma: Node = a["meta"]
+	var mb: Node = b["meta"]
+	var first := str(db.stage_list()[0]["id"])
+	var ch := str(db.character_list()[0]["id"])
+	var server := _cloud_sync(a, null)
+	server = _cloud_sync(b, server)
+	# los dos juegan sin conexión: los dos consiguen «primera partida» (y algún otro)
+	ma.record_run({"stage": first, "character": ch, "victory": false, "commissions": 2, "kills": 50, "time": 100.0})
+	mb.record_run({"stage": first, "character": ch, "victory": false, "commissions": 3, "kills": 70, "time": 80.0})
+	var both := {}
+	for id in ma.ach_done:
+		if mb.ach_done.has(id):
+			both[id] = true
+	check(both.has("partidas_1") and ma.commissions == 2 + r * ma.ach_done.size(), "nube/logros: los dos consiguen la primera partida y la cobran (%d)" % ma.commissions)
+	var union: Dictionary = ma.ach_done.duplicate()
+	union.merge(mb.ach_done)
+	server = _cloud_sync(a, server)
+	server = _cloud_sync(b, server)
+	_cloud_sync(a, server)
+	var expect: int = 5 + r * union.size()
+	check(ma.commissions == expect and mb.commissions == expect,
+		"nube/logros: un logro de los dos se cobra una vez (A %d, B %d, esperado %d; sin arreglo serían %d)" % [ma.commissions, mb.commissions, expect, 5 + r * (ma.ach_done.size() + mb.ach_done.size())])
+	check(ma.earned_total == expect and mb.earned_total == expect, "nube/logros: «ganadas» cuenta cada premio una vez (%d)" % mb.earned_total)
+	check(ma.ach_done.size() == union.size() and mb.ach_done.size() == union.size(), "nube/logros: los conseguidos se juntan (unión)")
+	check(mb.stat("kills") == 70 and ma.stat("kills") == 70 and ma.stat("max_survive:" + ch) == 100,
+		"nube/logros: contadores con máximo (bajas %d, aguante %d)" % [ma.stat("kills"), ma.stat("max_survive:" + ch)])
+	# un logro solo en un dispositivo llega al otro con su comisión, una vez
+	var before: int = mb.commissions
+	var n0: int = ma.ach_done.size()
+	ma.record_run({"stage": first, "character": ch, "victory": true, "commissions": 0, "kills": 1, "time": 600.0})
+	var new_a: int = ma.ach_done.size() - n0
+	server = _cloud_sync(a, server)
+	server = _cloud_sync(b, server)
+	check(new_a > 0 and mb.commissions == before + r * new_a and mb.ach_done.size() == ma.ach_done.size(),
+		"nube/logros: lo conseguido en A llega a B con su premio (%d nuevos, B %d)" % [new_a, mb.commissions])
+	# idempotente y sin volver a pagar al recargar o al comprobar otra vez
+	var again := _cloud_sync(b, server)
+	check(CloudMerge.to_json(again) == CloudMerge.to_json(server), "nube/logros: sincronizar otra vez no cambia nada")
+	var c0: int = mb.commissions
+	mb.buy("no_existe")
+	mb.check_run({})
+	check(mb.commissions == c0, "nube/logros: los logros recibidos no se vuelven a pagar")
+	# gastar tras recibir logros: la cuenta sigue cuadrando en los dos
+	mb.buy("vida")
+	server = _cloud_sync(b, server)
+	_cloud_sync(a, server)
+	check(ma.commissions == mb.commissions and ma.level("vida") == 1, "nube/logros: comprar tras fusionar cuadra en los dos (%d)" % ma.commissions)
+	_cloud_free([a, b])

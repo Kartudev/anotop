@@ -33,6 +33,14 @@ extends RefCounted
 ##            máximo desharía el reembolso).
 ##   local    preferencias (modos elegidos): las de este dispositivo; las
 ##            remotas solo si aquí no hay nada.
+##
+## Logros (sección "logros" de progreso.cfg, Meta): "progreso" son contadores
+## (regla deep: máximo por contador) y "hechos" la lista de logros conseguidos
+## (deep: unión). Cada logro paga `reward` comisiones una vez (y suma a
+## "ganadas"); para no cobrarlo dos veces si se consigue en dos dispositivos,
+## esos premios no van al ledger: la cantidad del ledger les resta
+## reward × |hechos| y el valor fusionado se la vuelve a sumar con los hechos
+## fusionados (REWARDS). Los parámetros `reward` son GameData.achievement_reward().
 
 const FORMAT := 1
 const LEVELS := "progreso/mejoras/compras"
@@ -43,6 +51,13 @@ const SCHEMA := {
 	"progreso/cartera/partidas": "counter",
 	"progreso/mejoras/compras": "levels",
 	"progreso/modos/elegidos": "local",
+	"progreso/logros/progreso": "deep",
+	"progreso/logros/hechos": "deep",
+}
+## Campos del ledger que incluyen los premios de logros -> lista de conseguidos.
+const REWARDS := {
+	"progreso/cartera/comisiones": "progreso/logros/hechos",
+	"progreso/cartera/ganadas": "progreso/logros/hechos",
 }
 ## Archivos que se sincronizan -> secciones ([] = todas).
 const FILES := {"progreso": [], "ajustes": ["guia"]}
@@ -221,12 +236,21 @@ static func _path_set(files: Dictionary, path: String, v: Variant) -> void:
 	files[p[0]][p[1]][p[2]] = v
 
 
-## Cantidad que lleva el ledger para un campo contador/cartera.
-static func quantity(files: Dictionary, path: String, spent: Callable) -> int:
+## Cantidad que lleva el ledger para un campo contador/cartera (sin los
+## premios de logros, que salen de la lista de conseguidos).
+static func quantity(files: Dictionary, path: String, spent: Callable, reward := 0) -> int:
 	var v := int(_num(_path_get(files, path)))
 	if SCHEMA.get(path) == "balance":
 		v += int(spent.call(_levels(files)))
-	return v
+	return v - rewards(files, path, reward)
+
+
+## Comisiones de premio de logros incluidas en el campo `path`.
+static func rewards(files: Dictionary, path: String, reward: int) -> int:
+	if not REWARDS.has(path) or reward == 0:
+		return 0
+	var done: Variant = _path_get(files, REWARDS[path])
+	return reward * (done.size() if typeof(done) == TYPE_ARRAY or typeof(done) == TYPE_DICTIONARY else 0)
 
 
 static func _num(v: Variant) -> Variant:
@@ -254,7 +278,7 @@ static func empty_blob() -> Dictionary:
 ##   device:  id de este dispositivo
 ##   spent:   Callable(levels: Dictionary) -> int, comisiones gastadas
 ## Devuelve un blob con files = local y el ledger/épocas al día.
-static func fold_local(local: Dictionary, base: Dictionary, device: String, spent: Callable) -> Dictionary:
+static func fold_local(local: Dictionary, base: Dictionary, device: String, spent: Callable, reward := 0) -> Dictionary:
 	var base_files: Dictionary = base.get("files", {})
 	var ledger: Dictionary = {}
 	for k in base.get("ledger", {}):
@@ -264,7 +288,7 @@ static func fold_local(local: Dictionary, base: Dictionary, device: String, spen
 		var r: String = SCHEMA[path]
 		if r != "counter" and r != "balance":
 			continue
-		var delta := quantity(local, path, spent) - quantity(base_files, path, spent)
+		var delta := quantity(local, path, spent, reward) - quantity(base_files, path, spent, reward)
 		var entry: Dictionary = ledger.get(path, {})
 		ledger_add(entry, device, delta)
 		ledger[path] = entry
@@ -275,7 +299,7 @@ static func fold_local(local: Dictionary, base: Dictionary, device: String, spen
 
 ## Fusiona dos blobs ya al día (fold_local en el local). `a` es el local: manda
 ## en las reglas "local" y en los empates de texto. Conmutativa en todo lo demás.
-static func merge(a: Dictionary, b: Dictionary, spent: Callable) -> Dictionary:
+static func merge(a: Dictionary, b: Dictionary, spent: Callable, reward := 0) -> Dictionary:
 	var fa: Dictionary = a.get("files", {})
 	var fb: Dictionary = b.get("files", {})
 	var la: Dictionary = a.get("ledger", {})
@@ -348,9 +372,9 @@ static func merge(a: Dictionary, b: Dictionary, spent: Callable) -> Dictionary:
 		var r: String = SCHEMA[path]
 		if r == "counter":
 			if _path_get(fa, path) != null or _path_get(fb, path) != null or ledger.has(path):
-				_path_set(files, path, ledger_value(ledger.get(path, {})))
+				_path_set(files, path, ledger_value(ledger.get(path, {})) + rewards(files, path, reward))
 		elif r == "balance":
 			if _path_get(fa, path) != null or _path_get(fb, path) != null or ledger.has(path):
-				var q := ledger_value(ledger.get(path, {}))
+				var q := ledger_value(ledger.get(path, {})) + rewards(files, path, reward)
 				_path_set(files, path, maxi(0, q - int(spent.call(_levels(files)))))
 	return {"v": FORMAT, "files": files, "ledger": ledger, "epochs": epochs}

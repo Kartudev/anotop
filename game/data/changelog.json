@@ -2,6 +2,19 @@
   "_comment": "Notas de parche del menú principal. La primera entrada sin \"pending\" es la versión del juego (única fuente de verdad). Más reciente arriba. Ver README.md, sección «Notas de parche».",
   "entries": [
     {
+      "version": "0.12.0",
+      "date": "2026-12-04",
+      "title": "Hemeroteca en la nube",
+      "notes": [
+        "Llegan los logros: 153, desde «Primer mitin» hasta ganar sin probar ni un café. Cada uno paga 1 comisión y los tienes en Menú → Logros.",
+        "Cada arma tiene su propio logro de bajas, y ahora es lo que abre su limit break: si no has demostrado que la sabes usar, no pasa del máximo.",
+        "Al empezar eliges tu arma inicial entre 3: dos del repertorio de tu candidato y una común, por si hoy toca cambiar de discurso.",
+        "La tienda de favores sube a +5 % por compra (antes +25 %). Los favores siguen saliendo baratos, pero ya no tanto.",
+        "Arreglado: los rivales caminaban mirando hacia atrás, como en las ruedas de prensa. Ahora miran hacia donde van.",
+        "Guardado en la nube con un código, sin cuentas ni correos: crea tu código en Opciones → Guardado en la nube y úsalo en otro dispositivo. El progreso se junta sin perder nada y sin cobrar dos veces el mismo logro."
+      ]
+    },
+    {
       "version": "0.11.0",
       "date": "2026-12-04",
       "title": "Mandato indefinido",

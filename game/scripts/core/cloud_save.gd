@@ -57,6 +57,9 @@ var _retry: Timer
 
 
 func _ready() -> void:
+	# también con el juego en pausa (fin de partida, menú de pausa): si no, las
+	# peticiones (nodos hijos) se quedan congeladas
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_debounce = _timer(DEBOUNCE, sync_now)
 	_retry = _timer(RETRY, func():
 		if _dirty or status == Status.OFFLINE:
@@ -134,7 +137,7 @@ func save_state(pending: Variant = null) -> void:
 func _same_quantities(a: Dictionary, b: Dictionary) -> bool:
 	for p in CloudMerge.SCHEMA:
 		if CloudMerge.SCHEMA[p] in ["counter", "balance"]:
-			if CloudMerge.quantity(a, p, spent) != CloudMerge.quantity(b, p, spent):
+			if CloudMerge.quantity(a, p, spent, reward()) != CloudMerge.quantity(b, p, spent, reward()):
 				return false
 	return true
 
@@ -158,10 +161,19 @@ func capture() -> Dictionary:
 	return out
 
 
+func _db() -> GameData:
+	var meta := get_node_or_null("/root/Meta")
+	return meta._db() if meta else GameData.new().load_all()
+
+
+## Comisiones que paga cada logro (no se cobran dos veces al fusionar).
+func reward() -> int:
+	return _db().achievement_reward()
+
+
 ## Comisiones gastadas en unas mejoras (mismo cálculo que Meta.spent()).
 func spent(levels: Dictionary) -> int:
-	var meta := get_node_or_null("/root/Meta")
-	var db: GameData = meta._db() if meta else GameData.new().load_all()
+	var db := _db()
 	var n := 0
 	for id in levels:
 		for l in int(levels[id]):
@@ -190,7 +202,7 @@ func _apply(merged: Dictionary) -> void:
 
 ## Blob local al día: lo de ahora más el ledger de la base.
 func local_blob() -> Dictionary:
-	return CloudMerge.fold_local(capture(), base_blob, device, spent)
+	return CloudMerge.fold_local(capture(), base_blob, device, spent, reward())
 
 
 # --- Sincronización ---------------------------------------------------------------
@@ -231,7 +243,7 @@ func _sync_cycle(remote: Variant, ver: int) -> bool:
 	elif remote == null:
 		ver = version
 	for attempt in 4:
-		var merged := CloudMerge.merge(local_blob(), remote if remote != null else base_blob, spent)
+		var merged := CloudMerge.merge(local_blob(), remote if remote != null else base_blob, spent, reward())
 		_apply(merged)
 		if remote != null and CloudMerge.to_json(merged) == CloudMerge.to_json(remote):
 			version = ver
@@ -308,7 +320,7 @@ func create_code() -> Dictionary:
 		return {"ok": false, "message": "Espera, se está sincronizando"}
 	_busy = true
 	_set_status(Status.SYNCING)
-	var blob := CloudMerge.merge(local_blob(), base_blob, spent)
+	var blob := CloudMerge.merge(local_blob(), base_blob, spent, reward())
 	var res := await _request(HTTPClient.METHOD_POST, "/api/save/new", {"data": blob})
 	_busy = false
 	if int(res["code"]) != 201 or typeof(res["body"]) != TYPE_DICTIONARY:

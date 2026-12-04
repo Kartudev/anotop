@@ -183,8 +183,15 @@ func _create() -> void:
 		_copy_btn.grab_focus.call_deferred()
 
 
+## En el navegador, Godot solo deja escribir en el portapapeles dentro del evento
+## de entrada; se usa el del navegador (vale tras un clic o una tecla) y, si
+## lo rechaza, el cuadro del sistema con el código seleccionado para copiarlo.
 func _copy() -> void:
-	DisplayServer.clipboard_set(CloudSave.code)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("navigator.clipboard.writeText(%s).catch(() => window.prompt('Copia tu código', %s))"
+			% [JSON.stringify(CloudSave.code), JSON.stringify(CloudSave.code)], true)
+	else:
+		DisplayServer.clipboard_set(CloudSave.code)
 	_say("Copiado: %s" % CloudSave.code, UI.C_GREEN)
 
 
