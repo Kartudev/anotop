@@ -40,6 +40,29 @@ func _ready() -> void:
 		v.position = Vector2(x, y + 14)
 		add_child(v)
 
+	# comisiones de la partida y lo que hay en la cartera; mapa desbloqueado
+	var cur: Dictionary = db.meta.get("currency", {})
+	var ch_row := HBoxContainer.new()
+	ch_row.position = Vector2(136, 168)
+	ch_row.add_theme_constant_override("separation", UI.S1)
+	ch_row.add_child(UI.image(str(cur.get("icon", "")), 1))
+	ch_row.add_child(UI.label("+%d %s" % [int(r.get("commissions", 0)), str(cur.get("name", "Comisiones")).to_lower()], false, UI.C_GOLD))
+	ch_row.add_child(UI.label("· en la cartera: %d" % int(r.get("commissions_total", Meta.commissions)), false, UI.C_DIM))
+	add_child(ch_row)
+	var unlocked: Array = r.get("unlocked", [])
+	if not unlocked.is_empty():
+		var names: Array = unlocked.map(func(id): return str(db.stages.get(id, {}).get("name", id)))
+		var ul := UI.shadow_label("¡Mapa desbloqueado: %s!" % ", ".join(names), false, UI.C_BUFF)
+		ul.position = Vector2(136, 182)
+		add_child(ul)
+	var st: Dictionary = db.stages.get(str(r.get("stage", "")), {})
+	if not st.is_empty():
+		var sl := UI.styled("%s · %s" % [st.get("subtitle", ""), st.get("name", "")], "DimLabel")
+		sl.position = Vector2(372, UI.S4 + 6)
+		sl.size = Vector2(640 - 372 - UI.S4, 12)
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		add_child(sl)
+
 	# daño por arma
 	var dl := UI.styled("Daño por arma", "HeadingLabel")
 	dl.position = Vector2(372, 68)
@@ -91,4 +114,7 @@ func _ready() -> void:
 	var menu := UI.button("Menú", func(): Session.goto(Session.SCENE_MENU), 80, "GhostButton")
 	menu.position = Vector2(UI.S4 + UI.S2, 320)
 	add_child(menu)
+	var shop := UI.button("Tienda", func(): Session.goto(Session.SCENE_SHOP), 80)
+	shop.position = Vector2(UI.S4 + UI.S2 + 88, 320)
+	add_child(shop)
 	again.grab_focus.call_deferred()

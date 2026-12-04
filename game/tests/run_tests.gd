@@ -56,6 +56,13 @@ func _initialize() -> void:
 	test_info_fusions()
 	test_ground_item_at()
 	test_settings_file()
+	test_meta_data()
+	test_meta_store()
+	test_meta_applies_to_world()
+	test_maps_data()
+	test_map_hp_mult()
+	test_boss_commission_and_spike()
+	test_victory_sweeps_commissions()
 	test_audio_data()
 	test_world_sound_counters()
 	for ch in db.character_list():
@@ -1823,6 +1830,220 @@ func test_ground_item_at() -> void:
 	# las papeletas (votos) no tienen ficha
 	w.drop_gem(w.ppos + Vector2(0, 150), 5, 0)
 	check(InfoText.ground_item_at(w, w.ppos + Vector2(0, 150), 7.0).is_empty(), "suelo: las papeletas no sacan ficha")
+
+
+# ---------------------------------------------------------------------------
+# Meta-progresión: tienda, comisiones, subida tras jefe y mapas
+# ---------------------------------------------------------------------------
+
+func test_meta_data() -> void:
+	var ups: Array = db.meta_upgrades()
+	check(ups.size() >= 8 and ups.size() <= 12, "meta: entre 8 y 12 mejoras permanentes (%d)" % ups.size())
+	for u in ups:
+		check(db.stats.has(str(u["stat"])), "meta: la mejora %s sube una estadística que existe" % u["id"])
+	check(db.meta_price(0) == 1 and db.meta_price(1) == 2 and db.meta_price(2) == 4 and db.meta_price(3) == 8 and db.meta_price(6) == 64,
+		"meta: el precio empieza en 1 y se duplica (1, 2, 4, 8... 64)")
+	check(is_equal_approx(db.meta_mult(0), 1.0) and is_equal_approx(db.meta_mult(1), 1.25) and is_equal_approx(db.meta_mult(4), 2.0),
+		"meta: +25 % por compra (x1,25 con una, x2 con cuatro)")
+	var st := {"max_hp": 100.0, "cooldown": 1.0, "might": 1.0}
+	db.apply_meta(st, {"vida": 2, "cadencia": 1})
+	check(is_equal_approx(st["max_hp"], 150.0) and is_equal_approx(st["cooldown"], 0.8) and is_equal_approx(st["might"], 1.0),
+		"meta: apply_meta multiplica la vida (x1,5) y divide la recarga (/1,25) (%s)" % str(st))
+	var bad := GameData.new()
+	bad.stats = db.stats
+	bad.stages = db.stages
+	bad.pickups = db.pickups
+	bad.meta = {"price_base": 0, "price_factor": 2, "bonus": 0.25,
+		"upgrades": [{"id": "a", "stat": "nada", "name": "A", "description": ""}, {"id": "a", "stat": "might", "name": "A", "description": ""}],
+		"boss_spike": {"vida": 2}}
+	bad._validate_meta()
+	check(bad.errors.size() >= 4, "meta: la validación detecta precio, estadística, id repetido y clave de subida erróneos (%d)" % bad.errors.size())
+
+
+func test_meta_store() -> void:
+	var path := "user://progreso_test.cfg"
+	DirAccess.remove_absolute(path)
+	var m: Node = load("res://scripts/core/meta.gd").new()
+	m.db = db
+	m.path = path
+	m.load_file()
+	check(m.commissions == 0 and m.levels.is_empty() and m.won.is_empty(), "tienda: sin archivo, todo a cero")
+	check(not m.buy("vida"), "tienda: sin comisiones no se compra")
+	m.add_commissions(1)
+	check(m.price("vida") == 1 and m.buy("vida") and m.level("vida") == 1 and m.commissions == 0, "tienda: la primera compra cuesta 1")
+	check(m.price("vida") == 2 and not m.buy("vida"), "tienda: la segunda cuesta 2 (no llega)")
+	m.add_commissions(7)
+	check(m.buy("vida") and m.price("vida") == 4 and m.buy("vida") and m.commissions == 1, "tienda: 2 y luego 4 (queda 1)")
+	check(m.buy("dano") and m.commissions == 0 and m.spent() == 8, "tienda: lo gastado suma 1+2+4+1 = 8 (%d)" % m.spent())
+	check(not m.buy("no_existe"), "tienda: una mejora desconocida no se compra")
+	var n: Node = load("res://scripts/core/meta.gd").new()
+	n.db = db
+	n.path = path
+	n.load_file()
+	check(n.level("vida") == 3 and n.level("dano") == 1 and n.commissions == 0 and n.earned_total == 8, "tienda: las compras se guardan y se leen")
+	check(n.refund_all() == 8 and n.commissions == 8 and n.levels.is_empty(), "tienda: reembolsar devuelve las 8 y deja todo a cero")
+	n.add_commissions(10000)
+	var mx: int = db.meta_max_level("vida")
+	for i in mx + 2:
+		n.buy("vida")
+	check(n.level("vida") == mx and n.price("vida") == -1 and not n.can_buy("vida"), "tienda: no pasa del máximo (%d)" % mx)
+	# partidas: comisiones y mapas
+	var first := str(db.stage_list()[0]["id"])
+	var second := str(db.stage_list()[1]["id"])
+	var third := str(db.stage_list()[2]["id"])
+	var c0: int = n.commissions
+	check(n.record_run({"stage": first, "victory": false, "commissions": 2}).is_empty() and n.commissions == c0 + 2,
+		"partida perdida: se quedan las comisiones y no abre nada")
+	check(not n.is_unlocked(second) and n.is_unlocked(first), "mapas: el 2 está cerrado hasta ganar el 1")
+	var opened: Array = n.record_run({"stage": first, "victory": true, "commissions": 3})
+	check(opened == [second] and n.is_unlocked(second) and not n.is_unlocked(third) and n.commissions == c0 + 5,
+		"mapas: ganar el 1 abre el 2 (y solo el 2) y suma comisiones (%s)" % str(opened))
+	check(n.record_run({"stage": first, "victory": true}).is_empty() and n.won[first] == 2, "mapas: volver a ganar no abre nada más")
+	check(n.record_run({"stage": second, "victory": true}) == [third], "mapas: ganar el 2 abre el 3")
+	var o: Node = load("res://scripts/core/meta.gd").new()
+	o.db = db
+	o.path = path
+	o.load_file()
+	check(o.is_unlocked(third) and o.has_won(second) and o.commissions == n.commissions and o.runs == 4, "mapas: las victorias se guardan")
+	o.dev_unlock_all = false
+	o.reset_all()
+	check(not o.is_unlocked(second) and o.commissions == 0, "progreso: borrar lo deja como nuevo")
+	o.dev_unlock_all = true
+	check(o.is_unlocked(third), "mapas: el atajo --unlock abre todos")
+	o.free()
+	n.free()
+	m.free()
+	DirAccess.remove_absolute(path)
+
+
+func test_meta_applies_to_world() -> void:
+	var plain := new_world("perro_farsez", 3)
+	var w := World.new()
+	_worlds.append(w)
+	w.setup(db, "perro_farsez", str(db.stage_list()[0]["id"]), 3, {"vida": 1, "dano": 2, "cadencia": 1, "velocidad": 4, "suerte": 2, "regeneracion": 1})
+	check(is_equal_approx(float(w.stats["max_hp"]), float(plain.stats["max_hp"]) * 1.25) and is_equal_approx(w.hp, float(w.stats["max_hp"])),
+		"meta en partida: +25 % de vida máxima y empiezas con ella llena")
+	check(is_equal_approx(float(w.stats["might"]), float(plain.stats["might"]) * 1.5), "meta en partida: +50 % de daño con dos compras")
+	check(is_equal_approx(float(w.stats["cooldown"]), float(plain.stats["cooldown"]) / 1.25), "meta en partida: recarga /1,25")
+	check(is_equal_approx(float(w.stats["move_speed"]), float(plain.stats["move_speed"]) * 2.0), "meta en partida: x2 de velocidad con cuatro compras")
+	check(is_equal_approx(float(w.stats["luck"]), 1.5), "meta en partida: suerte x1,5")
+	var wp: Weapon = w.weapons[0]
+	check(is_equal_approx(wp.damage(w), plain.weapons[0].damage(plain) * 1.5), "meta en partida: las armas pegan un 50 % más")
+	# las pasivas se suman antes y la mejora multiplica el total
+	w.add_passive("escolta")
+	var hp_after := float(w.stats["max_hp"])
+	check(hp_after >= float(plain.stats["max_hp"]) * 1.25, "meta en partida: se mantiene al coger pasivas")
+	# recuperación: cura un 25 % más
+	w.hp = 10.0
+	w.heal(20.0)
+	check(is_equal_approx(w.hp, 35.0), "meta en partida: recuperación x1,25 en las curas (%.1f)" % w.hp)
+
+
+func test_maps_data() -> void:
+	var list: Array = db.stage_list()
+	check(list.size() >= 3, "mapas: hay al menos 3 (%d)" % list.size())
+	check(str(list[0].get("unlock", "")) == "", "mapas: el primero está abierto desde el principio")
+	for i in range(1, list.size()):
+		var a: Dictionary = list[i - 1]
+		var b: Dictionary = list[i]
+		check(str(b.get("unlock", "")) == str(a["id"]), "mapas: %s se abre ganando %s" % [b["id"], a["id"]])
+		check(is_equal_approx(float(b.get("enemy_hp_mult", 1)), 2.0 * float(a.get("enemy_hp_mult", 1))),
+			"mapas: %s tiene el doble de vida de enemigos que %s" % [b["id"], a["id"]])
+		check(int(b.get("boss_commissions", 0)) == 4 * int(a.get("boss_commissions", 0)),
+			"mapas: los jefes de %s sueltan 4 veces más comisiones que los de %s" % [b["id"], a["id"]])
+		check(str(b["ground"]) != str(a["ground"]), "mapas: %s tiene su propio suelo" % b["id"])
+	check(int(list[0].get("boss_commissions", 0)) == 1, "mapas: en el primero cada jefe suelta 1 comisión")
+	for s in list:
+		var bosses := 0
+		for ev in s.get("events", []):
+			if db.enemies[str(ev["enemy"])].get("boss", false):
+				bosses += int(ev.get("count", 1))
+		check(bosses >= 2, "mapas: %s tiene jefes (%d)" % [s["id"], bosses])
+	check(db.stage_unlocked(str(list[1]["id"]), {str(list[0]["id"]): 1}) and not db.stage_unlocked(str(list[1]["id"]), {}),
+		"mapas: stage_unlocked mira las victorias del anterior")
+
+
+func test_map_hp_mult() -> void:
+	var list: Array = db.stage_list()
+	var mults: Array = []
+	for s in list:
+		var w := World.new()
+		_worlds.append(w)
+		w.setup(db, "perro_farsez", str(s["id"]), 5)
+		quiet(w)
+		var i := w.spawn_enemy("troll", Vector2(100, 0), w.director.hp_mult())
+		mults.append(w.e_hp[i])
+	check(is_equal_approx(mults[1], mults[0] * 2.0) and is_equal_approx(mults[2], mults[0] * 4.0),
+		"mapas: el mismo enemigo sale con x2 y x4 de vida en los mapas 2 y 3 (%s)" % str(mults))
+
+
+func test_boss_commission_and_spike() -> void:
+	var list: Array = db.stage_list()
+	var spike: Dictionary = db.meta.get("boss_spike", {})
+	check(float(spike.get("hp", 1)) >= 1.2 and float(spike.get("damage", 1)) > 1.0 and float(spike.get("density", 1)) > 1.0,
+		"subida tras jefe: notable en vida, daño y densidad (%s)" % str(spike))
+	var got: Array = []
+	for s in list:
+		var w := World.new()
+		_worlds.append(w)
+		w.setup(db, "perro_farsez", str(s["id"]), 9)
+		quiet(w)
+		w.god = true
+		var hp0: float = w.director.hp_mult()
+		var dm0: float = w.director.damage_mult()
+		var de0: float = w.director.density()
+		var announced: Array = []
+		w.announced.connect(func(t): announced.append(t))
+		var boss := ""
+		for ev in s.get("events", []):
+			if db.enemies[str(ev["enemy"])].get("boss", false):
+				boss = str(ev["enemy"])
+				break
+		var i := w.spawn_enemy(boss, Vector2(200, 0))
+		w.damage_enemy(i, 1e9, "")
+		var k: int = w.ptype_kind["comision"]
+		var floor_val := 0
+		for g in w.g_count:
+			if w.g_kind[g] == k:
+				floor_val += w.g_val[g]
+		check(w.boss_kills == 1 and floor_val == int(s.get("boss_commissions", 0)),
+			"jefe en %s: suelta una saca con %d comisiones (%d)" % [s["id"], int(s.get("boss_commissions", 0)), floor_val])
+		check(is_equal_approx(w.director.hp_mult(), hp0 * float(spike["hp"])) and is_equal_approx(w.director.damage_mult(), dm0 * float(spike["damage"]))
+			and is_equal_approx(w.director.density(), de0 * float(spike["density"])),
+			"jefe en %s: la vida, el daño y la densidad suben de golpe" % s["id"])
+		check(not announced.is_empty(), "jefe en %s: se anuncia la subida" % s["id"])
+		# recogerla: el jugador va hasta la saca
+		for t in 360:
+			var to := Vector2.ZERO
+			for g in w.g_count:
+				if w.g_kind[g] == k:
+					to = (w.g_pos[g] - w.ppos).normalized()
+			w.step(1.0 / 60.0, to)
+		got.append(w.commissions)
+		# un segundo jefe: la subida se acumula
+		var j := w.spawn_enemy(boss, w.ppos + Vector2(200, 0))
+		w.damage_enemy(j, 1e9, "")
+		check(w.boss_kills == 2 and is_equal_approx(w.director.spike_mult("hp"), pow(float(spike["hp"]), 2)),
+			"jefe en %s: con dos jefes la subida se acumula (hp^2)" % s["id"])
+		check(w.result()["commissions"] == w.commissions and w.result()["boss_kills"] == 2, "jefe en %s: el resultado lleva comisiones y jefes" % s["id"])
+	check(got == [1, 4, 16], "comisiones recogidas por jefe en los 3 mapas: 1, 4 y 16 (%s)" % str(got))
+
+
+func test_victory_sweeps_commissions() -> void:
+	var w := new_world("perro_farsez", 4)
+	quiet(w)
+	w.god = true
+	w.drop_gem(w.ppos + Vector2(300, 0), 3, w.ptype_kind["comision"])
+	w.skip_to(w.duration - 0.05)
+	for t in 10:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+	check(w.victory and w.commissions == 3, "victoria: las comisiones del suelo se recogen solas (%d)" % w.commissions)
+	var d := new_world("perro_farsez", 4)
+	quiet(d)
+	d.drop_gem(d.ppos + Vector2(300, 0), 3, d.ptype_kind["comision"])
+	d.hp = -1000.0
+	d.step(1.0 / 60.0, Vector2.ZERO)
+	check(d.over and not d.victory and d.commissions == 0, "derrota: las que no recogiste se pierden")
 
 
 func test_settings_file() -> void:

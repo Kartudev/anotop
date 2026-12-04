@@ -44,7 +44,7 @@ func _ready() -> void:
 	bubble = SpeechBubble.new()
 	add_child(bubble)
 
-	var back := UI.button("Volver", func(): Session.goto(Session.SCENE_MENU), 80, "GhostButton")
+	var back := UI.button("Volver", func(): Session.goto(Session.SCENE_MAPS), 80, "GhostButton")
 	back.position = Vector2(LIST_X, 334)
 	add_child(back)
 	start_btn = UI.button("¡A la calle!", _start, 150, "PrimaryButton")
@@ -146,21 +146,29 @@ func _select(id: String) -> void:
 	grid.add_theme_constant_override("h_separation", UI.S3)
 	grid.add_theme_constant_override("v_separation", 2)
 	detail_root.add_child(grid)
+	# con las mejoras permanentes de la tienda (en dorado lo que suben)
 	var stats := db.base_stats(id)
+	var own := stats.duplicate()
+	db.apply_meta(stats, Meta.levels)
 	for k in ["max_hp", "move_speed", "might", "area", "armor", "regen", "pickup", "cooldown"]:
 		var sd: Dictionary = db.stats[k]
 		var dv := float(sd.get("default", 0))
 		var v2 := float(stats[k])
 		var better := v2 < dv if k == "cooldown" else v2 > dv
 		var color := UI.C_TEXT if is_equal_approx(v2, dv) else (UI.C_BUFF if better else Color("e07070"))
-		grid.add_child(UI.icon_value(str(sd["icon"]), str(sd["name"]), UI.C_DIM, str(sd["description"]), str(sd["name"])))
+		var tip := str(sd["description"])
+		if not is_equal_approx(v2, float(own[k])):
+			color = UI.C_GOLD
+			tip += "
+Con mejoras permanentes: %s (sin ellas, %s)." % [db.format_stat(k, v2), db.format_stat(k, float(own[k]))]
+		grid.add_child(UI.icon_value(str(sd["icon"]), str(sd["name"]), UI.C_DIM, tip, str(sd["name"])))
 		grid.add_child(UI.label(db.format_stat(k, v2), false, color))
 	# armas: propias y comunes (las que le pueden salir); señala una para verla
 	_weapons_section(db, id, ch, W)
 	# fase
 	if changed:
 		bubble.say(str(ch.get("quote", "")), Vector2(DETAIL_X + 100, 4), Vector2(DETAIL_X + 84, 50))
-	var stage: Dictionary = db.stage_list()[0]
+	var stage: Dictionary = db.stages.get(Session.stage_id, db.stage_list()[0])
 	var sl := UI.styled("%s · %s: %s" % [stage.get("subtitle", ""), stage.get("name", ""), stage.get("description", "")], "DimLabel", W)
 	sl.position = Vector2(0, 270)
 	detail_root.add_child(sl)

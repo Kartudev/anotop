@@ -31,11 +31,18 @@ func _ready() -> void:
 	load_file()
 
 
+## Datos del juego: los del autoload Database o, fuera del árbol (tests), `db`.
+var db: GameData
+
+
 func _db() -> GameData:
-	var d := get_node_or_null("/root/Database")
+	if db != null:
+		return db
+	var d := get_node_or_null("/root/Database") if is_inside_tree() else null
 	if d != null and d.data != null:
 		return d.data
-	return GameData.new().load_all()
+	db = GameData.new().load_all()
+	return db
 
 
 func load_file() -> void:

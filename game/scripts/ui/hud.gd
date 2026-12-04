@@ -3,7 +3,8 @@ extends Control
 ## Marcador de la partida: barra de votos (experiencia) y nivel arriba, reloj
 ## en el centro, bajas y votos a la derecha, armas y pasivas con su nivel a la
 ## izquierda, efectos activos de objetos (jornada de reflexión, aforamiento) a la
-## derecha, avisos de eventos y botón de pausa (para táctil).
+## derecha, comisiones de la partida (si el mapa las da) bajo las bajas, avisos
+## de eventos y botón de pausa (para táctil).
 
 signal pause_pressed
 
@@ -20,6 +21,10 @@ var _hint: Label
 var _build_sig := ""
 var _last := {}
 var _effects: Array = []  # [[efecto, HBoxContainer, Label]]
+var _comm: Label
+var _comm_row: HBoxContainer
+var _comm_n := -1
+var _comm_t := 0.0
 
 
 func setup(world: World) -> Hud:
@@ -44,6 +49,21 @@ func setup(world: World) -> Hud:
 	_kills.size = Vector2(200, 12)
 	_kills.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_kills)
+	# comisiones recogidas en la partida (se guardan al acabar)
+	_comm_row = HBoxContainer.new()
+	_comm_row.position = Vector2(370, 24)
+	_comm_row.size = Vector2(200, 12)
+	_comm_row.alignment = BoxContainer.ALIGNMENT_END
+	_comm_row.add_theme_constant_override("separation", 3)
+	_comm = UI.shadow_label("", false, UI.C_GOLD)
+	_comm_row.add_child(_comm)
+	for p in w.ptypes:
+		if str(p["effect"]) == "commission":
+			_comm_row.add_child(UI.image(str(p["sprite"]), 1))
+			_comm_row.tooltip_text = "%s
+%s" % [p["name"], p["description"]]
+	_comm_row.visible = w.boss_commissions > 0
+	add_child(_comm_row)
 	var pause := UI.button("II", func(): pause_pressed.emit(), 24, "GhostButton")
 	pause.position = Vector2(640 - 28, 10)
 	pause.focus_mode = Control.FOCUS_NONE
@@ -109,6 +129,15 @@ func _process(delta: float) -> void:
 		_announce_t -= delta
 		_announce.modulate.a = clampf(_announce_t, 0.0, 1.0)
 	_hint.modulate.a = clampf(8.0 - w.time, 0.0, 1.0)
+	if w.commissions != _comm_n:
+		if _comm_n >= 0:
+			_comm_t = 1.2
+		_comm_n = w.commissions
+		_comm.text = "Comisiones %d" % w.commissions
+	if _comm_t > 0.0:
+		_comm_t -= delta
+		# parpadeo al cobrar una comisión
+		_comm.modulate = Color(1.6, 1.6, 1.6) if _comm_t > 0.0 and int(_comm_t * 8.0) % 2 == 0 else Color.WHITE
 	for e in _effects:
 		var t_left: float = w.freeze_t if e[0] == "freeze" else w.shield_t
 		e[1].visible = t_left > 0.0
