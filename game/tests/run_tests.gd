@@ -87,6 +87,7 @@ func _initialize() -> void:
 	test_slots_and_xp()
 	test_endless_scaling()
 	test_performance_endless()
+	test_changelog()
 	for ch in db.character_list():
 		test_simulated_run(str(ch["id"]))
 	test_performance()
@@ -96,10 +97,22 @@ func _initialize() -> void:
 	test_performance_synergies()
 
 
-## Lo que necesita el árbol de escena en marcha (reproducir audio) va en el primer
-## fotograma; luego se sale.
+## Lo que necesita el árbol de escena en marcha (reproducir audio, montar el
+## menú) va en los primeros fotogramas; luego se sale.
+var _frame := 0
+var _menu: Node
+
+
 func _process(_delta: float) -> bool:
-	test_audio_limits()
+	_frame += 1
+	if _frame == 1:
+		test_audio_limits()
+		_menu = load("res://scenes/menu.tscn").instantiate()
+		get_root().add_child(_menu)
+		return false
+	if _frame < 4:  # que los contenedores se coloquen
+		return false
+	test_changelog_menu(_menu)
 	print("\n%d comprobaciones, %d fallos" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 	return true
@@ -3232,3 +3245,96 @@ func test_world_view_size() -> void:
 	w.set_view(Vector2(640, 360))
 	check(w.view_extra == 0.0, "vista: volver a 16:9")
 	w.free()
+
+
+## data/changelog.json: se lee, el formato es correcto, las versiones van de la
+## más reciente a la más antigua y la versión del juego sale de ahí.
+func test_changelog() -> void:
+	var entries := Changelog.load_entries()
+	check(not entries.is_empty(), "changelog: se lee y tiene entradas")
+	var errs := Changelog.validate(entries)
+	check(errs.is_empty(), "changelog: formato y orden correctos %s" % str(errs))
+	var rel := Changelog.released(entries)
+	for i in range(1, rel.size()):
+		check(Changelog.compare(str(rel[i - 1]["version"]), str(rel[i]["version"])) > 0,
+			"changelog: %s va encima de %s" % [rel[i - 1]["version"], rel[i]["version"]])
+	var cur := Changelog.current_version(entries)
+	check(cur != "" and cur == str(rel[0]["version"]), "changelog: versión actual = primera publicada (%s)" % cur)
+	# el historial empieza en el cambio a survivors (v0.4.0) y no se salta ninguna publicada
+	var versions := rel.map(func(e): return str(e["version"]))
+	for v in ["0.4.0", "0.4.1", "0.5.0", "0.6.0", "0.7.0", "0.8.0", "0.8.1", "0.9.0", "0.10.0", "0.10.1", "0.10.2"]:
+		check(v in versions, "changelog: está la v%s" % v)
+	# si algún día project.godot lleva versión, tiene que ser la misma
+	var proj := str(ProjectSettings.get_setting("application/config/version", ""))
+	check(proj == "" or proj == cur, "changelog: coincide con application/config/version (%s)" % proj)
+	# el validador detecta los errores típicos
+	var bad := [
+		{"version": "0.9.0", "date": "2026-12-03", "title": "a", "notes": ["x"]},
+		{"version": "0.10.0", "date": "2026-12-04", "title": "b", "notes": ["y"]},
+	]
+	check(not Changelog.validate(bad).is_empty(), "changelog: detecta versiones desordenadas")
+	check(not Changelog.validate([{"version": "1.0", "date": "2026-12-04", "title": "a", "notes": ["x"]}]).is_empty(), "changelog: detecta versión mal escrita")
+	check(not Changelog.validate([{"version": "1.0.0", "date": "", "title": "a", "notes": ["x"]}]).is_empty(), "changelog: detecta publicada sin fecha")
+	check(not Changelog.validate([{"version": "1.0.0", "date": "2026-12-04", "title": "a", "notes": []}]).is_empty(), "changelog: detecta entrada sin notas")
+	var with_pending := [
+		{"version": "1.1.0", "pending": true, "date": "", "title": "a", "notes": ["x"]},
+		{"version": "1.0.0", "date": "2026-12-04", "title": "b", "notes": ["y"]},
+	]
+	check(Changelog.validate(with_pending).is_empty(), "changelog: la pendiente sin fecha va arriba")
+	check(Changelog.current_version(with_pending) == "1.0.0", "changelog: la pendiente no cuenta como actual")
+	check(not Changelog.validate([with_pending[1], with_pending[0]]).is_empty(), "changelog: detecta pendiente debajo de una publicada")
+	check(Changelog.date_text("2026-12-04") == "4 dic 2026", "changelog: fecha legible")
+
+
+## El recuadro del menú: enseña la versión actual, no tapa los botones, cabe en
+## pantalla y se desplaza con teclado o mando hasta el final y de vuelta.
+func test_changelog_menu(menu: Node) -> void:
+	# sin nombrar ChangelogPanel: usa el autoload UI, que aún no existe al compilar los tests
+	var panel: Control = null
+	var buttons: Array = []
+	for c in menu.find_children("*", "", true, false):
+		if c.get_script() != null and c.get_script().resource_path.ends_with("changelog_panel.gd"):
+			panel = c
+		elif c is Button and c.is_visible_in_tree():  # no los de la guía y opciones (cerradas)
+			buttons.append(c)
+	check(panel != null and not buttons.is_empty(), "menú: tiene botones y el recuadro de notas de parche")
+	if panel == null or buttons.is_empty():
+		return
+	check(panel.get("version_label").text == "v" + Changelog.current_version(), "menú: enseña la versión del juego (%s)" % panel.get("version_label").text)
+	var r := panel.get_global_rect()
+	check(Rect2(0, 0, 640, 360).encloses(r), "menú: el recuadro cabe en 640x360 (%s)" % r)
+	for b in buttons:
+		check(not r.intersects(b.get_global_rect()), "menú: no tapa el botón «%s»" % b.text)
+	var sc: ScrollContainer = panel.get("scroll")
+	var bar := sc.get_v_scroll_bar()
+	check(bar.max_value > sc.size.y + 20, "menú: hay historial para bajar (%d > %d)" % [bar.max_value, sc.size.y])
+	check(buttons[0].find_valid_focus_neighbor(SIDE_RIGHT) == sc, "menú: derecha desde los botones va a las notas")
+	check(sc.find_valid_focus_neighbor(SIDE_LEFT) == buttons[0], "menú: izquierda vuelve a los botones")
+	sc.grab_focus()
+	get_root().push_input(_action("ui_down"))
+	check(sc.scroll_vertical > 0, "menú: abajo desplaza las notas (%d)" % sc.scroll_vertical)
+	for i in 40:
+		get_root().push_input(_action("ui_page_down"))
+	check(sc.scroll_vertical >= int(bar.max_value - sc.size.y) - 1, "menú: se llega al final del historial (%d)" % sc.scroll_vertical)
+	for i in 40:
+		get_root().push_input(_action("ui_page_up"))
+	check(sc.scroll_vertical == 0, "menú: y se vuelve arriba")
+	# rueda del ratón sobre el recuadro (en coordenadas de la ventana)
+	var at := get_root().get_final_transform() * sc.get_global_rect().get_center()
+	for pressed in [true, false]:
+		var w := InputEventMouseButton.new()
+		w.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		w.pressed = pressed
+		w.factor = 1.0
+		w.position = at
+		w.global_position = at
+		get_root().push_input(w)
+	check(sc.scroll_vertical > 0, "menú: la rueda desplaza las notas (%d)" % sc.scroll_vertical)
+	menu.queue_free()
+
+
+func _action(name: String) -> InputEventAction:
+	var e := InputEventAction.new()
+	e.action = name
+	e.pressed = true
+	return e

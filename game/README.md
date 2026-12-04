@@ -8,7 +8,7 @@ Cada candidato juega distinto: estadísticas propias, un rasgo (Perro cae de pie
 
 - Motor: Godot 4.7.2, renderer Compatibility (GL), export Web **single-thread**.
 - **Pixel art**: viewport base **640x360**, stretch `viewport` + aspecto `expand`, filtro `Nearest`, snap 2D. El juego llena toda la ventana sin bandas: ver [Pantalla y escalado](#pantalla-y-escalado). Fuente bitmap propia (CC0).
-- **Interfaz**: un solo tema en el autoload `UI` (`scripts/ui/ui_kit.gd`). Botones y fichas usan marcos 9-slice de `assets/ui/` (generados por `tools/art/ui.py`: esquinas recortadas, contorno de tinta, luz y sombra); cabecera común de pantalla (`UI.header`), sellos (`UI.stamp`) y entrada escalonada (`UI.enter`, respeta las opciones de animación). Capturas de todas las pantallas, mapas y candidatos: `godot --path game --script res://tests/tour_shots.gd -- --out=<carpeta>`.
+- **Interfaz**: un solo tema en el autoload `UI` (`scripts/ui/ui_kit.gd`). Botones y fichas usan marcos 9-slice de `assets/ui/` (generados por `tools/art/ui.py`: esquinas recortadas, contorno de tinta, luz y sombra); cabecera común de pantalla (`UI.header`), sellos (`UI.stamp`) y entrada escalonada (`UI.enter`, respeta las opciones de animación). El menú principal lleva las notas de parche y la versión del juego, leídas de `data/changelog.json` (única fuente de verdad de la versión; ver [data/README.md](data/README.md#notas-de-parche-changelogjson)). Capturas de todas las pantallas, mapas y candidatos: `godot --path game --script res://tests/tour_shots.gd -- --out=<carpeta>`.
 - Física a 60 ticks/s (`max_physics_steps_per_frame=4`).
 
 ## Controles
