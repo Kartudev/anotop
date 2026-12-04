@@ -371,10 +371,10 @@ Lo que se conserva entre partidas (lo guarda el autoload `Meta` en `user://progr
   "currency": {"name": "Comisiones", "singular": "comisión", "icon": "res://assets/sprites/pickups/comision.png"},
   "price_base": 1,
   "price_factor": 2,
-  "bonus": 0.25,
+  "bonus": 0.05,
   "max_level": 8,
   "upgrades": [
-    {"id": "vida", "stat": "max_hp", "name": "Escaño blindado", "description": "+25 % de vida máxima por compra."},
+    {"id": "vida", "stat": "max_hp", "name": "Escaño blindado", "description": "+5 % de vida máxima por compra."},
     {"id": "cadencia", "stat": "cooldown", "name": "Agenda exprés", "description": "...", "invert": true}
   ],
   "boss_spike": {"hp": 1.5, "damage": 1.25, "density": 1.2, "speed": 1.03, "announce": ["¡Se tensa la legislatura!"]}
@@ -382,7 +382,7 @@ Lo que se conserva entre partidas (lo guarda el autoload `Meta` en `user://progr
 ```
 
 - **Comisiones**: cada jefe suelta una saca con `stage.boss_commissions` (1, 4, 16 según el mapa). Hay que recogerla; al acabar la partida (ganes, pierdas o abandones) lo recogido se suma a la cartera. Al ganar, lo que quede en el suelo se recoge solo.
-- **Mejoras permanentes** (`upgrades`, tienda del menú): cada compra suma `bonus` (0,25 = +25 %) a su estadística `stat`, multiplicando el valor del personaje ya con sus pasivas: con `n` compras, `valor × (1 + 0,25·n)`; con `"invert": true` divide (la recarga: `÷ (1 + 0,25·n)`, dispara un 25 % más a menudo por compra). La compra `n` (desde 0) cuesta `price_base × price_factor^n` = 1, 2, 4, 8...; como mucho `max_level` compras (la mejora puede llevar su propio `max_level`). Se puede **reembolsar todo** (devuelve lo gastado). Hay 9: vida, daño, recarga, área, velocidad, alcance de votos, votos (experiencia), suerte y recuperación.
+- **Mejoras permanentes** (`upgrades`, tienda del menú): cada compra suma `bonus` (0,05 = +5 %) a su estadística `stat`, multiplicando el valor del personaje ya con sus pasivas: con `n` compras, `valor × (1 + 0,05·n)` (al máximo, 8 compras, +40 %); con `"invert": true` divide (la recarga: `÷ (1 + 0,05·n)`, dispara un 5 % más a menudo por compra). Las 9 son porcentajes: ninguna suma unidades sueltas (+1 disparo, +1 hueco...), así que todas bajan igual. Hasta la v0.11 daban +25 % por compra; se bajó a +5 % para que la tienda empuje poco y el progreso venga sobre todo de jugar mejor (y de los logros). La compra `n` (desde 0) cuesta `price_base × price_factor^n` = 1, 2, 4, 8...; como mucho `max_level` compras (la mejora puede llevar su propio `max_level`). Se puede **reembolsar todo** (devuelve lo gastado). Hay 9: vida, daño, recarga, área, velocidad, alcance de votos, votos (experiencia), suerte y recuperación.
 - **Subida tras jefe** (`boss_spike`): cada jefe tumbado multiplica la vida (`hp`), el daño (`damage`), la densidad (`density`: cuántos salen y caben) y la velocidad (`speed`) de lo que sale **después**; se acumula (con 3 jefes, `hp^3`). Se anuncia con `announce` (en rueda). Una fase puede llevar su propio `boss_spike`.
 - **Mapas**: el 2 se abre ganando el 1 y el 3 ganando el 2 (`stage.unlock`); cada uno empieza con el doble de vida de enemigos que el anterior (`enemy_hp_mult`) y sus jefes sueltan 4 veces más comisiones (`boss_commissions`).
 

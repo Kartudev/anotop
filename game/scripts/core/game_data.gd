@@ -240,9 +240,9 @@ func meta_price(level: int) -> int:
 	return int(meta.get("price_base", 1)) * int(pow(float(meta.get("price_factor", 2)), level))
 
 
-## Multiplicador de una mejora con `level` compras: 1 + bonus * level (+25 % por compra).
+## Multiplicador de una mejora con `level` compras: 1 + bonus * level (+5 % por compra).
 func meta_mult(level: int) -> float:
-	return 1.0 + float(meta.get("bonus", 0.25)) * maxi(0, level)
+	return 1.0 + float(meta.get("bonus", 0.05)) * maxi(0, level)
 
 
 ## Factor total de la tienda sobre la estadística `stat` (1 sin compras; <1 en la recarga).
