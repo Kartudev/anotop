@@ -313,7 +313,7 @@ Lo que se conserva entre partidas (lo guarda el autoload `Meta` en `user://progr
     {"id": "vida", "stat": "max_hp", "name": "Escaño blindado", "description": "+25 % de vida máxima por compra."},
     {"id": "cadencia", "stat": "cooldown", "name": "Agenda exprés", "description": "...", "invert": true}
   ],
-  "boss_spike": {"hp": 1.45, "damage": 1.2, "density": 1.2, "speed": 1.03, "announce": ["¡Se tensa la legislatura!"]}
+  "boss_spike": {"hp": 1.5, "damage": 1.25, "density": 1.2, "speed": 1.03, "announce": ["¡Se tensa la legislatura!"]}
 }
 ```
 
