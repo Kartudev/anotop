@@ -36,9 +36,13 @@ const GEM_SPEED := 240.0
 const SCREEN_HALF := Vector2(330, 190)
 ## Zonas en el suelo (charcos, minas, golpes del cielo, anillos), en total.
 const MAX_ZONES := 96
+const MAX_WRECKS := 48
+## Separación entre coches de un tren (en largos de coche) y largo de un coche a escala 1.
+const CAR_STEP := 1.06
+const CAR_LEN := 36.0
 ## Tipos de zona y de efecto visual breve.
 enum { Z_PUDDLE, Z_MINE, Z_STRIKE, Z_NOVA, Z_TRAIL, Z_TURRET, Z_PET, Z_VORTEX, Z_DECOY }
-enum { FX_CHAIN, FX_CONE, FX_BOOM }
+enum { FX_CHAIN, FX_CONE, FX_BOOM, FX_EXPLO }
 
 var db: GameData
 var rng := RandomNumberGenerator.new()
@@ -158,6 +162,8 @@ var _shot_pool: Array[Shot] = []
 
 # --- Zonas (objetos reutilizados) y efectos visuales breves
 var zones: Array[Zone] = []
+var trains: Array[Train] = []
+var wrecks: Array[Wreck] = []
 var _zone_pool: Array[Zone] = []
 var fx: Array[Fx] = []
 
@@ -246,6 +252,48 @@ class Zone:
 	var vel := Vector2.ZERO
 
 
+## Un tren: locomotora y vagones por una vía (polilínea `path`). Primero caen las
+## vías (`lay` s); luego avanza `head` (px desde el inicio de la vía hasta el
+## morro de la locomotora). El coche k va `k * CAR_STEP` largos por detrás.
+class Train:
+	var weapon: Weapon
+	var path := PackedVector2Array()
+	var cum := PackedFloat32Array()  # distancia acumulada hasta cada vértice
+	var total := 0.0
+	var head := 0.0
+	var speed := 200.0
+	var cars := 2
+	var car_len := 36.0
+	var damage := 10.0
+	var scale := 1.0
+	var kb := 60.0
+	var lay := 0.9  # lo que falta para salir (las vías aún caen)
+	var lay0 := 0.9
+	var age := 0.0
+	var hits := {}  # uid * 16 + coche -> true
+	var crashed := false
+	var fade := 0.0  # tras descarrilar, lo que les queda a las vías
+
+
+## Un coche descarrilado: sale despedido, gira, rebota (altura `z`) y estalla.
+class Wreck:
+	var weapon: Weapon
+	var pos := Vector2.ZERO
+	var vel := Vector2.ZERO
+	var z := 0.0
+	var vz := 0.0
+	var rot := 0.0
+	var spin := 0.0
+	var fuse := 1.0
+	var loco := false
+	var damage := 5.0
+	var boom := 30.0
+	var radius := 12.0
+	var scale := 1.0
+	var kb := 60.0
+	var hits := {}
+
+
 class Fx:
 	var kind := 0
 	var pts := PackedVector2Array()
@@ -329,6 +377,8 @@ func step(dt: float, move: Vector2) -> void:
 	for w in weapons:
 		w.update(dt, self)
 	_update_shots(dt)
+	_update_trains(dt)
+	_update_wrecks(dt)
 	_update_zones(dt)
 	_update_fx(dt)
 	_update_enemies(dt)
@@ -1129,11 +1179,11 @@ func pair_shots(a: Shot, b: Shot) -> void:
 	b.partner = a
 
 
-## Daño en círculo con destello de explosión.
-func blast(pos: Vector2, radius: float, dmg: float, weapon_id: String, kb: float) -> void:
+## Daño en círculo con destello de explosión (FX_BOOM, o la bola de fuego FX_EXPLO).
+func blast(pos: Vector2, radius: float, dmg: float, weapon_id: String, kb: float, fx_kind := FX_BOOM) -> void:
 	for e in enemies_in_circle(pos, radius):
 		damage_enemy(e, dmg, weapon_id, (e_pos[e] - pos).normalized() * kb)
-	add_fx(FX_BOOM, PackedVector2Array([pos, Vector2(radius, 0)]), 0.35)
+	add_fx(fx_kind, PackedVector2Array([pos, Vector2(radius, absf(fmod(pos.x * 0.137 + pos.y * 0.071, 1.0)))]), 0.35 if fx_kind == FX_BOOM else 0.5)
 
 
 ## Enemigos vivos en pantalla (sin rompibles).
@@ -1268,6 +1318,195 @@ func _update_shots(dt: float) -> void:
 			shots[i] = shots[shots.size() - 1]
 			shots.pop_back()
 			_shot_pool.append(s)
+		else:
+			i += 1
+
+
+# ---------------------------------------------------------------------------
+# Trenes (Weapon._trains): vías que caen, convoy, choques y vagones descarrilados
+# ---------------------------------------------------------------------------
+
+func spawn_train(w: Weapon, path: PackedVector2Array, cars: int, speed: float, damage: float, scale: float, lay: float) -> Train:
+	var tr := Train.new()
+	tr.weapon = w
+	tr.path = path
+	tr.cum.resize(path.size())
+	tr.cum[0] = 0.0
+	for k in range(1, path.size()):
+		tr.cum[k] = tr.cum[k - 1] + path[k - 1].distance_to(path[k])
+	tr.total = tr.cum[path.size() - 1]
+	tr.cars = maxi(1, cars)
+	tr.speed = speed
+	tr.damage = damage
+	tr.scale = scale
+	tr.car_len = CAR_LEN * scale
+	tr.kb = w.g("knockback")
+	tr.lay = lay
+	tr.lay0 = maxf(0.05, lay)
+	w.live += 1
+	trains.append(tr)
+	return tr
+
+
+## Punto de la vía a `d` px del inicio (fuera de la vía sigue en línea recta).
+func track_pos(tr: Train, d: float) -> Vector2:
+	var n := tr.path.size()
+	for k in range(1, n):
+		if d <= tr.cum[k] or k == n - 1:
+			var seg := tr.path[k] - tr.path[k - 1]
+			var len := maxf(0.001, tr.cum[k] - tr.cum[k - 1])
+			return tr.path[k - 1] + seg * ((d - tr.cum[k - 1]) / len)
+	return tr.path[0]
+
+
+## Dirección de la vía a `d` px del inicio.
+func track_dir(tr: Train, d: float) -> Vector2:
+	var n := tr.path.size()
+	for k in range(1, n):
+		if d <= tr.cum[k] or k == n - 1:
+			return (tr.path[k] - tr.path[k - 1]).normalized()
+	return Vector2.RIGHT
+
+
+## Distancia (desde el inicio de la vía) del centro del coche k.
+func car_dist(tr: Train, k: int) -> float:
+	return tr.head - float(k) * tr.car_len * CAR_STEP - tr.car_len * 0.5
+
+
+func _update_trains(dt: float) -> void:
+	var i := 0
+	while i < trains.size():
+		var tr := trains[i]
+		tr.age += dt
+		var done := false
+		if tr.crashed:
+			tr.fade -= dt
+			done = tr.fade <= 0.0
+		elif tr.lay > 0.0:
+			tr.lay -= dt
+		else:
+			tr.head += tr.speed * dt
+			var r := tr.car_len * 0.5
+			for k in tr.cars:
+				var d := car_dist(tr, k)
+				if d < -r or d > tr.total + r:
+					continue
+				var c := track_pos(tr, d)
+				var fwd := track_dir(tr, d)
+				var nrm := Vector2(-fwd.y, fwd.x)
+				for e in enemies_in_circle(c, r):
+					var key := e_uid[e] * 16 + k
+					if tr.hits.has(key):
+						continue
+					tr.hits[key] = true
+					# arrollado: sale despedido hacia un lado de la vía (y algo hacia delante)
+					var side := 1.0 if (e_pos[e] - c).dot(nrm) >= 0.0 else -1.0
+					damage_enemy(e, tr.damage, tr.weapon.id, (nrm * side + fwd * 0.5).normalized() * tr.kb)
+			done = car_dist(tr, tr.cars - 1) > tr.total + tr.car_len
+		if done:
+			tr.weapon.live -= 1
+			trains[i] = trains[trains.size() - 1]
+			trains.pop_back()
+		else:
+			i += 1
+	_train_collisions()
+
+
+## Dos trenes que se tocan (la locomotora de uno contra cualquier coche del otro) descarrilan.
+func _train_collisions() -> void:
+	for a in trains:
+		if a.crashed or a.lay > 0.0 or a.head <= 0.0 or a.head > a.total:
+			continue
+		var front := track_pos(a, a.head)
+		for b in trains:
+			if b == a or b.crashed or b.lay > 0.0:
+				continue
+			var rr := (a.car_len + b.car_len) * 0.32
+			for k in b.cars:
+				var d := car_dist(b, k)
+				if d < 0.0 or d > b.total:
+					continue
+				var c := track_pos(b, d)
+				if front.distance_squared_to(c) < rr * rr:
+					_crash_trains(a, b, (front + c) * 0.5)
+					break
+			if a.crashed:
+				break
+
+
+func _crash_trains(a: Train, b: Train, at: Vector2) -> void:
+	var wp := a.weapon
+	var area_k := float(stats["area"])
+	blast(at, wp.g("crash_radius", 60.0) * area_k, a.damage * wp.g("crash_damage", 3.0), wp.id,
+		wp.g("knockback") * 2.0, FX_EXPLO)
+	crashes += 1
+	_derail(a, at)
+	_derail(b, at)
+
+
+## Los coches que están en la vía salen despedidos como Wreck; las vías se desvanecen.
+func _derail(tr: Train, at: Vector2) -> void:
+	tr.crashed = true
+	tr.fade = 0.6
+	var wp := tr.weapon
+	var boom := wp.g("crash_radius", 60.0) * float(stats["area"]) * 0.7
+	for k in tr.cars:
+		var d := car_dist(tr, k)
+		if d < -tr.car_len or d > tr.total + tr.car_len:
+			continue  # aún en el túnel (fuera de pantalla) o ya se fue
+		if wrecks.size() >= MAX_WRECKS:
+			break
+		var wr := Wreck.new()
+		wr.weapon = wp
+		wr.pos = track_pos(tr, d)
+		var fwd := track_dir(tr, d)
+		var nrm := Vector2(-fwd.y, fwd.x)
+		var away := (wr.pos - at)
+		away = away / maxf(1.0, away.length())
+		# siguen por inercia, se abren hacia los lados y saltan
+		wr.vel = fwd * tr.speed * rng.randf_range(0.3, 0.7) + nrm * rng.randf_range(-140.0, 140.0) + away * 90.0
+		wr.vz = rng.randf_range(150.0, 260.0)
+		wr.rot = fwd.angle()
+		wr.spin = rng.randf_range(-7.0, 7.0)
+		wr.fuse = 0.7 + 0.16 * float(k) + rng.randf_range(0.0, 0.25)
+		wr.loco = k == 0
+		wr.damage = tr.damage * 0.5
+		wr.boom = boom
+		wr.radius = tr.car_len * 0.4
+		wr.scale = tr.scale
+		wr.kb = tr.kb
+		wr.hits[0] = true  # evita un diccionario vacío compartido
+		wrecks.append(wr)
+
+
+func _update_wrecks(dt: float) -> void:
+	var i := 0
+	while i < wrecks.size():
+		var wr := wrecks[i]
+		# salto con gravedad y rebote amortiguado
+		wr.vz -= 900.0 * dt
+		wr.z += wr.vz * dt
+		if wr.z <= 0.0:
+			wr.z = 0.0
+			wr.vz = -wr.vz * 0.45 if wr.vz < -70.0 else 0.0
+			wr.vel *= exp(-3.5 * dt)  # rozamiento al arrastrarse
+			wr.spin *= exp(-3.0 * dt)
+		else:
+			wr.vel *= exp(-0.6 * dt)
+		wr.pos += wr.vel * dt
+		wr.rot += wr.spin * dt
+		if wr.vel.length_squared() > 3600.0:
+			# atropella al pasar (una vez a cada uno)
+			for e in enemies_in_circle(wr.pos, wr.radius):
+				if wr.hits.has(e_uid[e] + 1):
+					continue
+				wr.hits[e_uid[e] + 1] = true
+				damage_enemy(e, wr.damage, wr.weapon.id, wr.vel.normalized() * wr.kb)
+		wr.fuse -= dt
+		if wr.fuse <= 0.0:
+			blast(wr.pos, wr.boom, wr.damage * 2.0 * wr.weapon.g("crash_damage", 3.0) * 0.6, wr.weapon.id, wr.kb, FX_EXPLO)
+			wrecks[i] = wrecks[wrecks.size() - 1]
+			wrecks.pop_back()
 		else:
 			i += 1
 

@@ -29,7 +29,7 @@ const FLAG_NAMES := {
 	"leech": "te cura", "repel": "no deja entrar", "branch": "se ramifica", "storm": "cae al azar en pantalla",
 	"full": "en redondo", "alternate": "a un lado y al otro", "child": "suelta minas", "persist": "no se gasta",
 	"cluster": "en racimo", "shield": "te protege", "remote": "brota entre los rivales", "crash": "chocan de frente",
-	"aim": "apunta", "wall": "en muralla", "bombs": "bombardea", "derail": "descarrila", "grid": "en damero",
+	"aim": "apunta", "wall": "en muralla", "bombs": "bombardea", "derail": "cambia de vía", "cars": "con vagones que descarrilan", "grid": "en damero",
 	"swing": "va y viene", "heal": "te cura cerca", "contagion": "en cadena", "reflect": "devuelve el golpe",
 	"kill_bonus": "crece con las bajas",
 }
@@ -58,6 +58,7 @@ const WEAPON_STATS := [
 	["jumps", "Saltos", "int"],
 	["rings", "Anillos", "int"],
 	["bombs", "Bombas", "int"],
+	["cars", "Vagones", "int"],
 	["split", "Se divide en", "int"],
 	["fork", "Se divide en", "int"],
 	["explode", "Explosión", "px"],
@@ -126,7 +127,7 @@ static func weapon_stats(def: Dictionary, level: int, pstats: Dictionary = {}) -
 		if not s.has(row[0]):
 			continue
 		var v := float(s[row[0]])
-		if row[0] in ["pierce", "bounces", "jumps", "split", "bombs", "rings", "slow", "fork", "explode", "kill_bonus",
+		if row[0] in ["pierce", "bounces", "jumps", "split", "bombs", "cars", "rings", "slow", "fork", "explode", "kill_bonus",
 				"heal", "leech"] and v <= 0.0:
 			continue
 		if row[0] == "area" and is_equal_approx(v, 1.0) and pstats.is_empty():

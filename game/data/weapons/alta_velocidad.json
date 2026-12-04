@@ -1,19 +1,20 @@
 {
   "id": "alta_velocidad",
   "name": "Alta velocidad",
-  "description": "Trenes que cruzan la pantalla y arrollan a todo el que pilla la vía. A veces, dos de frente.",
+  "description": "Caen las vías y pasa un tren largo que arrolla. Si dos se cruzan, descarrilan y estallan.",
   "owner": "perro_farsez",
   "order": 2,
   "icon": "res://assets/sprites/weapons/tren.png",
-  "sprite": "res://assets/sprites/weapons/tren.png",
+  "sprite": "res://assets/sprites/weapons/tren_loco.png",
+  "car_sprite": "res://assets/sprites/weapons/tren_vagon.png",
   "kind": "line",
-  "base": {"damage": 16, "cooldown": 2.6, "amount": 1, "speed": 300, "area": 1.6, "knockback": 60, "spread": 90, "crash": 0.25, "crash_radius": 50, "crash_damage": 3},
+  "base": {"damage": 12, "cooldown": 4.2, "amount": 1, "speed": 190, "area": 1.2, "knockback": 70, "spread": 90, "cars": 1, "lay": 0.9, "crash": 0.3, "crash_radius": 56, "crash_damage": 2.5},
   "levels": [
+    {"cars": 1, "desc": "+1 vagón"},
     {"amount": 1, "desc": "+1 tren"},
-    {"damage": 4, "desc": "+4 daño"},
-    {"crash": 0.2, "crash_radius": 10, "desc": "Más choques de frente, y más gordos"},
-    {"amount": 1, "desc": "+1 tren"},
-    {"cooldown": -0.4, "damage": 4, "desc": "Más frecuencias, +4 daño"}
+    {"cars": 1, "damage": 4, "desc": "+1 vagón, +4 daño"},
+    {"crash": 0.25, "crash_radius": 12, "desc": "Más choques, y más gordos"},
+    {"cars": 1, "cooldown": -0.5, "desc": "+1 vagón, más frecuencias"}
   ],
   "evolution": {"with": "cambio_de_opinion", "into": "caos_ferroviario"}
 }

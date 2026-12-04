@@ -1,13 +1,14 @@
 {
   "id": "caos_ferroviario",
   "name": "Caos ferroviario",
-  "description": "Fusión: tres trenes por tanda que cambian de vía a mitad de camino; la mitad chocan.",
+  "description": "Fusión: trenes de cinco coches con desvíos a mitad de vía; la mitad se cruzan y descarrilan.",
   "owner": "perro_farsez",
   "order": 12,
   "evolved": true,
   "icon": "res://assets/sprites/weapons/tren_oro.png",
-  "sprite": "res://assets/sprites/weapons/tren_oro.png",
+  "sprite": "res://assets/sprites/weapons/tren_loco_oro.png",
+  "car_sprite": "res://assets/sprites/weapons/tren_vagon_oro.png",
   "kind": "line",
-  "base": {"damage": 28, "cooldown": 1.4, "amount": 3, "speed": 340, "area": 2.0, "knockback": 80, "spread": 110, "crash": 0.6, "crash_radius": 70, "crash_damage": 3, "derail": 1},
+  "base": {"damage": 24, "cooldown": 2.8, "amount": 3, "speed": 220, "area": 1.4, "knockback": 80, "spread": 110, "cars": 4, "lay": 0.8, "crash": 0.5, "crash_radius": 70, "crash_damage": 2.5, "derail": 1},
   "levels": []
 }

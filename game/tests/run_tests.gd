@@ -32,6 +32,8 @@ func _initialize() -> void:
 	test_common_pool()
 	test_owner_choices()
 	test_line_and_crash()
+	test_trains()
+	test_performance_trains()
 	test_screen()
 	test_ultra()
 	test_choice_weights()
@@ -387,14 +389,15 @@ func test_new_mechanics() -> void:
 	w.weapons[0].s["amount"] = 1.0
 	run(w, 0.65)
 	check(w.zones.size() >= 4, "cluster: la peña se parte en pedruscos (%d zonas)" % w.zones.size())
-	# descarrila
+	# desvío: la vía cambia de dirección a mitad de camino y el tren la sigue
 	w = frozen_world("caos_ferroviario", [])
 	w.weapons[0].s["crash"] = 0.0
+	w.weapons[0].s["amount"] = 1.0
 	w.step(1.0 / 60.0, Vector2.ZERO)
-	var v0: Vector2 = w.shots[0].vel
-	var sh0 = w.shots[0]
-	run(w, 1.8)
-	check(sh0.turned and absf(v0.angle_to(sh0.vel)) > 0.5, "derail: el tren cambia de vía a mitad de camino")
+	var tr0 = w.trains[0]
+	var d_in: Vector2 = w.track_dir(tr0, 10.0)
+	var d_out: Vector2 = w.track_dir(tr0, tr0.total - 10.0)
+	check(tr0.path.size() == 3 and absf(d_in.angle_to(d_out)) > 0.5, "derail: la vía del tren tiene un desvío a mitad de camino")
 	# minas que no se gastan
 	w = frozen_world("macetones", [])
 	run(w, 0.5)
@@ -856,17 +859,19 @@ func test_line_and_crash() -> void:
 	for i in 400:
 		w2.step(1.0 / 60.0, Vector2.ZERO)
 	check(w2.crashes == 0, "sin crash no hay choques")
-	# los trenes aparecen fuera de pantalla y se van
+	# los trenes salen de fuera de la pantalla y se van
 	var w3 := still_world("caos_ferroviario", [])
 	w3.step(1.0 / 60.0, Vector2.ZERO)
 	var outside := true
-	for sh in w3.shots:
-		if absf(sh.pos.x - w3.ppos.x) < 330.0 and absf(sh.pos.y - w3.ppos.y) < 190.0:
+	for tr in w3.trains:
+		var p0: Vector2 = w3.track_pos(tr, 0.0)
+		if absf(p0.x - w3.ppos.x) < 330.0 and absf(p0.y - w3.ppos.y) < 190.0:
 			outside = false
-	check(not w3.shots.is_empty() and outside, "los trenes salen de fuera de la pantalla")
-	for i in 200:
+	check(not w3.trains.is_empty() and outside, "los trenes salen de fuera de la pantalla")
+	for i in 900:
 		w3.step(1.0 / 60.0, Vector2.ZERO)
-	check(w3.weapons[0].live < 40, "los trenes no se acumulan (%d vivos)" % w3.weapons[0].live)
+	check(w3.weapons[0].live < 16, "los trenes no se acumulan (%d vivos)" % w3.weapons[0].live)
+	check(w3.wrecks.size() <= World.MAX_WRECKS, "los vagones descarrilados respetan su tope")
 	# caballería en muralla: todos en columna
 	var w4 := still_world("santiago_y_cierra", [Vector2(0, -120), Vector2(0, 0), Vector2(0, 120)])
 	for i in 180:
@@ -1278,6 +1283,99 @@ func test_simulated_run(char_id: String) -> void:
 	check(w.kills > 60, "%s mata enemigos en una partida simulada" % char_id)
 	check(w.level >= 5, "%s sube varios niveles" % char_id)
 	check(w.time >= 120.0, "%s aguanta al menos 2 minutos" % char_id)
+
+
+## Trenes: las vías caen antes de que pase el tren, los vagones crecen con el
+## nivel, cada coche arrolla, y al chocar los vagones descarrilan, saltan,
+## rebotan y estallan.
+func test_trains() -> void:
+	var w := still_world("alta_velocidad", [])
+	var wp = w.weapons[0]
+	wp.s["crash"] = 0.0
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check(w.trains.size() == 1, "sale un tren (%d)" % w.trains.size())
+	var tr = w.trains[0]
+	check(tr.lay > 0.0 and tr.head == 0.0, "primero caen las vías: el tren espera")
+	run(w, tr.lay0 * 0.5)
+	check(tr.head == 0.0, "a medio tender las vías el tren no ha salido")
+	run(w, tr.lay0 * 0.6)
+	check(tr.head > 0.0, "con las vías puestas el tren arranca (%.0f px)" % tr.head)
+	check(tr.cars == 2, "nivel 1: locomotora y un vagón (%d coches)" % tr.cars)
+	var w2 := still_world("alta_velocidad", [])
+	for i in 5:
+		w2.weapons[0].level_up()
+	w2.weapons[0].s["crash"] = 0.0
+	w2.step(1.0 / 60.0, Vector2.ZERO)
+	check(not w2.trains.is_empty() and w2.trains[0].cars == 5, "al máximo: locomotora y cuatro vagones (%d)" % (w2.trains[0].cars if not w2.trains.is_empty() else 0))
+	# un rival parado en la vía recibe un golpe por coche
+	var w3 := frozen_world("alta_velocidad", [], 100000.0)
+	w3.weapons[0]._cd = 99.0
+	var t3 = w3.spawn_train(w3.weapons[0], PackedVector2Array([w3.ppos + Vector2(-400, 60), w3.ppos + Vector2(400, 60)]), 3, 200.0, 10.0, 1.0, 0.0)
+	w3.spawn_enemy("tertuliano", w3.ppos + Vector2(0, 60), 100.0)
+	w3.etypes[w3.etype_idx["tertuliano"]]["kb_resist"] = 1.0
+	w3.type_kb_keep.fill(0.0)
+	w3._rebuild_grid()
+	run(w3, 3.5)
+	var hp0: float = w3.etypes[w3.etype_idx["tertuliano"]]["hp"] * 100.0
+	var taken: float = hp0 - w3.e_hp[0]
+	check(taken >= 29.0, "cada coche golpea al que está en la vía (%.0f de daño con 3 coches de 10)" % taken)
+	check(t3.hits.size() == 3, "un golpe por coche, no más (%d)" % t3.hits.size())
+	# choque: dos trenes por vías que se cruzan descarrilan
+	var w4 := still_world("alta_velocidad", [Vector2(40, 30), Vector2(-40, -30)])
+	w4.weapons[0]._cd = 99.0
+	var p := w4.ppos
+	w4.spawn_train(w4.weapons[0], PackedVector2Array([p + Vector2(-400, 0), p + Vector2(400, 0)]), 4, 200.0, 10.0, 1.0, 0.0)
+	w4.spawn_train(w4.weapons[0], PackedVector2Array([p + Vector2(0, -400), p + Vector2(0, 400)]), 4, 200.0, 10.0, 1.0, 0.0)
+	var max_z := 0.0
+	var saw_wrecks := 0
+	var bounced := false
+	var last_vz := 0.0
+	for i in 240:
+		w4.step(1.0 / 60.0, Vector2.ZERO)
+		saw_wrecks = maxi(saw_wrecks, w4.wrecks.size())
+		for wr in w4.wrecks:
+			max_z = maxf(max_z, wr.z)
+		if not w4.wrecks.is_empty():
+			var vz: float = w4.wrecks[0].vz
+			if last_vz < -70.0 and vz > 0.0:
+				bounced = true
+			last_vz = vz
+	check(w4.crashes >= 1, "dos trenes que se cruzan chocan (%d)" % w4.crashes)
+	check(saw_wrecks >= 4, "al chocar los vagones salen despedidos (%d)" % saw_wrecks)
+	check(max_z > 10.0, "los vagones saltan (%.0f px de alto)" % max_z)
+	check(bounced, "los vagones rebotan al caer")
+	check(w4.wrecks.is_empty(), "y al rato estallan todos (%d quedan)" % w4.wrecks.size())
+	check(w4.trains.is_empty(), "las vías de los trenes descarrilados desaparecen")
+	check(w4.e_hp[0] < 1000.0 and w4.e_hp[1] < 1000.0, "las explosiones dañan a los de alrededor")
+	check(w4.weapons[0].live == 0, "el arma no deja trenes vivos colgando (%d)" % w4.weapons[0].live)
+
+
+## Peor caso de trenes: los dos al máximo, chocando siempre, con el tope de 900 enemigos.
+func test_performance_trains() -> void:
+	var w := new_world("perro_farsez", 11)
+	quiet(w)
+	w.god = true
+	w.weapons.clear()
+	w.add_weapon("caos_ferroviario")
+	w.add_weapon("alta_velocidad")
+	for i in 5:
+		w.weapons[1].level_up()
+	for wp in w.weapons:
+		wp.s["crash"] = 1.0
+	for i in w.max_enemies:
+		w.spawn_enemy(["troll", "tertuliano", "cacique"][i % 3], Vector2.RIGHT.rotated(i * 0.7) * (40.0 + i * 0.4), 400.0)
+	for i in 240:
+		w.step(1.0 / 60.0, Vector2(1, 0))
+	var t0 := Time.get_ticks_usec()
+	var n := 240
+	var most := 0
+	for i in n:
+		w.step(1.0 / 60.0, Vector2(1, 0))
+		most = maxi(most, w.wrecks.size())
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / n
+	print("  rendimiento trenes: %.2f ms por tick con %d enemigos, %d trenes, hasta %d vagones descarrilados, %d choques" % [ms, w.e_count, w.trains.size(), most, w.crashes])
+	check(w.crashes > 0, "en la prueba de rendimiento hay choques")
+	check(ms < 8.0, "trenes chocando con 900 enemigos: menos de 8 ms por tick en escritorio (%.2f)" % ms)
 
 
 ## 500 enemigos amontonados alrededor del jugador con 4 armas: tiempo por tick.

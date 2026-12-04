@@ -23,7 +23,7 @@ const WEAPON_KEYS := ["damage", "cooldown", "amount", "speed", "pierce", "durati
 	"aim", "wall", "wall_gap", "crash", "crash_radius", "crash_damage", "bombs", "slow_time",
 	"homing", "fork", "pause", "explode", "grow", "walls", "spiral", "kill_bonus", "kill_cap",
 	"leech", "repel", "alternate", "storm", "cluster", "derail", "persist", "remote", "grid",
-	"expand", "swing", "width", "rate", "heal", "contagion", "pull", "reflect", "gap"]
+	"expand", "swing", "width", "rate", "heal", "contagion", "pull", "reflect", "gap", "cars", "lay"]
 
 ## REGLA: no hay dos armas con la misma mecánica. La mecánica de un arma es su
 ## "kind" más los interruptores de comportamiento de MECHANIC_FLAGS que lleva
@@ -46,7 +46,7 @@ const MECHANIC_FLAGS := {
 	"mine": ["child", "persist"],
 	"strike": ["cluster"],
 	"nova": ["shield", "remote"],
-	"line": ["crash", "aim", "wall", "bombs", "derail"],
+	"line": ["cars", "crash", "aim", "wall", "bombs", "derail"],
 	"screen": ["grid"],
 	"beam": ["aim", "swing"],
 	"turret": PROJECTILE_FLAGS + ["heal"],
@@ -291,6 +291,10 @@ func _validate() -> void:
 					errors.append("%s: clave de nivel desconocida '%s'" % [where, k])
 		_check_res(where, str(w.get("sprite", "")))
 		_check_res(where, str(w.get("icon", "")))
+		if w.has("car_sprite"):
+			_check_res(where, str(w["car_sprite"]))
+		if float(w.get("base", {}).get("cars", 0)) > 0.0 and str(w.get("kind", "")) != "line":
+			errors.append("%s: 'cars' (trenes con vagones) solo vale para kind 'line'" % where)
 		var owner := str(w.get("owner", ""))
 		if owner != "" and not characters.has(owner):
 			errors.append("%s: owner '%s' no es un personaje" % [where, owner])

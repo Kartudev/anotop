@@ -10,6 +10,7 @@ Uso (desde la raíz del repo):  python tools/art/generate.py
 - Logo del título -> assets/ui/
 - Arte del modo survivors (campo, armas, papeletas, fases): ver survivors.py
 - Armas nuevas y fusiones: ver weapons.py
+- Trenes (locomotora, vagones, vías, explosión): ver trenes.py
 
 Todo es ficticio: arquetipos caricaturescos, ningún retrato de personas reales.
 Requiere Pillow.
@@ -1164,6 +1165,8 @@ def main():
     survivors.main()
     import weapons  # noqa: E402  (armas nuevas y fusiones)
     weapons.main()
+    import trenes  # noqa: E402  (locomotora, vagones, traviesa y explosión de los trenes)
+    trenes.main()
     import objetos  # noqa: E402  (objetos del mapa y rompibles)
     objetos.main()
     print("ok:", len(CHARACTERS), "personajes,", len(ENEMIES), "enemigos,", len(BACKGROUNDS), "fondos,", len(ICONS), "iconos")

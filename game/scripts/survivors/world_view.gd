@@ -23,6 +23,14 @@ var _pointer: PackedByteArray = []  # por kind - 1: 1 si lleva flecha fuera de p
 var _player_tex: Texture2D
 var _shot_tex: Dictionary = {}
 var _zone_tex: Dictionary = {}
+const SLEEPER_GAP := 12.0  # px entre traviesas
+const C_RAIL := Color("c8c8d4")
+const C_RAIL_DARK := Color("4a4a5a")
+const C_SLEEPER := Color("8a5a3a")
+const C_SLEEPER_DARK := Color("2a1e22")
+var _sleeper: Texture2D = preload("res://assets/sprites/weapons/traviesa.png")
+var _boom: Texture2D = preload("res://assets/sprites/weapons/tren_boom.png")
+var _car_tex: Dictionary = {}
 var _colors: Dictionary = {}  # id de arma -> [Color, Color] ("colors" en sus datos)
 var _font: Font
 var _font_x2: Font
@@ -67,11 +75,13 @@ func _draw() -> void:
 	_draw_ground(view)
 	_draw_props(view)
 	_draw_zones(view)
+	_draw_tracks(view)
 	_draw_gems(view)
 	_draw_auras()
 	_draw_enemies(view)
 	_draw_player()
 	_draw_shots()
+	_draw_trains(view)
 	_draw_fx()
 	_draw_numbers()
 	_draw_pointers()
@@ -406,6 +416,19 @@ func _draw_fx() -> void:
 				var r := f.pts[1].x * (1.2 - 0.4 * a)
 				draw_circle(f.pts[0], r, Color(1, 0.85, 0.4, 0.35 * a))
 				draw_arc(f.pts[0], r, 0.0, TAU, 24, Color(1, 1, 0.8, a), 2.0)
+			World.FX_EXPLO:
+				# bola de fuego (4 fotogramas) a la escala del radio, con onda y chispas
+				var r := f.pts[1].x
+				var frame := clampi(int((1.0 - a) * 4.0), 0, 3)
+				var sc := r / 18.0
+				draw_arc(f.pts[0], r * (1.25 - 0.5 * a), 0.0, TAU, 24, Color(1, 0.9, 0.6, 0.6 * a), 2.0)
+				draw_set_transform(f.pts[0], f.pts[1].y * TAU, Vector2(sc, sc))
+				draw_texture_rect_region(_boom, Rect2(-16, -16, 32, 32), Rect2(frame * 32, 0, 32, 32))
+				draw_set_transform(Vector2.ZERO)
+				for k in 8:
+					var ang := f.pts[1].y * 40.0 + k * 0.785
+					var q: Vector2 = f.pts[0] + Vector2.RIGHT.rotated(ang) * r * (1.6 - a)
+					draw_rect(Rect2(q.floor(), Vector2(2, 2)), Color(1, 0.95, 0.5, a))
 
 
 func _draw_enemies(view: Rect2) -> void:
@@ -520,6 +543,139 @@ func _draw_shots() -> void:
 			continue
 		draw_set_transform(s.pos, rot, Vector2(s.area, s.area))
 		draw_texture(tex, -tex.get_size() * 0.5)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Locomotora ("sprite") o vagón ("car_sprite") de un arma de trenes.
+func _car(wp: Weapon, loco: bool) -> Texture2D:
+	var key := wp.id + ("#l" if loco else "#v")
+	if not _car_tex.has(key):
+		var path := str(wp.def.get("sprite" if loco else "car_sprite", wp.def.get("sprite", "")))
+		_car_tex[key] = load(path) if path != "" else null
+	return _car_tex[key]
+
+
+## Vías de los trenes: las traviesas caen del cielo en orden de paso (con su
+## sombra) y se asientan; los raíles unen las ya asentadas. Tras pasar el último
+## vagón se desvanecen; si el tren descarrila, toda la vía se desvanece.
+func _draw_tracks(view: Rect2) -> void:
+	var grow := view.grow(24)
+	for tr in w.trains:
+		var n := int(tr.total / SLEEPER_GAP)
+		var tail := w.car_dist(tr, tr.cars - 1) - tr.car_len * 0.5
+		var crash_a := clampf(tr.fade / 0.6, 0.0, 1.0) if tr.crashed else 1.0
+		var half := 6.0 * tr.scale  # media separación entre raíles
+		var slen := 9.0 * tr.scale  # media traviesa
+		# las asentadas y los raíles van en pocas llamadas (draw_multiline_colors);
+		# solo las que aún caen se dibujan una a una con su textura
+		var sl := PackedVector2Array()
+		var sl_dark := PackedColorArray()
+		var sl_wood := PackedColorArray()
+		var rails := PackedVector2Array()
+		var rail_dark := PackedColorArray()
+		var rail_hi := PackedColorArray()
+		var prev_ok := false
+		var prev := Vector2.ZERO
+		for s in n:
+			var d := (float(s) + 0.5) * SLEEPER_GAP
+			var p := w.track_pos(tr, d)
+			if not grow.has_point(p):
+				prev_ok = false
+				continue
+			# cae 0,25 s antes de asentarse; se asientan de principio a fin durante `lay0`
+			var land := tr.lay0 * 0.85 * d / tr.total
+			var fall := clampf((tr.age - land + 0.25) / 0.25, 0.0, 1.0)
+			if fall <= 0.0:
+				prev_ok = false
+				continue
+			var alpha := crash_a
+			if not tr.crashed and tr.lay <= 0.0 and d < tail - 8.0:
+				alpha *= clampf(1.0 - (tail - 8.0 - d) / 48.0, 0.0, 1.0)
+			if alpha <= 0.01:
+				prev_ok = false
+				continue
+			var dir := w.track_dir(tr, d)
+			var nrm := Vector2(-dir.y, dir.x)
+			var since := tr.age - land
+			var settled := fall >= 1.0
+			if settled and since >= 0.15:
+				sl.append(p + nrm * slen)
+				sl.append(p - nrm * slen)
+				sl_dark.append(Color(C_SLEEPER_DARK, alpha))
+				sl_wood.append(Color(C_SLEEPER, alpha))
+			else:
+				var h := (1.0 - fall) * (1.0 - fall) * 80.0
+				if settled:
+					h = sin(since / 0.15 * PI) * 3.0  # botecito al asentarse
+				# sombra que crece al acercarse al suelo
+				draw_rect(Rect2((p - Vector2(3, 2) * fall).floor(), Vector2(6, 4) * fall), Color(0, 0, 0, 0.25 * alpha))
+				draw_set_transform(p - Vector2(0, h), dir.angle(), Vector2(1.0, tr.scale * 0.9))
+				draw_texture(_sleeper, -_sleeper.get_size() * 0.5, Color(1, 1, 1, alpha))
+				draw_set_transform(Vector2.ZERO)
+			if settled and prev_ok:
+				for side in [-1.0, 1.0]:
+					var o: Vector2 = nrm * half * side
+					rails.append(prev + o)
+					rails.append(p + o)
+					rail_dark.append(Color(C_RAIL_DARK, alpha))
+					rail_hi.append(Color(C_RAIL, alpha))
+			prev_ok = settled
+			prev = p
+		if not sl.is_empty():
+			draw_multiline_colors(sl, sl_dark, 4.0)
+			draw_multiline_colors(sl, sl_wood, 2.0)
+		if not rails.is_empty():
+			draw_multiline_colors(rails, rail_dark, 3.0)
+			draw_multiline_colors(rails, rail_hi, 1.0)
+
+
+## Trenes en marcha (coche a coche por la vía) y vagones descarrilados (con su
+## altura, giro, sombra y chispas al arrastrarse; parpadean antes de estallar).
+func _draw_trains(view: Rect2) -> void:
+	var grow := view.grow(48)
+	for tr in w.trains:
+		if tr.crashed or tr.lay > 0.0:
+			continue
+		for k in tr.cars:
+			var d := w.car_dist(tr, k)
+			if d < -tr.car_len or d > tr.total + tr.car_len:
+				continue
+			var p := w.track_pos(tr, d)
+			if not grow.has_point(p):
+				continue
+			var tex := _car(tr.weapon, k == 0)
+			if tex == null:
+				continue
+			var rot := w.track_dir(tr, d).angle()
+			# vaivén mínimo de cada coche
+			p += Vector2(0, sin(w.time * 18.0 + k * 1.3) * 0.5)
+			_draw_car(tex, p, rot, tr.scale, Color.WHITE)
+	for wr in w.wrecks:
+		if not grow.has_point(wr.pos):
+			continue
+		var tex := _car(wr.weapon, wr.loco)
+		if tex == null:
+			continue
+		draw_rect(Rect2((wr.pos - Vector2(12, 3) * wr.scale).floor(), Vector2(24, 6) * wr.scale), Color(0, 0, 0, 0.3))
+		var mod := Color.WHITE
+		if wr.fuse < 0.4 and int(w.time * 20.0) % 2 == 0:
+			mod = Color(2.5, 1.2, 0.8)
+		_draw_car(tex, wr.pos - Vector2(0, wr.z), wr.rot, wr.scale, mod)
+		if wr.z <= 0.0 and wr.vel.length_squared() > 3600.0:
+			# chispas al arrastrarse
+			var back := -wr.vel.normalized()
+			for k in 3:
+				var q := wr.pos + back * (6.0 + k * 4.0) + Vector2(sin(w.time * 50.0 + k) * 4.0, cos(w.time * 37.0 + k) * 3.0)
+				draw_rect(Rect2(q.floor(), Vector2(2, 1)), Color(1, 0.9, 0.4))
+
+
+## Un coche girado `rot`; los que van hacia la izquierda, en espejo (no boca abajo).
+func _draw_car(tex: Texture2D, p: Vector2, rot: float, sc: float, mod: Color) -> void:
+	if cos(rot) < -0.01:
+		draw_set_transform(p, rot - PI, Vector2(-sc, sc))
+	else:
+		draw_set_transform(p, rot, Vector2(sc, sc))
+	draw_texture(tex, -tex.get_size() * 0.5, mod)
 	draw_set_transform(Vector2.ZERO)
 
 

@@ -500,6 +500,9 @@ func _ring(w) -> void:
 ##   bombs n    van soltando n golpes del cielo a lo largo del camino
 ##              ("radius" px, "delay" s tras pasar).
 func _line(w) -> void:
+	if g("cars") > 0.0:
+		_trains(w)
+		return
 	var n := amount(w)
 	var sp := g("speed", 260.0)
 	if g("wall") > 0.0:
@@ -527,6 +530,37 @@ func _line(w) -> void:
 			w.pair_shots(a, b)
 		else:
 			_line_body(w, through, dir, sp)
+
+
+## Trenes ("line" con "cars"): locomotora + "cars" vagones que circulan por unas
+## vías que primero caen del cielo a lo largo de la trayectoria ("lay" s) y se
+## recogen tras su paso. Cada coche golpea una vez a cada rival que pilla. Si
+## dos trenes se tocan (de frente por la misma vía, con probabilidad "crash", o
+## al cruzarse) descarrilan: los vagones salen despedidos, rebotan y estallan
+## ("crash_radius", daño x "crash_damage"). Con "derail" la vía cambia de
+## dirección a mitad de camino (un desvío). Ver World._update_trains.
+func _trains(w) -> void:
+	var n := amount(w)
+	var sp := g("speed", 200.0)
+	var cars := 1 + int(g("cars"))
+	var sc := area(w)
+	var dmg := damage(w)
+	var lay := g("lay", 0.9)
+	for i in n:
+		var through := _line_point(w)
+		var dir := Vector2.RIGHT.rotated(PI * 0.25 * w.rng.randi_range(0, 7))
+		var a := through - dir * LINE_REACH
+		var b := through + dir * LINE_REACH
+		if g("crash") > 0.0 and w.rng.randf() < g("crash"):
+			# dos de frente por la misma vía: se encuentran en `through`
+			w.spawn_train(self, PackedVector2Array([a, b]), cars, sp, dmg, sc, lay)
+			w.spawn_train(self, PackedVector2Array([b, a]), cars, sp, dmg, sc, lay)
+		elif g("derail") > 0.0:
+			var turn: Vector2 = through + dir * w.rng.randf_range(50.0, 110.0)
+			var out: Vector2 = dir.rotated(PI * 0.25 * (1.0 if w.rng.randf() < 0.5 else -1.0))
+			w.spawn_train(self, PackedVector2Array([a, turn, turn + out * LINE_REACH]), cars, sp, dmg, sc, lay)
+		else:
+			w.spawn_train(self, PackedVector2Array([a, b]), cars, sp, dmg, sc, lay)
 
 
 ## Punto por el que pasa un cuerpo "line": junto a un enemigo cercano o junto a ti.
