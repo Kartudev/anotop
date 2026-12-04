@@ -1,6 +1,6 @@
 extends Control
 ## Menú principal. Composición asimétrica: título y botones a la izquierda,
-## el aviso de "ficción" como nota de prensa sobre papel a la derecha. Abre la
+## a la derecha, en papel, las notas de parche y el aviso de "ficción". Abre la
 ## guía de fusiones y las opciones como ventanas encima.
 
 var _shop: Button
@@ -48,21 +48,14 @@ func _ready() -> void:
 		col.add_child(UI.button("Salir", func(): get_tree().quit(), 180, "GhostButton"))
 	first.grab_focus()
 
-	# nota de prensa
-	var note := PanelContainer.new()
-	note.theme_type_variation = "PaperPanel"
-	note.position = Vector2(300, 204)
-	note.custom_minimum_size = Vector2(316, 0)
+	# notas de parche (con la nota de la redacción debajo): flecha derecha
+	# desde cualquier botón para leerlas con teclado o mando
+	var note := ChangelogPanel.new(316, 150)
+	note.position = Vector2(300, 180)
 	add_child(note)
-	var nv := VBoxContainer.new()
-	nv.add_theme_constant_override("separation", UI.S1)
-	note.add_child(nv)
-	var kick := UI.label("NOTA DE LA REDACCIÓN", false, Color("8a2430"))
-	nv.add_child(kick)
-	var body := UI.label("Todos los personajes son ficticios. Cualquier parecido con la realidad es pura casualidad (o no).", false, UI.C_INK)
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.custom_minimum_size = Vector2(300, 0)
-	nv.add_child(body)
+	for b in col.get_children():
+		b.focus_neighbor_right = b.get_path_to(note.scroll)
+	note.scroll.focus_neighbor_left = note.scroll.get_path_to(first)
 
 	UI.enter(col.get_children() + [note], 0.05)
 	var help := UI.label("Moverse: WASD, flechas, mando o arrastrar el dedo · Las armas disparan solas · Esc: pausa", false, UI.C_DIM)

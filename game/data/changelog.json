@@ -1,0 +1,133 @@
+{
+  "_comment": "Notas de parche del menú principal. La primera entrada sin \"pending\" es la versión del juego (única fuente de verdad). Más reciente arriba. Ver README.md, sección «Notas de parche».",
+  "entries": [
+    {
+      "version": "0.11.0",
+      "date": "",
+      "pending": true,
+      "title": "En tramitación",
+      "notes": [
+        "El juego ocupa toda la ventana, también en pantallas panorámicas y en el móvil.",
+        "Más cosas que desbloquear entre partida y partida.",
+        "Notas de parche en el menú principal: ahora sabrás qué hemos cambiado antes de que salga en la prensa."
+      ]
+    },
+    {
+      "version": "0.10.2",
+      "date": "2026-12-04",
+      "title": "Préstame tu voto",
+      "notes": [
+        "Frijol estrena arma inicial, «Préstame tu voto»: convence a los rivales para que se pasen a tu bando un rato.",
+        "«El yate de un amigo» sustituye a la Planeadora: entra recto, persigue al más cercano y se va. La estela de agua sigue ahí.",
+        "Nueva fusión: «Crucero por las rías».",
+        "Los trenes de Perro salen cada 3 segundos… cuando salen: a veces llevan retraso, y te avisan."
+      ]
+    },
+    {
+      "version": "0.10.1",
+      "date": "2026-12-04",
+      "title": "Ataques vistosos",
+      "notes": [
+        "Arreglado: con muchas papeletas en el suelo los rivales dejaban de soltar votos. Ahora se recicla la más lejana y cada baja vuelve a contar.",
+        "La lancha de Frijol deja una estela de agua que frena a quien la pisa.",
+        "Abrahamscal cambia «Internacional patriota» por la «Bendición de Neyantahu», con forma de estrella.",
+        "Colgau estrena «La colmena del barrio»: abejas que persiguen y levantan panales."
+      ]
+    },
+    {
+      "version": "0.10.0",
+      "date": "2026-12-04",
+      "title": "La tienda de favores",
+      "notes": [
+        "Los jefes sueltan comisiones, y con ellas compras mejoras permanentes en la tienda de favores. Cada favor sale más caro que el anterior, como debe ser.",
+        "Tres mapas que se desbloquean: cada uno con rivales más duros y más comisiones.",
+        "Tras cada jefe sube la dificultad.",
+        "Cada candidato tiene sinergias y rasgos propios, y hay 7 objetos nuevos en el mapa.",
+        "Al subir de nivel, una ficha te explica qué hace cada mejora.",
+        "Los trenes se rediseñan: vías que caen del cielo, vagones y descarrilamientos.",
+        "Pulido general de la interfaz y del pixel art."
+      ]
+    },
+    {
+      "version": "0.9.0",
+      "date": "2026-12-03",
+      "title": "Ni un arma repetida",
+      "notes": [
+        "63 armas y ninguna repite mecánica: 15 comunes y 12 por candidato, contando fusiones y ultras.",
+        "8 mecánicas nuevas."
+      ]
+    },
+    {
+      "version": "0.8.1",
+      "date": "2026-12-03",
+      "title": "Que se oiga",
+      "notes": [
+        "Arreglado: en el navegador no sonaba nada. Ahora suenan la música y los efectos."
+      ]
+    },
+    {
+      "version": "0.8.0",
+      "date": "2026-12-03",
+      "title": "Banda sonora",
+      "notes": [
+        "Música: una Marcha Real en chiptune y temas originales.",
+        "Efectos de sonido, con volúmenes en las opciones.",
+        "Los candidatos sueltan su frase en un bocadillo.",
+        "Retratos y sprites nuevos de Frijol y Colgau; las armas de Colgau, ahora con más activismo.",
+        "La bandera del título, por fin bien puesta."
+      ]
+    },
+    {
+      "version": "0.7.0",
+      "date": "2026-12-03",
+      "title": "Armas para todos",
+      "notes": [
+        "Armas comunes para cualquier candidato, además de las propias de cada uno. Fusiones y ultras revisadas.",
+        "Nuevo humor para Colgau y Abrahamscal.",
+        "Guía de fusiones en el menú y en la pausa.",
+        "Fichas con información de las armas en pausa y de los objetos del suelo.",
+        "Opciones para los números de daño.",
+        "La selección de candidato enseña sus armas."
+      ]
+    },
+    {
+      "version": "0.6.0",
+      "date": "2026-12-03",
+      "title": "Cada uno con lo suyo",
+      "notes": [
+        "24 armas temáticas, 6 por candidato. Solo se fusionan las del mismo candidato.",
+        "4 ultra fusiones.",
+        "Los rivales escalan en número, vida, daño y velocidad, con hordas y enjambres.",
+        "Más fluido con cientos de enemigos en pantalla."
+      ]
+    },
+    {
+      "version": "0.5.0",
+      "date": "2026-12-03",
+      "title": "Fusiones y objetos",
+      "notes": [
+        "8 armas nuevas y 13 fusiones.",
+        "Objetos del mapa con mucha política: folleto de propaganda (imán), tortilla, moción, jornada de reflexión, aforamiento, sobre y puerta giratoria.",
+        "Urnas que entregan fusiones, rivales de élite y sacas que se rompen."
+      ]
+    },
+    {
+      "version": "0.4.1",
+      "date": "2026-12-03",
+      "title": "Media vuelta",
+      "notes": [
+        "Arreglado: el jugador y los rivales ya se giran en el sitio al mirar a la izquierda."
+      ]
+    },
+    {
+      "version": "0.4.0",
+      "date": "2026-12-03",
+      "title": "Cambio de rumbo",
+      "notes": [
+        "Anotop pasa a ser un survivors: 4 candidatos, armas que disparan solas, oleadas de rivales, votos para subir de nivel y mejoras.",
+        "Joystick táctil para jugar en el móvil.",
+        "El juego de cartas de las versiones anteriores pasa al archivo, como los programas electorales."
+      ]
+    }
+  ]
+}

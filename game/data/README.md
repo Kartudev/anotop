@@ -18,6 +18,34 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
 | `stages/` | Fases (mapas): suelo, decorado, rompibles, oleadas, eventos, hordas, enjambres y escalado. |
 | `pickups/` | Objetos del mapa: café, tortilla, folleto, moción, urna, comisión... |
 | `meta.json` | Meta-progresión: moneda (comisiones), mejoras permanentes de la tienda y subida de dificultad tras cada jefe. |
+| `changelog.json` | Notas de parche del menú principal y **versión del juego** (no es contenido: no lo valida `GameData`, sino `Changelog`). |
+
+## Notas de parche (`changelog.json`)
+
+Es la **única fuente de verdad de la versión del juego**: el menú principal enseña como versión actual la primera entrada publicada, con sus notas, y debajo (bajando) la hemeroteca con todas las anteriores. Lo leen `scripts/core/changelog.gd` (`Changelog`) y el recuadro `scripts/ui/changelog_panel.gd`.
+
+```json
+{
+  "entries": [
+    {"version": "0.11.0", "date": "", "pending": true, "title": "En tramitación", "notes": ["Lo que ya está hecho para la próxima."]},
+    {"version": "0.10.2", "date": "2026-12-04", "title": "Préstame tu voto", "notes": ["Frijol estrena arma inicial…", "…"]}
+  ]
+}
+```
+
+- `version`: `X.Y.Z`, la misma que la etiqueta de la release sin la `v` (`v0.10.2` → `"0.10.2"`).
+- `date`: `AAAA-MM-DD`, el día de la release. Obligatoria salvo en la pendiente.
+- `title`: titular corto de la versión (sale entre comillas: «Préstame tu voto»).
+- `notes`: una línea por cambio, para jugadores: qué notan, no cómo está hecho (nada de nombres de funciones, `kind` ni milisegundos). Con el tono del juego si encaja, sin pasarse.
+- `pending: true` (opcional): la próxima versión, que se va rellenando mientras se trabaja. Va siempre la primera, no sale en el menú y no cuenta como versión actual.
+- Orden: de la más reciente a la más antigua, sin repetir versiones; las fechas nunca suben al bajar. Lo comprueba `test_changelog` (y `test_changelog_menu`, que el menú enseña esa versión).
+
+### En cada release
+
+1. En `game/data/changelog.json`, la entrada `pending` pasa a ser la nueva versión: pon `version` (la de la etiqueta que vas a crear), `date` (hoy), repasa `title` y `notes` y **quita `"pending": true`**. Si no había pendiente, añade la entrada nueva **arriba del todo**.
+2. Opcional: deja una entrada `pending` nueva encima para la siguiente.
+3. Pasa los tests (`godot --headless --path game --script res://tests/run_tests.gd`) y haz commit.
+4. Crea la release con la misma versión (`gh release create vX.Y.Z ...`). Las notas de la release de GitHub pueden ser las mismas líneas.
 
 ## Estadísticas (`stats.json`)
 
