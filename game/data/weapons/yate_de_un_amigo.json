@@ -1,19 +1,18 @@
 {
   "id": "yate_de_un_amigo",
   "name": "El yate de un amigo",
-  "description": "Un yate da vueltas a tu alrededor y arrolla al que se acerca. No sabías de quién era.",
+  "description": "Un yate entra despacio, persigue un rato a los rivales y se va como si nada, dejando una estela que frena. No sabías de quién era.",
   "owner": "almendro_trunez_frijol",
-  "order": 1,
-  "icon": "res://assets/sprites/weapons/yate.png",
-  "sprite": "res://assets/sprites/weapons/yate.png",
-  "kind": "orbit",
-  "base": {"damage": 12, "cooldown": 2.5, "duration": 3.0, "amount": 1, "radius": 34, "rot_speed": 160, "area": 1.0, "hit_interval": 0.5, "knockback": 50},
+  "order": 2,
+  "icon": "res://assets/sprites/weapons/yate_amigo.png",
+  "sprite": "res://assets/sprites/weapons/yate_amigo.png",
+  "kind": "line",
+  "base": {"damage": 14, "cooldown": 4.0, "amount": 1, "speed": 150, "area": 1.3, "knockback": 40, "spread": 80, "wake": 2.5, "slow": 0.45, "enter": 2.0, "chase": 2.0},
   "levels": [
-    {"amount": 1, "desc": "+1 yate"},
     {"damage": 6, "desc": "+6 daño"},
-    {"duration": 1.0, "radius": 8, "desc": "Navega más tiempo y más amplio"},
     {"amount": 1, "desc": "+1 yate"},
-    {"cooldown": -1.0, "damage": 6, "desc": "Casi sin amarrar, +6 daño"}
-  ],
-  "evolution": {"with": "planeadora", "into": "crucero_por_las_rias"}
+    {"area": 0.3, "wake": 1.0, "desc": "Yate más grande, estela más larga"},
+    {"amount": 1, "chase": 1.0, "desc": "+1 yate, persigue 1 s más"},
+    {"cooldown": -0.8, "damage": 5, "desc": "Zarpa más a menudo, +5 daño"}
+  ]
 }

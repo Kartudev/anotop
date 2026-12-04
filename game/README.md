@@ -153,7 +153,7 @@ Todo es sátira con apodos sobre posiciones y temas públicos; ningún nombre re
 | Arma | Mecánica | Parodia de | Inspiración |
 |---|---|---|---|
 | Carta a la ciudadanía (inicial) | al más cercano (`nearest`) | las cartas abiertas a la ciudadanía | proyectil al más cercano (Vampire Survivors: Magic Wand) |
-| Alta velocidad | cruza la pantalla · con vagones que descarrilan · chocan de frente (`line+cars+crash`) | los retrasos e incidencias de los trenes | tren por vías que caen del cielo; al cruzarse, descarrila y estalla (propia) |
+| Alta velocidad | cruza la pantalla · con vagones que descarrilan · chocan de frente (`line+cars+crash`) | los retrasos e incidencias de los trenes | tren por vías que caen del cielo; al cruzarse, descarrila y estalla (propia). Sale uno cada 3 s, pero en cada salida hay una tirada: 10 % llega 5 s tarde, 25 % 3 s tarde (con aviso «¡Retraso!») |
 | Levantar un muro | barrera que para golpes (`barrier`) | «levantar un muro» frente al rival | escudo con cargas que bloquea golpes (propia) |
 | Manual de resistencia | torretas (`turret`) | su libro de memorias y las firmas | torreta desplegable (Brotato: torretas del Engineer) |
 | Máquina del fango | charcos (`puddle`) | «la máquina del fango» | charcos que dañan y ralentizan (Vampire Survivors: Santa Water) |
@@ -173,8 +173,8 @@ Todo es sátira con apodos sobre posiciones y temas públicos; ningún nombre re
 
 | Arma | Mecánica | Parodia de | Inspiración |
 |---|---|---|---|
-| El yate de un amigo (inicial) | órbita (`orbit`) | la foto en el yate de un amigo | órbita (Vampire Survivors: King Bible) |
-| Planeadora | cruza la pantalla · deja estela que frena (`line+wake`) | las narcolanchas de las rías | cruza la pantalla en línea (idea habitual del género) con estela de agua que frena (propia) |
+| Préstame tu voto (inicial) | al más cercano · se pasa a tu bando (`nearest+charm`) | el «préstame tu voto» a los votantes del rival | el rival alcanzado se pasa a tu bando unos segundos, te escolta y embiste a los suyos (propia) |
+| El yate de un amigo | cruza la pantalla · deja estela que frena · persigue un rato (`line+chase+wake`) | la foto en el yate de un amigo | entra recto, persigue 2 s (más con la duración) y se va, con estela de agua que frena (propia) |
 | Sobres en B | minas (`mine`) | la caja B de su partido | minas (Brotato: Landmines) |
 | Alijo | golpes desde el cielo (`strike`) | los alijos de las rías | golpe del cielo con aviso previo (idea habitual del género) |
 | Mayoría absoluta | rayo encadenado (`chain`) | sus mayorías absolutas en casa | rayo encadenado (idea habitual del género) |
@@ -184,7 +184,7 @@ Todo es sátira con apodos sobre posiciones y temas públicos; ningún nombre re
 
 | Arma al máximo | + Compañera | → Fusión | Mecánica | Qué hace |
 |---|---|---|---|---|
-| El yate de un amigo | Planeadora | **Crucero por las rías** | órbita · sin descanso · doble anillo (`orbit+permanent+rings`) | seis yates en dos anillos que no amarran nunca. |
+| Préstame tu voto | El yate de un amigo | **Crucero por las rías** | órbita · sin descanso · doble anillo (`orbit+permanent+rings`) | seis yates en dos anillos que no amarran nunca. |
 | Sobres en B | Alijo | **Caja B** | minas · suelta minas (`mine+child`) | cada sobre que estalla suelta tres sobres más pequeños. |
 | Mayoría absoluta | La lista más votada | **Ganamos las elecciones** | rayo encadenado · se ramifica (`chain+branch`) | la descarga se parte en dos en cada salto, hasta quince escaños. Gobernar es otra cosa. |
 

@@ -24,7 +24,8 @@ const WEAPON_KEYS := ["damage", "cooldown", "amount", "speed", "pierce", "durati
 	"aim", "wall", "wall_gap", "crash", "crash_radius", "crash_damage", "bombs", "slow_time",
 	"homing", "fork", "pause", "explode", "grow", "walls", "spiral", "kill_bonus", "kill_cap",
 	"leech", "repel", "alternate", "storm", "cluster", "derail", "persist", "remote", "grid",
-	"expand", "swing", "width", "rate", "heal", "contagion", "pull", "reflect", "gap", "cars", "lay", "wake", "star", "hive"]
+	"expand", "swing", "width", "rate", "heal", "contagion", "pull", "reflect", "gap", "cars", "lay", "wake", "star", "hive",
+	"charm", "ram", "chase", "enter", "late_chance", "late", "late_big_chance", "late_big"]
 
 ## REGLA: no hay dos armas con la misma mecánica. La mecánica de un arma es su
 ## "kind" más los interruptores de comportamiento de MECHANIC_FLAGS que lleva
@@ -36,7 +37,7 @@ const WEAPON_KEYS := ["damage", "cooldown", "amount", "speed", "pierce", "durati
 const PROJECTILE_FLAGS := ["bounces", "returns", "heal_on_return", "split", "homing", "fork", "pause",
 	"explode", "grow", "walls"]
 const MECHANIC_FLAGS := {
-	"nearest": PROJECTILE_FLAGS,
+	"nearest": PROJECTILE_FLAGS + ["charm"],
 	"facing": PROJECTILE_FLAGS + ["back"],
 	"random": PROJECTILE_FLAGS + ["spiral"],
 	"orbit": ["permanent", "rings", "expand"],
@@ -47,7 +48,7 @@ const MECHANIC_FLAGS := {
 	"mine": ["child", "persist"],
 	"strike": ["cluster"],
 	"nova": ["shield", "remote"],
-	"line": ["cars", "crash", "aim", "wall", "bombs", "derail", "wake"],
+	"line": ["cars", "crash", "aim", "wall", "bombs", "derail", "wake", "chase"],
 	"screen": ["grid"],
 	"beam": ["aim", "swing"],
 	"turret": PROJECTILE_FLAGS + ["heal"],

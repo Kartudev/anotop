@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c3t7fkmr7cpu3"
-path="res://.godot/imported/planeadora.png-56fe6e694c978d2817b85c07e318d1ff.ctex"
+uid="uid://cml5carrbjnox"
+path="res://.godot/imported/yate_amigo.png-a93896e87d00d49c2802069600636538.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/weapons/planeadora.png"
-dest_files=["res://.godot/imported/planeadora.png-56fe6e694c978d2817b85c07e318d1ff.ctex"]
+source_file="res://assets/sprites/weapons/yate_amigo.png"
+dest_files=["res://.godot/imported/yate_amigo.png-a93896e87d00d49c2802069600636538.ctex"]
 
 [params]
 

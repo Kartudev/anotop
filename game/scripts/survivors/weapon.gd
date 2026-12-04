@@ -64,6 +64,9 @@ var _last_drop := Vector2.INF
 var parity := 0
 ## Panales vivos (pet + hive): cuentan en `live` pero no son abejas.
 var hives := 0
+## Trenes: aviso del retraso del siguiente y cuándo darlo (cuando tocaba que pasara).
+var late_msg := ""
+var late_at := 0.0
 
 
 func _init(d: Dictionary) -> void:
@@ -147,6 +150,9 @@ func update(dt: float, w) -> void:
 		"nova":
 			_nova(dt, w)
 		"line":
+			if late_msg != "" and w.time >= late_at:
+				w.add_note(late_msg, w.ppos + Vector2(0, -34))
+				late_msg = ""
 			_tick(dt, w, _line)
 		"screen":
 			pulse = maxf(0.0, pulse - dt)
@@ -196,6 +202,13 @@ func _fire(w) -> void:
 	match kind:
 		"nearest":
 			var targets: PackedInt32Array = w.nearest_enemies(w.ppos, n, 360.0)
+			if g("charm") > 0.0 and w.charm_until > w.time:
+				# voto prestado: no se lo vuelve a pedir a los que ya están de tu lado
+				var free := PackedInt32Array()
+				for t in w.nearest_enemies(w.ppos, n + 12, 360.0):
+					if not w.is_charmed(t) and free.size() < n:
+						free.append(t)
+				targets = free
 			if targets.is_empty():
 				_cd = 0.15  # nadie a tiro: vuelve a mirar enseguida
 				return
@@ -552,6 +565,13 @@ func _trains(w) -> void:
 	var sc := area(w)
 	var dmg := damage(w)
 	var lay := g("lay", 0.9)
+	# el siguiente puede llegar tarde (se suma a la recarga y se avisa con humor)
+	var late := roll_delay(w.rng)
+	if late > 0.0:
+		# el aviso sale cuando tocaba que pasara (no ahora)
+		late_at = w.time + _cd
+		late_msg = ("Incidencia en la vía: +%d min" if late >= g("late_big", 5.0) else "¡Retraso! +%d min") % int(late)
+		_cd += late
 	for i in n:
 		var through := _line_point(w)
 		var dir := Vector2.RIGHT.rotated(PI * 0.25 * w.rng.randi_range(0, 7))
@@ -569,6 +589,27 @@ func _trains(w) -> void:
 			w.spawn_train(self, PackedVector2Array([a, b]), cars, sp, dmg, sc, lay)
 
 
+## Segundos que persigue el yate (line + "chase"): "chase" x la duración del jugador.
+func chase_time(w) -> float:
+	return g("chase") * float(w.stats["duration"]) if kind == "line" else 0.0
+
+
+## Retraso de los trenes ("late_chance" p / "late" s y "late_big_chance" pb /
+## "late_big" s): UNA sola tirada por salida, así que se excluyen: r < pb → +late_big;
+## r < pb + p → +late; si no, puntual (con 0,1 y 0,25: 10 % +5 s, 25 % +3 s, 65 % nada).
+func roll_delay(rng: RandomNumberGenerator) -> float:
+	var pb := g("late_big_chance")
+	var p := g("late_chance")
+	if pb + p <= 0.0:
+		return 0.0
+	var r := rng.randf()
+	if r < pb:
+		return g("late_big", 5.0)
+	if r < pb + p:
+		return g("late", 3.0)
+	return 0.0
+
+
 ## Punto por el que pasa un cuerpo "line": junto a un enemigo cercano o junto a ti.
 func _line_point(w) -> Vector2:
 	var spread := g("spread", 90.0)
@@ -582,10 +623,19 @@ func _line_point(w) -> Vector2:
 
 
 ## Un cuerpo que pasa por `through` en la dirección `dir` (sale de fuera de la pantalla).
+## Con "chase" c (el yate): entra recto "enter" s, persigue al más cercano c s
+## (x duración) y sale recto (World._chase).
 func _line_body(w, through: Vector2, dir: Vector2, sp: float):
 	var start := through - dir * LINE_REACH
 	var life := LINE_REACH * 2.0 / maxf(1.0, sp)
+	var chase := chase_time(w)
+	if chase > 0.0:
+		life = g("enter", 2.0) + chase + LINE_REACH / maxf(1.0, sp)
 	var s = w.spawn_shot(self, start, dir * sp, damage(w), 9999, life, area(w), g("knockback"))
+	if chase > 0.0:
+		s.chase = true
+		s.enter = g("enter", 2.0)
+		s.chase_left = chase
 	if g("wake") > 0.0:
 		# estela de agua: frena (slow) a los que la pisan y se desvanece a los "wake" s
 		s.wake = w.spawn_wake(self, start, dir, g("wake"), 11.0 * area(w), g("slow", 0.4))

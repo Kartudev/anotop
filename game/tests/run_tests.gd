@@ -22,6 +22,9 @@ func _initialize() -> void:
 		test_weapon_kills(wid)
 	test_unique_mechanics()
 	test_new_mechanics()
+	test_yacht_phases()
+	test_borrowed_vote()
+	test_train_delays()
 	test_bounce()
 	test_chain()
 	test_boomerang()
@@ -307,6 +310,149 @@ func dmg_of(w: World, i: int) -> float:
 	return 1000.0 - w.e_hp[i]
 
 
+## El yate de un amigo (line + chase): entra recto 2 s, persigue al más cercano
+## 2 s (x duración) y sale recto de la pantalla.
+func test_yacht_phases() -> void:
+	var w := frozen_world("yate_de_un_amigo", [Vector2(0, 90)])
+	var wp: Weapon = w.weapons[0]
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	wp._cd = 999.0
+	check(w.shots.size() == 1, "yate: sale uno")
+	var s: World.Shot = w.shots[0]
+	check(s.chase and s.wake != null, "yate: persigue y deja estela")
+	check(is_equal_approx(s.speed, 150.0), "yate: va más lento que la planeadora (150 px/s, antes 360)")
+	var dir0 := s.vel.normalized()
+	run(w, 1.85)
+	check(World.chase_phase(s) == 1, "yate fase 1: a los 1,9 s aún entra")
+	check(s.vel.normalized().dot(dir0) > 0.9999, "yate fase 1: en línea recta")
+	check(s.pos.distance_to(w.ppos) < 330.0, "yate fase 1: al acabar ya está en pantalla (%.0f px)" % s.pos.distance_to(w.ppos))
+	# el rival se pone a un lado: en la fase 2 el yate gira a por él
+	w.e_pos[0] = s.pos + dir0.orthogonal() * 90.0
+	w._rebuild_grid()
+	run(w, 0.15)
+	check(World.chase_phase(s) == 2, "yate fase 2: a los 2 s empieza a perseguir")
+	run(w, 0.6)
+	check(absf(rad_to_deg(s.vel.angle_to(dir0))) > 30.0, "yate fase 2: gira hacia el rival (%.0f°)" % rad_to_deg(s.vel.angle_to(dir0)))
+	run(w, 1.15)
+	check(World.chase_phase(s) == 2, "yate fase 2: a los 3,75 s sigue persiguiendo")
+	run(w, 0.3)
+	check(World.chase_phase(s) == 3, "yate fase 3: a los 4,05 s ya no persigue")
+	var v3 := s.vel.normalized()
+	w.e_pos[0] = s.pos - v3.orthogonal() * 60.0
+	w._rebuild_grid()
+	run(w, 1.0)
+	check(s.vel.normalized().dot(v3) > 0.9999, "yate fase 3: sale en línea recta, sin perseguir")
+	run(w, Weapon.LINE_REACH / 150.0)
+	check(w.shots.is_empty(), "yate fase 3: sale de la pantalla y desaparece")
+	check(dmg_of(w, 0) > 0.0, "yate: arrolla al que persigue")
+	# la duración alarga la persecución
+	var w2 := frozen_world("yate_de_un_amigo", [Vector2(0, 90)])
+	w2.stats["duration"] = 1.5
+	w2.step(1.0 / 60.0, Vector2.ZERO)
+	var s2: World.Shot = w2.shots[0]
+	check(is_equal_approx(w2.weapons[0].chase_time(w2), 3.0) and absf(s2.chase_left - 3.0) < 0.02,
+		"yate: con duración x1,5 persigue 3 s (%.2f)" % s2.chase_left)
+	run(w2, 4.8)
+	check(World.chase_phase(s2) == 2, "yate: con más duración a los 4,8 s aún persigue")
+	run(w2, 0.4)
+	check(World.chase_phase(s2) == 3, "yate: y a los 5,2 s ya sale")
+
+
+## Préstame tu voto (nearest + charm): el que recibe la papeleta se pasa a tu
+## bando unos segundos, no te pega y embiste a los suyos.
+func test_borrowed_vote() -> void:
+	var w := frozen_world("prestame_tu_voto", [Vector2(45, 0), Vector2(150, 0)])
+	var wp: Weapon = w.weapons[0]
+	w.type_speed.fill(30.0)
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	wp._cd = 999.0
+	run(w, 0.4)
+	check(w.is_charmed(0) and not w.is_charmed(1), "charm: el más cercano te presta el voto")
+	var secs := wp.g("charm") * float(w.stats["duration"])
+	check(absf(w.e_charm[0] - w.time - secs) < 0.5, "charm: durante %.1f s" % secs)
+	var d0 := w.e_pos[0].distance_to(w.e_pos[1])
+	var hp1 := w.e_hp[1]
+	run(w, 2.0)
+	check(w.e_pos[0].distance_to(w.e_pos[1]) < d0, "charm: el convencido va a por los suyos")
+	check(w.e_hp[1] < hp1, "charm: y los embiste (%.0f de daño)" % (hp1 - w.e_hp[1]))
+	check(float(w.damage_dealt.get("prestame_tu_voto", 0.0)) > wp.damage(w), "charm: la embestida cuenta como daño del arma")
+	run(w, secs)
+	check(not w.is_charmed(0), "charm: al rato se le pasa")
+	# ya convencido no pega; sin convencer, sí
+	var w2 := frozen_world("prestame_tu_voto", [Vector2(8, 0)])
+	w2.weapons[0]._cd = 999.0
+	w2.charm_enemy(0, w2.weapons[0], 5.0)
+	w2.type_speed.fill(0.0)
+	run(w2, 0.5)
+	check(w2.snd_hurt == 0, "charm: el que te ha prestado el voto no te pega")
+	w2.e_charm[0] = 0.0
+	run(w2, 0.5)
+	check(w2.snd_hurt > 0, "charm: cuando se le pasa, vuelve a pegarte")
+	# los jefes no prestan el voto; al disparar se salta a los ya convencidos
+	var boss := -1
+	for t in w2.etypes.size():
+		if w2.etypes[t]["boss"]:
+			boss = w2.spawn_enemy(str(w2.etypes[t]["id"]), Vector2(30, 30))
+			break
+	check(boss >= 0 and not w2.charm_enemy(boss, w2.weapons[0], 5.0), "charm: los jefes no se dejan convencer")
+	var w3 := frozen_world("prestame_tu_voto", [Vector2(40, 0), Vector2(80, 0)])
+	w3.charm_enemy(0, w3.weapons[0], 9.0)
+	w3.step(1.0 / 60.0, Vector2.ZERO)
+	check(w3.shots.size() == 1 and w3.shots[0].vel.normalized().dot(Vector2.RIGHT) > 0.99, "charm: la papeleta va al siguiente sin convencer")
+
+
+## Trenes: uno cada 3 s; en cada salida, UNA tirada: 10 % +5 s, 25 % +3 s,
+## 65 % puntual (excluyentes). Con semilla fija la distribución sale así.
+func test_train_delays() -> void:
+	check(is_equal_approx(float(db.weapons["alta_velocidad"]["base"]["cooldown"]), 3.0), "trenes: recarga base 3 s")
+	var wp := Weapon.new(db.weapons["alta_velocidad"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261204
+	var n := 20000
+	var c := {0: 0, 3: 0, 5: 0}
+	for i in n:
+		var d := int(wp.roll_delay(rng))
+		if not c.has(d):
+			check(false, "trenes: el retraso es 0, 3 o 5 s (%d)" % d)
+		c[d] = int(c.get(d, 0)) + 1
+	var f0 := float(c[0]) / n
+	var f3 := float(c[3]) / n
+	var f5 := float(c[5]) / n
+	print("  retrasos (semilla fija, %d salidas): puntual %.3f · +3 s %.3f · +5 s %.3f" % [n, f0, f3, f5])
+	check(absf(f0 - 0.65) < 0.015 and absf(f3 - 0.25) < 0.015 and absf(f5 - 0.10) < 0.01,
+		"trenes: 65 %% puntual, 25 %% +3 s, 10 %% +5 s (%.3f / %.3f / %.3f)" % [f0, f3, f5])
+	# misma semilla, misma secuencia
+	var r1 := RandomNumberGenerator.new()
+	var r2 := RandomNumberGenerator.new()
+	r1.seed = 7
+	r2.seed = 7
+	var same := true
+	for i in 50:
+		same = same and wp.roll_delay(r1) == wp.roll_delay(r2)
+	check(same, "trenes: con la misma semilla, los mismos retrasos")
+	# en partida: el retraso se suma a la recarga y el aviso sale cuando tocaba el tren
+	var found := false
+	for sd in 60:
+		var w := still_world("alta_velocidad", [Vector2(60, 0)])
+		w.rng.seed = sd
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		var t: Weapon = w.weapons[0]
+		var cd := t.cooldown(w)
+		if t._cd < cd + 1.0:
+			check(t.late_msg == "", "trenes: puntual, sin aviso")
+			continue
+		found = true
+		check(absf(t._cd - cd - 3.0) < 0.05 or absf(t._cd - cd - 5.0) < 0.05, "trenes: el retraso se suma a la recarga (%.2f)" % t._cd)
+		run(w, cd - 0.1)
+		check(w.notes.is_empty(), "trenes: antes de la hora no hay aviso")
+		run(w, 0.2)
+		check(w.notes.size() == 1 and str(w.notes[0]["text"]).contains("min"), "trenes: a la hora del tren sale el aviso «Retraso»")
+		run(w, 2.5)
+		check(w.notes.is_empty(), "trenes: el aviso se va solo")
+		break
+	check(found, "trenes: con alguna semilla sale un retraso")
+
+
 ## Cada mecánica nueva hace lo que dice (una comprobación por interruptor o kind).
 func test_new_mechanics() -> void:
 	# teledirigido: dispara a la derecha y alcanza a uno que está fuera de la línea
@@ -525,13 +671,13 @@ func test_new_mechanics() -> void:
 		on_line = minf(on_line, w.e_pos[0].distance_to(q))
 	check(on_line < 4.0, "star: el rival acaba pegado a un trazo (%.1f px)" % on_line)
 	check(dmg_of(w, 0) > 0.0, "star: daña a lo largo de su forma")
-	# line + wake: la lancha deja una estela que frena y se desvanece
-	w = frozen_world("planeadora", [Vector2(60, 0)])
-	run(w, 1.6)
-	check(not w.wakes.is_empty() and w.wakes[0].pts.size() > 20, "wake: la planeadora deja estela")
+	# line + wake: el yate deja una estela que frena y se desvanece
+	w = frozen_world("yate_de_un_amigo", [Vector2(60, 0)])
+	run(w, 3.6)
+	check(not w.wakes.is_empty() and w.wakes[0].pts.size() > 20, "wake: el yate deja estela")
 	check(w.e_slow_until[0] > w.time and w.e_slow[0] >= 0.4, "wake: el que pisa la estela va más lento")
 	w.weapons[0]._cd = 999.0
-	run(w, 4.5)
+	run(w, 10.0)
 	check(w.wakes.is_empty(), "wake: la estela se desvanece al cabo de un rato")
 	# marca y detona
 	w = frozen_world("escrache", [Vector2(60, 0)])
@@ -1827,7 +1973,7 @@ func test_performance_new_mechanics() -> void:
 	for id in ["puertas_giratorias", "motosierra", "ni_si_ni_no", "obra_social", "colmena_del_barrio",
 			"comision_de_investigacion", "bendicion_de_neyantahu", "reenviado_muchas_veces", "superilla",
 			"cortina_de_humo", "zona_de_bajas_emisiones", "consejo_de_administracion", "cinco_dias_de_reflexion",
-			"bulo", "encuesta_de_cocina", "covadonga", "marea_violeta", "superilla_total", "sentada", "planeadora"]:
+			"bulo", "encuesta_de_cocina", "covadonga", "marea_violeta", "superilla_total", "sentada", "yate_de_un_amigo", "prestame_tu_voto"]:
 		var wp := w.add_weapon(id)
 		for k in 8:
 			wp.level_up()
@@ -2645,7 +2791,7 @@ func test_trait_duration() -> void:
 		check(is_equal_approx(s.life, 0.8), "los golpes del cielo no se alargan")
 	check(is_equal_approx(lives[0], 13.0) and is_equal_approx(lives[1], 10.0), "lo que deja Fumada en el suelo dura un 30 %% más (%.1f / %.1f)" % lives)
 	f.weapons.clear()
-	var orb: Weapon = Weapon.new(db.weapons["yate_de_un_amigo"])
+	var orb: Weapon = Weapon.new(db.weapons["geometria_variable"])
 	f.weapons.append(orb)
 	orb._cd = 0.0
 	orb.update(1.0 / 60.0, f)

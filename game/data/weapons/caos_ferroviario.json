@@ -9,6 +9,6 @@
   "sprite": "res://assets/sprites/weapons/tren_loco_oro.png",
   "car_sprite": "res://assets/sprites/weapons/tren_vagon_oro.png",
   "kind": "line",
-  "base": {"damage": 24, "cooldown": 2.8, "amount": 3, "speed": 220, "area": 1.4, "knockback": 80, "spread": 110, "cars": 4, "lay": 0.8, "crash": 0.5, "crash_radius": 70, "crash_damage": 2.5, "derail": 1},
+  "base": {"damage": 24, "cooldown": 1.6, "late_chance": 0.25, "late": 3, "late_big_chance": 0.1, "late_big": 5, "amount": 3, "speed": 220, "area": 1.4, "knockback": 80, "spread": 110, "cars": 4, "lay": 0.8, "crash": 0.5, "crash_radius": 70, "crash_damage": 2.5, "derail": 1},
   "levels": []
 }

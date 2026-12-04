@@ -42,7 +42,14 @@ GEOMETRIA = ["....k....", "...krk...", "..krkbk..", ".krk.kbk.", "krk...kbk", "k
 # --- Almendro Truñez Frijol
 YATE = [".....k........", ".....kk.......", "....kkkkk.....", "..kkwbwbwkk...", "kkwwwwwwwwwwkk", ".kwwwwwwwwwwk.",
         "..kbbbbbbbbk..", "...kkkkkkkk..."]
-PLANEADORA = ["....kkk.....", "...kSSSk....", "kkkkkkkkkkk.", "kssssssssssk", ".kkkkkkkkkk."]
+# El yate de un amigo (cruza y persigue; mira a la derecha): casco blanco con franja
+# azul, cabina con cristales oscuros, antena y banderín en la popa.
+YATE_AMIGO = ["............k.........", "...........kk.........", ".kk....kkkkkkkkk......",
+              ".krk..kwiwiwiwiwk.....", ".kk.kkkwwwwwwwwwkkk...", "..kkwwwiiwiiwiiwwwwkk.",
+              ".kwwwwwwwwwwwwwwwwwwwwk", "..kbbbbbbbbbbbbbbbbbbk.", "...kwwwwwwwwwwwwwwwkk..",
+              "....kkkkkkkkkkkkkkkk..."]
+# Préstame tu voto: sobre de papeleta con la solapa azul y una etiqueta de «préstamo».
+VOTO_PRESTADO = ["kkkkkkkkk", "kwbwwwbwk", "kwwbwbwwk", "kwwwbwwwk", "kwwwwwwhk", "kwwwwwhHk", "kkkkkkkkk"]
 FARDO = ["kkkkkkkk", "knnnsnnk", "knnnsnnk", "kssssssk", "knnnsnnk", "knnnsnnk", "kkkkkkkk"]
 RAYO = ["....kk...", "...kyk...", "..kyk....", ".kyyyyk..", "....kyk..", "...kyk...", "..kyk....", "..kk....."]
 RAYO2 = ["..kk..kk.", ".kyk.kyk.", "kyk.kyk..", "kyyykyyyk", "..kyk.kyk", ".kyk.kyk.", ".kk..kk.."]
@@ -169,7 +176,7 @@ WEAPONS = {
     "libro": LIBRO, "veleta": CAMBIO, "muro": MURO, "muro_oro": recolor(MURO, {"n": "y"}), "fango": FANGO,
     "falcon": FALCON, "paquete": PAQUETE, "geometria": GEOMETRIA,
     # Almendro Truñez Frijol
-    "yate": YATE, "yate_oro": recolor(YATE, {"w": "y", "b": "Y"}), "planeadora": PLANEADORA, "fardo": FARDO,
+    "yate": YATE, "yate_oro": recolor(YATE, {"w": "y", "b": "Y"}), "yate_amigo": YATE_AMIGO, "voto_prestado": VOTO_PRESTADO, "fardo": FARDO,
     "mayoria": RAYO, "mayoria_oro": RAYO2, "interrogante": INTERROGANTE, "camara": CAMARA,
     "lista": LISTA, "gaviota": GAVIOTA,
     # Sanvago Abrahamscal

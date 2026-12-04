@@ -32,6 +32,7 @@ const FLAG_NAMES := {
 	"aim": "apunta", "wall": "en muralla", "bombs": "bombardea", "derail": "cambia de vía", "cars": "con vagones que descarrilan", "grid": "en damero",
 	"swing": "va y viene", "heal": "te cura cerca", "contagion": "en cadena", "reflect": "devuelve el golpe",
 	"kill_bonus": "crece con las bajas", "wake": "deja estela que frena", "star": "en estrella", "hive": "levantan panales",
+	"charm": "se pasa a tu bando", "chase": "persigue un rato",
 }
 
 
@@ -82,6 +83,8 @@ const EXTRA_STATS := {
 	"kill_cap": ["Tope de bajas", "int"], "spread": ["Dispersión", "deg"], "width": ["Ancho", "px"],
 	"jump_range": ["Salto", "px"], "pull": ["Atracción", "int"], "rot_speed": ["Giro", "dec"],
 	"slow_time": ["Ralentiza", "s"], "ring_delay": ["Entre anillos", "s"], "lay": ["Aviso de vía", "s"], "crash_damage": ["Daño choque", "x"],
+	"charm": ["Voto prestado", "s"], "ram": ["Embestida", "x"], "chase": ["Persigue", "s"], "enter": ["Entra recto", "s"],
+	"late_chance": ["Prob. de retraso", "pct"], "late": ["Retraso", "s"], "late_big_chance": ["Prob. de incidencia", "pct"], "late_big": ["Incidencia", "s"],
 }
 
 

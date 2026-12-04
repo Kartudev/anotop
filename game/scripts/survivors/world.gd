@@ -62,6 +62,20 @@ const WAKE_TICK := 0.15
 const STAR_DRAW := 0.7
 const STAR_SPIN := 0.9
 const STAR_WIDTH := 7.0
+## Voto prestado: cada cuánto embiste el convencido al que toca, cuánto más
+## rápido va, a qué distancia de ti busca a quién embestir y entre cuántos.
+const CHARM_TICK := 0.5
+const CHARM_SPEED := 1.4
+const CHARM_SEEK := 170.0
+const CHARM_THREATS := 8
+## Rivales que puede embestir a la vez un convencido.
+const CHARM_HITS := 3
+## Yate (line + "chase"): lo que gira persiguiendo (rad/s) y cada cuánto vuelve a
+## arrollar al mismo rival mientras persigue.
+const CHASE_TURN := 3.2
+const CHASE_REHIT := 0.6
+## Avisos que flotan en el mapa (p. ej., «Retraso» de los trenes): tope.
+const MAX_NOTES := 6
 
 var db: GameData
 var rng := RandomNumberGenerator.new()
@@ -183,6 +197,17 @@ var e_mark := PackedFloat32Array()
 var e_markw := PackedInt32Array()
 var marks_active := 0
 var _detonate: Array = []  # [posición, índice de arma] por estallar
+## Votos prestados (nearest + "charm"): hasta cuándo va el enemigo de tu lado
+## (0 = no) y qué arma lo convenció (índice en `weapons`). Mientras, no te pega:
+## embiste a los suyos (ver _update_charmed). charm_until = el último que acaba
+## (si ya pasó, no se mira nada).
+var e_charm := PackedFloat32Array()
+var e_charmw := PackedInt32Array()
+var charm_until := 0.0
+var _charmed := PackedInt32Array()
+var _threats := PackedInt32Array()
+var _threats_frame := -1
+var _charm_t := 0.0
 ## Señuelos (kind "decoy") de este tick: posición y radio² de atracción.
 var _lures := PackedVector2Array()
 var _lure_r2 := PackedFloat32Array()
@@ -218,6 +243,9 @@ var g_pos := PackedVector2Array()
 var g_val := PackedInt32Array()
 var g_kind := PackedByteArray()
 var g_mag := PackedByteArray()
+
+# --- Avisos breves en el mapa: [{"pos", "text", "t", "t0"}] (como mucho MAX_NOTES)
+var notes: Array = []
 
 # --- Números de daño (anillo de MAX_NUMBERS)
 var n_pos := PackedVector2Array()
@@ -265,6 +293,12 @@ class Shot:
 	var target_uid := -1
 	var retarget := 0.0
 	var wake: Wake  # la estela que va dejando (lancha con "wake")
+	var charm := 0.0  # voto prestado: segundos que convence al que toca
+	## Yate (line + "chase"): entra recto `enter` s, persigue `chase_left` s y sale recto.
+	var chase := false
+	var enter := 0.0
+	var chase_left := 0.0
+	var rehit := 0.0
 
 
 ## Algo que está en el suelo un rato: charco, mina, golpe del cielo o anillo.
@@ -458,6 +492,10 @@ func step(dt: float, move: Vector2) -> void:
 		if n_t[i] > 0.0:
 			n_t[i] -= dt
 			n_pos[i].y -= 18.0 * dt
+	if not notes.is_empty():
+		for nt in notes:
+			nt["t"] -= dt
+		notes = notes.filter(func(nt): return nt["t"] > 0.0)
 	if hp <= 0.0 and not god and revivals_used < int(stats.get("revival", 0)):
 		revive()
 	if hp <= 0.0 and not god:
@@ -846,6 +884,8 @@ func spawn_enemy(type_id: String, pos: Vector2, hp_mult := 1.0, elite := false) 
 		e_mute_until.resize(cap)
 		e_mark.resize(cap)
 		e_markw.resize(cap)
+		e_charm.resize(cap)
+		e_charmw.resize(cap)
 	var el := _elite_cfg
 	if type_breakable[t] == 1:
 		hp_mult = 1.0
@@ -875,6 +915,8 @@ func spawn_enemy(type_id: String, pos: Vector2, hp_mult := 1.0, elite := false) 
 			weapons[e_markw[i]].live = maxi(0, weapons[e_markw[i]].live - 1)
 	e_mark[i] = 0.0
 	e_markw[i] = -1
+	e_charm[i] = 0.0
+	e_charmw[i] = -1
 	_uid += 1
 	e_uid[i] = _uid
 	if i == e_count:
@@ -1074,6 +1116,69 @@ func mark_enemy(i: int, wp: Weapon, secs: float) -> bool:
 ## Hace estallar las marcas que han vencido o cuyo enemigo ha caído. Con
 ## "contagion" la explosión marca a los de alrededor (reacción en cadena; el tope
 ## del arma la frena). Como mucho 64 estallidos por tick: el resto, al siguiente.
+## Convence a un enemigo durante `secs` s (los jefes y los rompibles, no). Uno
+## ya convencido renueva el tiempo si es mayor. Devuelve si lo ha convencido.
+func charm_enemy(i: int, wp: Weapon, secs: float) -> bool:
+	if i < 0 or i >= e_count or e_hp[i] <= 0.0:
+		return false
+	var t := e_type[i]
+	if type_breakable[t] == 1 or etypes[t]["boss"]:
+		return false
+	e_charm[i] = maxf(e_charm[i], time + secs)
+	e_charmw[i] = weapons.find(wp)
+	charm_until = maxf(charm_until, e_charm[i])
+	return true
+
+
+func is_charmed(i: int) -> bool:
+	return charm_until > time and e_charm[i] > time
+
+
+## A quién embiste un convencido: hace de escolta, así que va a por el más
+## cercano a él de los CHARM_THREATS rivales que más se te acercan (a CHARM_SEEK
+## px de ti o menos). La lista se hace una vez por tick. -1 si no hay nadie.
+func _charm_target(i: int) -> int:
+	if _threats_frame != _frame:
+		_threats_frame = _frame
+		_threats.clear()
+		for e in nearest_enemies(ppos, CHARM_THREATS * 2, CHARM_SEEK):
+			if e_charm[e] <= time and _threats.size() < CHARM_THREATS:
+				_threats.append(e)
+	var p := e_pos[i]
+	var best := -1
+	var best_d := INF
+	for e in _threats:
+		var dd := p.distance_squared_to(e_pos[e])
+		if dd < best_d:
+			best_d = dd
+			best = e
+	return best
+
+
+## Cada CHARM_TICK s, cada convencido embiste a los rivales que toca (como mucho
+## CHARM_HITS; daño del arma que lo convenció x "ram").
+func _update_charmed(dt: float) -> void:
+	_charm_t -= dt
+	if _charm_t > 0.0:
+		return
+	_charm_t = CHARM_TICK
+	for i in _charmed:
+		var wi := e_charmw[i]
+		if wi < 0 or wi >= weapons.size() or e_hp[i] <= 0.0:
+			continue
+		var wp := weapons[wi]
+		# embiste a los que toca (como mucho CHARM_HITS) y los aparta
+		var p := e_pos[i]
+		var n := 0
+		for e in enemies_in_circle(p, e_rad[i] + 5.0):
+			if e == i or e_charm[e] > time or type_breakable[e_type[e]] == 1:
+				continue
+			damage_enemy(e, wp.damage(self) * wp.g("ram", 1.0), wp.id, (e_pos[e] - p).normalized() * 60.0)
+			n += 1
+			if n >= CHARM_HITS:
+				break
+
+
 func _detonate_marks() -> void:
 	var n := 0
 	while not _detonate.is_empty() and n < 64:
@@ -1106,6 +1211,8 @@ func _update_enemies(dt: float) -> void:
 	var inv := 1.0 / CELL
 	var lures := _lures.size()
 	var marks := marks_active > 0
+	var charms := charm_until > time
+	_charmed.clear()
 	# querella: cada THORNS_TICK s, daño a todos los que te tocan (se aplica al final)
 	var thorn_now := false
 	if float(stats["thorns"]) > 0.0:
@@ -1147,7 +1254,17 @@ func _update_enemies(dt: float) -> void:
 		# señuelo cerca: va a por él en vez de a por el jugador
 		var go := to
 		var gd := d
-		for k in lures:
+		var charmed := charms and e_charm[i] > time
+		if charmed:
+			# voto prestado: va a por el rival más cercano (o se aleja de ti)
+			_charmed.append(i)
+			var t := _charm_target(i)
+			if t >= 0:
+				go = e_pos[t] - p
+				gd = go.length() / CHARM_SPEED
+			elif d < 40.0:
+				gd = 0.0  # nadie a quien embestir: se queda a tu lado
+		for k in (0 if charmed else lures):
 			var lt := _lures[k] - p
 			var ld2 := lt.length_squared()
 			if ld2 < _lure_r2[k]:
@@ -1195,7 +1312,7 @@ func _update_enemies(dt: float) -> void:
 			var pl := pd.length()
 			if pl < r:
 				p = ppos + (pd / pl if pl > 0.01 else Vector2.RIGHT) * r
-			if pl < r + 1.0:
+			if pl < r + 1.0 and not charmed:
 				if thorn_now and type_breakable[et] == 0:
 					_thorns.append(i)
 				var hurt := type_damage[et] * dmg_mult
@@ -1206,6 +1323,8 @@ func _update_enemies(dt: float) -> void:
 					contact_type = et
 					contact_i = i
 		e_pos[i] = p
+	if not _charmed.is_empty():
+		_update_charmed(dt)
 	if _thorns.size() > 0:
 		var td := float(stats["thorns"]) * might_now()
 		for e in _thorns:
@@ -1255,6 +1374,8 @@ func _compact_enemies() -> void:
 				e_mute_until[j] = e_mute_until[i]
 				e_mark[j] = e_mark[i]
 				e_markw[j] = e_markw[i]
+				e_charm[j] = e_charm[i]
+				e_charmw[j] = e_charmw[i]
 			j += 1
 	e_count = j
 
@@ -1376,9 +1497,47 @@ func spawn_shot(w: Weapon, pos: Vector2, vel: Vector2, damage: float, pierce: in
 	s.target_uid = -1
 	s.retarget = 0.0
 	s.wake = null
+	s.charm = w.g("charm") * float(stats["duration"]) if w.kind == "nearest" else 0.0
+	s.chase = false
+	s.enter = 0.0
+	s.chase_left = 0.0
+	s.rehit = 0.0
 	w.live += 1
 	shots.append(s)
 	return s
+
+
+## Fase de un yate (line + "chase"): 1 entra recto, 2 persigue, 3 sale recto.
+static func chase_phase(s: Shot) -> int:
+	if s.age < s.enter:
+		return 1
+	return 2 if s.chase_left > 0.0 else 3
+
+
+## Yate: tras `enter` s en línea recta, persigue al rival más cercano mientras
+## le quede `chase_left` (y vuelve a arrollar al mismo cada CHASE_REHIT s); al
+## acabar, sigue recto hasta salir de la pantalla.
+func _chase(s: Shot, dt: float) -> void:
+	if s.age < s.enter or s.chase_left <= 0.0:
+		return
+	s.chase_left -= dt
+	s.retarget -= dt
+	if s.retarget <= 0.0:
+		s.retarget = 0.2
+		s.target = nearest_in(s.pos, 260.0)
+		s.target_uid = e_uid[s.target] if s.target >= 0 else -1
+	var t := s.target
+	if t >= 0 and t < e_count and e_uid[t] == s.target_uid and e_hp[t] > 0.0:
+		var na := rotate_toward(s.vel.angle(), (e_pos[t] - s.pos).angle(), CHASE_TURN * dt)
+		s.vel = Vector2.RIGHT.rotated(na) * s.speed
+	s.rehit -= dt
+	if s.rehit <= 0.0:
+		s.rehit = CHASE_REHIT
+		s.hits.clear()
+	if s.chase_left <= 0.0:
+		# fase 3: recto hasta salir (lo justo para dejar atrás la pantalla)
+		s.life = Weapon.LINE_REACH / maxf(1.0, s.speed)
+		s.hits.clear()
 
 
 ## El enemigo vivo (no rompible) más cercano a `p` a `r` px o menos que no esté en
@@ -1469,6 +1628,8 @@ func _update_shots(dt: float) -> void:
 			if t >= 0 and t < e_count and e_uid[t] == s.target_uid and e_hp[t] > 0.0:
 				var na := rotate_toward(s.vel.angle(), (e_pos[t] - s.pos).angle(), s.homing * dt)
 				s.vel = Vector2.RIGHT.rotated(na) * s.speed
+		if s.chase:
+			_chase(s, dt)
 		if s.grow > 0.0:
 			# crece (y pega más) según avanza
 			var k := 1.0 + s.grow * clampf(s.age / s.life0, 0.0, 1.0)
@@ -1514,6 +1675,8 @@ func _update_shots(dt: float) -> void:
 				s.hits.append(e_uid[e])
 				var hit_at := e_pos[e]
 				damage_enemy(e, s.damage, s.weapon.id, s.vel.normalized() * s.kb)
+				if s.charm > 0.0 and e_hp[e] > 0.0:
+					charm_enemy(e, s.weapon, s.charm)
 				if s.explode > 0.0:
 					blast(hit_at, s.explode, s.damage * 0.6, s.weapon.id, s.kb)
 				if s.fork > 0:
@@ -2414,6 +2577,13 @@ func _update_gems(dt: float) -> void:
 				continue
 			g_pos[i] += to / d * minf(d, GEM_SPEED * (3.0 if g_mag[i] == 2 else 1.0) * dt)
 		i += 1
+
+
+## Aviso breve que flota en el mapa (solo visual), p. ej. «Retraso» de los trenes.
+func add_note(text: String, pos: Vector2, secs := 1.8) -> void:
+	if notes.size() >= MAX_NOTES:
+		notes.pop_front()
+	notes.append({"pos": pos, "text": text, "t": secs, "t0": secs})
 
 
 func _add_number(p: Vector2, v: float) -> void:

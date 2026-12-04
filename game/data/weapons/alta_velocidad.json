@@ -1,14 +1,14 @@
 {
   "id": "alta_velocidad",
   "name": "Alta velocidad",
-  "description": "Caen las vías y pasa un tren largo que arrolla. Si dos se cruzan, descarrilan y estallan.",
+  "description": "Caen las vías y pasa un tren largo que arrolla. Si dos se cruzan, descarrilan y estallan. Sale uno cada 3 s… salvo retraso.",
   "owner": "perro_farsez",
   "order": 2,
   "icon": "res://assets/sprites/weapons/tren.png",
   "sprite": "res://assets/sprites/weapons/tren_loco.png",
   "car_sprite": "res://assets/sprites/weapons/tren_vagon.png",
   "kind": "line",
-  "base": {"damage": 12, "cooldown": 4.2, "amount": 1, "speed": 190, "area": 1.2, "knockback": 70, "spread": 90, "cars": 1, "lay": 0.9, "crash": 0.3, "crash_radius": 56, "crash_damage": 2.5},
+  "base": {"damage": 12, "cooldown": 3.0, "late_chance": 0.25, "late": 3, "late_big_chance": 0.1, "late_big": 5, "amount": 1, "speed": 190, "area": 1.2, "knockback": 70, "spread": 90, "cars": 1, "lay": 0.9, "crash": 0.3, "crash_radius": 56, "crash_damage": 2.5},
   "levels": [
     {"cars": 1, "desc": "+1 vagón"},
     {"amount": 1, "desc": "+1 tren"},

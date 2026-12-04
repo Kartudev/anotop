@@ -85,6 +85,7 @@ func _draw() -> void:
 	_draw_trains(view)
 	_draw_fx()
 	_draw_numbers()
+	_draw_notes()
 	_draw_pointers()
 	if w.flash_t > 0.0:
 		draw_rect(view.grow(8), Color(1, 1, 1, clampf(w.flash_t * 2.5, 0.0, 0.75)))
@@ -443,7 +444,7 @@ func _draw_fx() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Estela de agua (planeadora), estrella (Bendición) y panal (colmena)
+# Estela de agua (yate), estrella (Bendición) y panal (colmena)
 # ---------------------------------------------------------------------------
 
 const C_WATER := Color(0.28, 0.6, 0.86)
@@ -461,7 +462,6 @@ func _draw_wakes(view: Rect2) -> void:
 		var n := wk.pts.size()
 		if n < 2:
 			continue
-		var nrm := Vector2(-wk.dir.y, wk.dir.x)
 		var left := PackedVector2Array()
 		var right := PackedVector2Array()
 		var inner_l := PackedVector2Array()
@@ -473,8 +473,15 @@ func _draw_wakes(view: Rect2) -> void:
 		var ripple_cols := PackedColorArray()
 		var dots: Array = []
 		var shift := int(w.time * 12.0) % 3
+		var nrm := Vector2.ZERO
+		var dir := wk.dir
 		for k in n:
 			var p := wk.pts[k]
+			# dirección local (el yate gira al perseguir)
+			var dv := wk.pts[mini(k + 1, n - 1)] - wk.pts[maxi(k - 1, 0)]
+			if dv.length_squared() > 0.01:
+				dir = dv.normalized()
+			nrm = Vector2(-dir.y, dir.x)
 			var age := w.time - wk.born[k]
 			var f := clampf(age / wk.life, 0.0, 1.0)
 			var alpha := (1.0 - f) * (1.0 - f * 0.4) * clampf(age / 0.08, 0.3, 1.0)
@@ -494,7 +501,7 @@ func _draw_wakes(view: Rect2) -> void:
 				for side in [-1.0, 1.0]:
 					var o: Vector2 = nrm * side
 					ripples.append(p + o * h * 0.55)
-					ripples.append(p + o * h * 0.95 - wk.dir * 5.0)
+					ripples.append(p + o * h * 0.95 - dir * 5.0)
 					ripple_cols.append(Color(C_FOAM, 0.55 * alpha))
 			# espuma revuelta detrás de la lancha
 			if age < 0.6 and k % 2 == 0:
@@ -513,7 +520,7 @@ func _draw_wakes(view: Rect2) -> void:
 			var head := wk.pts[n - 1]
 			for j in 7:
 				var spread := (2.0 + j * 1.6) * sin(w.time * 47.0 + j * 2.1)
-				var q := head - wk.dir * (j * 2.5) + nrm * spread
+				var q := head - dir * (j * 2.5) + nrm * spread
 				draw_rect(Rect2(q.floor(), Vector2(2, 2) if j % 3 else Vector2(1, 1)), Color(C_FOAM, 0.95 - j * 0.1))
 
 
@@ -758,6 +765,7 @@ func _draw_enemies(view: Rect2) -> void:
 	var frozen := w.freeze_t > 0.0
 	var px := w.ppos.x
 	var marks := w.marks_active > 0
+	var charms := w.charm_until > w.time
 	var n := 0
 	for i in w.e_count:
 		var p := w.e_pos[i]
@@ -778,7 +786,8 @@ func _draw_enemies(view: Rect2) -> void:
 		var frame := (anim + w.e_uid[i]) & 1
 		var sz := Vector2(fw, fh) * sc
 		var dst := Rect2((p - Vector2(sz.x * 0.5, sz.y - 6.0 * sc)).floor(), sz)
-		if px < p.x and w.type_breakable[t] == 0:  # mira hacia el jugador (el sprite mira a la derecha)
+		var charmed := charms and w.e_charm[i] > w.time
+		if charmed == (px < p.x) and w.type_breakable[t] == 0:  # mira hacia el jugador (el convencido, al revés)
 			# Ancho negativo = volteo en el sitio: Godot dibuja en la misma x.
 			dst.size.x = -sz.x
 		var mod := Color.WHITE
@@ -787,9 +796,18 @@ func _draw_enemies(view: Rect2) -> void:
 		elif frozen and w.type_breakable[t] == 0:
 			mod = Color(0.6, 0.8, 1.4)
 			frame = 0
+		elif charmed:
+			mod = Color(0.75, 1.0, 1.5)  # de tu lado: azulado
 		elif elite:
 			mod = Color(1.25, 1.1, 0.7)
 		draw_texture_rect_region(tex, dst, Rect2(frame * fw, 0, fw, fh), mod)
+		if charmed:
+			# papeleta prestada sobre la cabeza (parpadea el último segundo)
+			if w.e_charm[i] - w.time > 1.0 or int(w.time * 10.0) % 2 == 0:
+				var top := (p - Vector2(0, fh * sc - 2.0)).floor()
+				draw_rect(Rect2(top + Vector2(-3, -5), Vector2(7, 5)), UI.C_BORDER)
+				draw_rect(Rect2(top + Vector2(-2, -4), Vector2(5, 3)), Color("f4f0e0"))
+				draw_rect(Rect2(top + Vector2(0, -3), Vector2(1, 1)), Color("24448a"))
 		if marks and w.e_mark[i] > 0.0:
 			# marcado: diana roja que parpadea más deprisa al acercarse el estallido
 			var blink := w.e_mark[i] > 0.5 or int(w.time * 16.0) % 2 == 0
@@ -1036,6 +1054,21 @@ func _draw_numbers() -> void:
 			p -= Vector2(floorf(txt.length() * 5.0), 6)
 		draw_string(font, p + sh, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(UI.C_BORDER, a))
 		draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(1, 1, 1, a))
+
+
+## Avisos breves (World.add_note): letrero de papel que sube un poco y se apaga.
+func _draw_notes() -> void:
+	for nt in w.notes:
+		var t: float = nt["t"]
+		var t0: float = nt["t0"]
+		var a := clampf(t / 0.4, 0.0, 1.0) * clampf((t0 - t) / 0.12, 0.0, 1.0)
+		var txt: String = nt["text"]
+		var tw := _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT_SIZE).x
+		var p: Vector2 = (nt["pos"] as Vector2) - Vector2(0, (t0 - t) * 6.0)
+		var box := Rect2((p - Vector2(tw * 0.5 + 4.0, 9.0)).floor(), Vector2(tw + 8.0, 12.0))
+		draw_rect(box.grow(1), Color(UI.C_BORDER, a))
+		draw_rect(box, Color(Color("f4d03f"), a))
+		draw_string(_font, box.position + Vector2(4, 9), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT_SIZE, Color(UI.C_BORDER, a))
 
 
 ## Flecha en el borde de la pantalla hacia los objetos con "pointer" que no se ven.

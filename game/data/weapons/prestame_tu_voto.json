@@ -1,0 +1,19 @@
+{
+  "id": "prestame_tu_voto",
+  "name": "Préstame tu voto",
+  "description": "Le pides el voto al rival más cercano. Te lo presta unos segundos: se da la vuelta y embiste a los suyos. Luego, si te he visto no me acuerdo.",
+  "owner": "almendro_trunez_frijol",
+  "order": 1,
+  "icon": "res://assets/sprites/weapons/voto_prestado.png",
+  "sprite": "res://assets/sprites/weapons/voto_prestado.png",
+  "kind": "nearest",
+  "base": {"damage": 13, "cooldown": 1.1, "amount": 1, "speed": 210, "pierce": 2, "duration": 1.6, "area": 1.1, "knockback": 20, "spread": 12, "charm": 3.5, "ram": 0.8},
+  "levels": [
+    {"amount": 1, "desc": "+1 papeleta"},
+    {"damage": 5, "desc": "+5 daño (y embestida)"},
+    {"charm": 1.5, "desc": "Te prestan el voto 1,5 s más"},
+    {"amount": 1, "desc": "+1 papeleta"},
+    {"cooldown": -0.35, "damage": 5, "desc": "Lo pides más a menudo, +5 daño"}
+  ],
+  "evolution": {"with": "yate_de_un_amigo", "into": "crucero_por_las_rias"}
+}
