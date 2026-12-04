@@ -9,6 +9,8 @@ var chip := Color(0, 0, 0, 0)
 var row := HBoxContainer.new()
 var value_label: Label
 var tip_extra: Array = []
+## Si es válido, construye el tooltip entero (p. ej. una ficha de InfoCards).
+var tip: Callable
 
 
 func _init() -> void:
@@ -31,4 +33,6 @@ func set_tip(title: String, body: String) -> void:
 
 
 func _make_custom_tooltip(_for_text: String) -> Object:
+	if tip.is_valid():
+		return tip.call()
 	return UI.tooltip_panel(tip_title, tip_body, tip_extra)

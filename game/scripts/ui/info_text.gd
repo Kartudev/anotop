@@ -70,6 +70,21 @@ const WEAPON_STATS := [
 ]
 
 
+## Stats secundarias: no salen en las fichas, pero sí en el «antes » después»
+## de una subida de nivel cuando son lo que cambia. Una clave que no esté en
+## ninguna de las dos listas sale con su nombre tal cual.
+const EXTRA_STATS := {
+	"speed": ["Velocidad", "int"], "angle": ["Ángulo", "deg"], "knockback": ["Empuje", "int"],
+	"max_active": ["A la vez", "int"], "rate": ["Ritmo", "s"], "swing": ["Barrido", "deg"],
+	"muffle": ["Amortigua", "pct"], "reflect": ["Devuelve", "dec"], "homing": ["Persecución", "int"],
+	"crash": ["Choques", "pct"], "crash_radius": ["Radio choque", "px"], "tick": ["Cada", "s"],
+	"hit_interval": ["Entre golpes", "s"], "delay": ["Retardo", "s"], "falloff": ["Caída", "dec"],
+	"kill_cap": ["Tope de bajas", "int"], "spread": ["Dispersión", "deg"], "width": ["Ancho", "px"],
+	"jump_range": ["Salto", "px"], "pull": ["Atracción", "int"], "rot_speed": ["Giro", "dec"],
+	"slow_time": ["Ralentiza", "s"], "ring_delay": ["Entre anillos", "s"], "lay": ["Aviso de vía", "s"], "crash_damage": ["Daño choque", "x"],
+}
+
+
 static func is_common(d: Dictionary) -> bool:
 	return str(d.get("owner", "")) == "" or bool(d.get("common", false)) or str(d.get("pool", "")) == "common"
 
@@ -148,6 +163,8 @@ static func format_value(v: float, fmt: String) -> String:
 			return "%d px" % int(round(v))
 		"pct":
 			return "%d %%" % int(round(v * 100.0))
+		"deg":
+			return "%dº" % int(round(v))
 	return _dec(v)
 
 
@@ -279,6 +296,136 @@ static func _fusion_source(db: GameData, into: String) -> String:
 
 static func _wname(db: GameData, id: String) -> String:
 	return str(db.weapons.get(id, {}).get("name", id))
+
+
+# --- Opciones de subida de nivel: qué cambia y qué falta para las fusiones ---
+
+## Lo que lleva el jugador, para explicar una opción: {"character", "weapons":
+## {id: nivel} (fusiones incluidas), "passives": {id: nivel}, "stats"}.
+static func build_context(w: World) -> Dictionary:
+	var owned := {}
+	for wp in w.weapons:
+		owned[wp.id] = wp.level
+	return {"character": str(w.character.get("id", "")), "weapons": owned,
+		"passives": w.passives.duplicate(), "stats": w.stats.duplicate()}
+
+
+## Stats antes y después: [[nombre, antes, después]] (textos). `def_a` a nivel
+## `lv_a` → `def_b` a nivel `lv_b`; con def_a vacío (arma nueva) «antes» va "".
+## Mismas filas y formato que weapon_stats; una stat que aparece o desaparece
+## sale con "" en el otro lado.
+static func weapon_stat_diff(def_a: Dictionary, lv_a: int, def_b: Dictionary, lv_b: int, pstats: Dictionary = {}) -> Array:
+	var a := {}
+	if not def_a.is_empty():
+		for r in weapon_stats(def_a, maxi(1, lv_a), pstats):
+			a[r[0]] = r[1]
+	var b := {}
+	for r in weapon_stats(def_b, maxi(1, lv_b), pstats):
+		b[r[0]] = r[1]
+	var out: Array = []
+	for row in WEAPON_STATS:
+		var nm: String = row[1]
+		if (a.has(nm) or b.has(nm)) and not out.any(func(x): return x[0] == nm):
+			out.append([nm, str(a.get(nm, "")), str(b.get(nm, ""))])
+	# lo que cambia y no sale en la ficha (velocidad, ángulo, empuje...)
+	if not def_a.is_empty():
+		var va := weapon_values(def_a, maxi(1, lv_a))
+		var vb := weapon_values(def_b, maxi(1, lv_b))
+		var shown := WEAPON_STATS.map(func(r): return r[0])
+		for k in vb:
+			if k in shown or is_equal_approx(float(va.get(k, 0.0)), float(vb[k])):
+				continue
+			# interruptores que se encienden (0 → 1): ya salen en la mecánica
+			if is_zero_approx(float(va.get(k, 0.0))) and is_equal_approx(float(vb[k]), 1.0) and GameData.MECHANIC_FLAGS.values().any(func(l): return k in l):
+				continue
+			var ex: Array = EXTRA_STATS.get(k, [str(k).capitalize(), "dec"])
+			out.append([ex[0], format_value(float(va[k]), ex[1]) if va.has(k) else "", format_value(float(vb[k]), ex[1])])
+	return out
+
+
+## Qué hace una pasiva al pasar del nivel `lv_a` al `lv_b`: por cada stat
+## [nombre, lo que da antes, lo que da después, tu total antes, tu total después].
+## Los totales salen de `pstats` (stats actuales del jugador) o van "" sin ellas.
+static func passive_stat_diff(db: GameData, id: String, lv_a: int, lv_b: int, pstats: Dictionary = {}) -> Array:
+	var out: Array = []
+	var per: Dictionary = db.passives.get(id, {}).get("per_level", {})
+	for k in per:
+		var nm := str(db.stats.get(k, {}).get("name", k))
+		var step := float(per[k])
+		var ta := ""
+		var tb := ""
+		if pstats.has(k):
+			var now := float(pstats[k])
+			var after := now + step * (lv_b - lv_a)
+			if k == "cooldown":
+				after = maxf(0.2, after)
+			ta = db.format_stat(k, now)
+			tb = db.format_stat(k, after)
+		out.append([nm, db.format_stat(k, step * lv_a, true) if lv_a > 0 else "", db.format_stat(k, step * lv_b, true), ta, tb])
+	return out
+
+
+## La fusión `into` es del personaje (o común): la puede conseguir.
+static func _fusion_for(db: GameData, into: String, character_id: String) -> bool:
+	var o := str(db.weapons.get(into, {}).get("owner", ""))
+	return character_id == "" or o == "" or o == character_id or is_common(db.weapons.get(into, {}))
+
+
+## Llevas el arma `id` o ya la has fusionado (como World.has_line).
+static func _has_line(db: GameData, owned: Dictionary, id: String) -> bool:
+	if owned.has(id):
+		return true
+	var into := str(db.weapons.get(id, {}).get("evolution", {}).get("into", ""))
+	return into != "" and owned.has(into)
+
+
+## Fusiones y ultra en las que entra una opción (`kind` "weapon" o "passive",
+## al nivel `level` tras elegirla), con lo que tienes y lo que te falta.
+## ctx = build_context(). Devuelve [{"into": id, "name", "ultra": bool,
+## "parts": [[texto, lo tienes]], "ready": todo cumplido}]. Solo las fusiones
+## que puede conseguir el personaje.
+static func fusion_progress(db: GameData, kind: String, id: String, level: int, ctx: Dictionary) -> Array:
+	var cid := str(ctx.get("character", ""))
+	var owned: Dictionary = ctx.get("weapons", {}).duplicate()
+	var pas: Dictionary = ctx.get("passives", {}).duplicate()
+	# cuenta la opción como ya elegida
+	if kind == "passive":
+		pas[id] = maxi(level, int(pas.get(id, 0)))
+	else:
+		owned[id] = maxi(level, int(owned.get(id, 0)))
+	var out: Array = []
+	for r in fusion_recipes(db):
+		var mine: bool = (kind == "weapon" and (r["from"] == id or r["with"] == id)) or (kind == "passive" and r["passive"] == id)
+		if not mine or not _fusion_for(db, r["into"], cid) or owned.has(r["into"]):
+			continue
+		var parts: Array = []
+		var from_lv := int(owned.get(r["from"], 0))
+		var from_max := db.weapon_max_level(r["from"])
+		var t := "%s al máximo" % _wname(db, r["from"])
+		if from_lv > 0 and from_lv < from_max:
+			t += " (Nv %d/%d)" % [from_lv, from_max]
+		parts.append([t, from_lv >= from_max])
+		if r["with"] != "":
+			parts.append([_wname(db, r["with"]), _has_line(db, owned, r["with"])])
+		if r["passive"] != "":
+			parts.append(["%s (mejora)" % str(db.passives.get(r["passive"], {}).get("name", r["passive"])), int(pas.get(r["passive"], 0)) > 0])
+		out.append({"into": r["into"], "name": _wname(db, r["into"]), "ultra": false, "parts": parts,
+			"ready": parts.all(func(p): return p[1])})
+	if kind == "weapon":
+		for u in ultra_recipes(db):
+			if owned.has(u["id"]) or (cid != "" and u["owner"] != cid):
+				continue
+			if not (id in u["needs"] or _fusion_source(db, id) in u["needs"]):
+				continue
+			var done := 0
+			for n in u["needs"]:
+				var lv := int(owned.get(n, 0))
+				if (lv > 0 and lv >= db.weapon_max_level(n)) or (lv == 0 and _has_line(db, owned, n)):
+					done += 1
+			var req := int(u["requires"])
+			out.append({"into": u["id"], "name": _wname(db, u["id"]), "ultra": true,
+				"parts": [["%d/%d armas específicas al máximo" % [mini(done, req), req], done >= req]], "ready": done >= req})
+	return out
 
 
 ## Qué hay en el suelo cerca de `p` (coordenadas del mundo): un objeto del mapa

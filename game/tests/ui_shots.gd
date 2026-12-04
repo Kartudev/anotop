@@ -73,6 +73,61 @@ func _run() -> void:
 	await _shot("9_pausa_fusion", 5)
 	game.pause_panel._rows[game.pause_panel._rows.size() - 1].inspect.emit()
 	await _shot("10_pausa_pasiva", 5)
+	# subida de nivel con ficha de cada opción
+	game._toggle_pause()
+	game.world.add_xp(game.world.xp_next)
+	await _shot("11_nivel", 10)
+	var lp = game.level_panel
+	for i in range(1, lp._choices.size()):
+		lp._inspect(i)
+		await _shot("11_nivel_%d" % i, 5)
+	# opciones a mano: subida de un arma con fusión cerca, pasiva y fusión lista
+	var wd2 = game.world
+	var ch: Array = [
+		{"type": "weapon", "id": "alta_velocidad", "level": 4, "new": false, "name": "x", "desc": "x", "icon": ""},
+		{"type": "passive", "id": "megafono", "level": 3, "new": false, "name": "x", "desc": "x", "icon": ""},
+		{"type": "evolution", "id": "caos_ferroviario", "from": "alta_velocidad", "level": 1, "new": true, "name": "x", "desc": "x", "icon": ""},
+	]
+	for c in ch:
+		var d = wd2.db.weapons.get(c["id"], wd2.db.passives.get(c["id"], {}))
+		c["name"] = str(d.get("name", ""))
+		c["icon"] = str(d.get("icon", ""))
+		c["desc"] = str(d.get("description", ""))  # textos largos: dos líneas como mucho
+	lp.hide()
+	lp.open(5, ch)
+	for i in ch.size():
+		lp._inspect(i)
+		await _shot("12_opcion_%d" % i, 5)
+	# la rueda del ratón desplaza la ficha larga
+	lp._inspect(2)
+	await process_frame
+	var wh := InputEventMouseButton.new()
+	wh.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wh.pressed = true
+	wh.position = root.get_final_transform() * lp._detail.get_global_rect().get_center()
+	wh.global_position = wh.position
+	root.push_input(wh)
+	var wu := wh.duplicate()
+	wu.pressed = false
+	root.push_input(wu)
+	await _shot("12_opcion_2_rueda", 5)
+	print("rueda: scroll_vertical=", lp._detail.scroll_vertical, " max=", lp._detail.get_v_scroll_bar().max_value, " alto=", lp._detail.size.y)
+	# urna: ficha de la mejora al pasar el ratón
+	lp.hide()
+	game.world.pending_levels = 0
+	game.world.pending_chests = 1
+	game._next_modal()
+	var cp = game.chest_panel
+	cp._done()
+	await _shot("13_urna", 5)
+	if not cp._rows.is_empty():
+		var at: Vector2 = cp._rows[0].get_global_rect().get_center()
+		Input.warp_mouse(root.get_final_transform() * at)
+		var mm := InputEventMouseMotion.new()
+		mm.position = root.get_final_transform() * at
+		mm.global_position = mm.position
+		root.push_input(mm)
+		await _shot("13_urna_ficha", 90)
 	quit()
 
 

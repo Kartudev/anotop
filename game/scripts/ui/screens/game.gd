@@ -63,8 +63,10 @@ func _ready() -> void:
 	hud = Hud.new().setup(world)
 	layer.add_child(hud)
 	level_panel = LevelUpPanel.new()
+	level_panel.w = world
 	layer.add_child(level_panel)
 	chest_panel = ChestPanel.new()
+	chest_panel.w = world
 	layer.add_child(chest_panel)
 	pause_panel = PausePanel.new().setup(world)
 	layer.add_child(pause_panel)
@@ -96,6 +98,8 @@ func _ready() -> void:
 	Audio.stage_music(str(world.stage.get("id", "")))
 	var st: Dictionary = world.stage
 	hud.announce("%s · %s" % [st.get("subtitle", ""), st.get("name", "")])
+	for i in Session.dev_levels:
+		world.add_xp(world.xp_next)
 
 
 func _process(delta: float) -> void:

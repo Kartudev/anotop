@@ -55,6 +55,7 @@ func _initialize() -> void:
 	test_info_texts()
 	test_info_fusions()
 	test_ground_item_at()
+	test_choice_info()
 	test_settings_file()
 	test_audio_data()
 	test_world_sound_counters()
@@ -1823,6 +1824,78 @@ func test_ground_item_at() -> void:
 	# las papeletas (votos) no tienen ficha
 	w.drop_gem(w.ppos + Vector2(0, 150), 5, 0)
 	check(InfoText.ground_item_at(w, w.ppos + Vector2(0, 150), 7.0).is_empty(), "suelo: las papeletas no sacan ficha")
+
+
+## Ficha de las opciones de subida de nivel: qué cambia y qué falta para las fusiones.
+func test_choice_info() -> void:
+	# cada subida de nivel de cada arma enseña algo que cambia (antes » después)
+	for id in db.weapons:
+		var d: Dictionary = db.weapons[id]
+		if InfoText.is_fusion(d):
+			continue
+		for lv in range(2, db.weapon_max_level(id) + 1):
+			var diff := InfoText.weapon_stat_diff(d, lv - 1, d, lv)
+			check(diff.any(func(r): return r[1] != r[2] and r[2] != ""), "opción %s Nv %d: se ve qué cambia" % [id, lv])
+		var fresh := InfoText.weapon_stat_diff({}, 0, d, 1)
+		check(not fresh.is_empty() and fresh.all(func(r): return r[1] == ""), "opción %s nueva: stats sin «antes»" % id)
+	for pid in db.passives:
+		var pd := InfoText.passive_stat_diff(db, pid, 1, 2, {})
+		check(not pd.is_empty() and pd.all(func(r): return r[1] != r[2]), "opción pasiva %s: dice cuánto más da" % pid)
+	# una receta con compañera: lo que tienes y lo que falta
+	var rec: Dictionary = {}
+	for r in InfoText.fusion_recipes(db):
+		if r["with"] != "" and r["owner"] != "":
+			rec = r
+			break
+	check(not rec.is_empty(), "opción: hay alguna fusión con compañera")
+	if rec.is_empty():
+		return
+	var w := new_world(rec["owner"])
+	quiet(w)
+	w.weapons.clear()
+	var mx := db.weapon_max_level(rec["from"])
+	var wp := w.add_weapon(rec["from"])
+	while wp.level < mx - 1:
+		w.add_weapon(rec["from"])
+	var ctx := InfoText.build_context(w)
+	check(int(ctx["weapons"].get(rec["from"], 0)) == mx - 1, "opción: el contexto sabe tus armas y niveles")
+	var prog := InfoText.fusion_progress(db, "weapon", rec["from"], mx, ctx)
+	var it: Array = prog.filter(func(x): return x["into"] == rec["into"])
+	check(it.size() == 1, "opción %s: sale su fusión %s" % [rec["from"], rec["into"]])
+	if it.size() == 1:
+		check(it[0]["parts"][0][1], "opción: con esta subida el arma base queda al máximo")
+		check(not it[0]["parts"][1][1] and not it[0]["ready"], "opción: falta la compañera %s" % rec["with"])
+	# a un nivel menos aún le falta subirla
+	var prog2 := InfoText.fusion_progress(db, "weapon", rec["from"], mx - 1, ctx)
+	check(prog2.any(func(x): return x["into"] == rec["into"] and not x["parts"][0][1] and str(x["parts"][0][0]).contains("Nv")), "opción: dice a qué nivel va el arma base")
+	# la compañera nueva: la fusión ya tiene sus dos partes si la base está al máximo
+	w.add_weapon(rec["from"])
+	var prog3 := InfoText.fusion_progress(db, "weapon", rec["with"], 1, InfoText.build_context(w))
+	var it3: Array = prog3.filter(func(x): return x["into"] == rec["into"])
+	check(it3.size() == 1 and (it3[0]["ready"] or rec["passive"] != ""), "opción: con la compañera la fusión queda lista")
+	# la ultra: cuenta las armas específicas al máximo
+	var ul: Array = prog.filter(func(x): return x["ultra"])
+	if rec["from"] in db.own_weapons(rec["owner"]):
+		check(ul.size() == 1 and str(ul[0]["parts"][0][0]).contains("/%d" % db.ultra_requires(rec["owner"])), "opción: dice cuántas armas pide la ultra")
+	# las comunes no cuentan para la ultra
+	for cid in db.common_weapons():
+		check(not InfoText.fusion_progress(db, "weapon", cid, 1, ctx).any(func(x): return x["ultra"]), "opción: la común %s no cuenta para la ultra" % cid)
+	# la fusión que ya llevas no vuelve a salir
+	var ctx2 := InfoText.build_context(w)
+	ctx2["weapons"][rec["into"]] = 1
+	check(not InfoText.fusion_progress(db, "weapon", rec["with"], 1, ctx2).any(func(x): return x["into"] == rec["into"]), "opción: una fusión hecha no sale")
+	# pasivas que piden fusión
+	for r in InfoText.fusion_recipes(db):
+		if r["passive"] != "":
+			var pp := InfoText.fusion_progress(db, "passive", r["passive"], 1, {"character": str(db.weapons[r["into"]].get("owner", ""))})
+			check(pp.any(func(x): return x["into"] == r["into"] and not x["ready"]), "opción: la pasiva %s sabe que es para %s" % [r["passive"], r["into"]])
+	# cada opción real de una partida tiene con qué hacer su ficha
+	for c in w.build_choices():
+		var t := str(c["type"])
+		if t in ["weapon", "evolution", "ultra"]:
+			check(db.weapons.has(str(c["id"])), "opción: el arma %s existe" % c["id"])
+		elif t == "passive":
+			check(db.passives.has(str(c["id"])), "opción: la pasiva %s existe" % c["id"])
 
 
 func test_settings_file() -> void:
