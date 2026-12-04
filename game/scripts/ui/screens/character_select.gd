@@ -22,9 +22,7 @@ var _armed := false
 func _ready() -> void:
 	Audio.screen("select")
 	add_child(UI.background("res://assets/backgrounds/menu.png", 0.78))
-	var title := UI.styled("Elige candidato", "TitleLabel")
-	title.position = Vector2(LIST_X, UI.S2)
-	add_child(title)
+	UI.header(self, "Elige candidato", LIST_X)
 
 	var chars: Array = Database.data.character_list()
 	var prev: Button
@@ -36,6 +34,7 @@ func _ready() -> void:
 			prev.focus_neighbor_bottom = r.get_path()
 			r.focus_neighbor_top = prev.get_path()
 		prev = r
+	UI.enter(rows.values())
 
 	detail_root = Control.new()
 	detail_root.position = Vector2(DETAIL_X, 40)

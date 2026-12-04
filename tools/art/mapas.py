@@ -16,7 +16,7 @@ import random
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from generate import ASSETS, OUTLINE, Canvas, hexc, icon, shade  # noqa: E402
+from generate import prop_outline, ASSETS, OUTLINE, Canvas, hexc, icon, shade  # noqa: E402
 from survivors import chars_art, field_sprite  # noqa: E402
 
 # enemigos nuevos (pistas de vestuario para el chibi de 16x24)
@@ -149,21 +149,31 @@ def prop_furgoneta():
 # ---------------------------------------------------------------------------
 
 def garden_tile():
-    """Césped 64x64 con losas sueltas de piedra y alguna flor (encaja consigo mismo)."""
-    base = hexc("4a8a3a")
-    c = Canvas(64, 64, base)
+    """Césped de palacio 64x64 segado a franjas (dos tonos de 32 px), con matas y
+    alguna margarita; encaja consigo mismo y no forma cuadrícula de puntos."""
+    bands = [hexc("4a8a3a"), hexc("559a44")]
+    c = Canvas(64, 64)
+    for y in range(64):
+        c.rect(0, y, 63, y, bands[(y // 32) % 2])
     rnd = random.Random(23)
-    for _ in range(220):
+    for _ in range(260):
         x, y = rnd.randrange(64), rnd.randrange(64)
-        c.px(x, y, shade(base, rnd.choice([0.82, 0.9, 1.12, 1.2])))
-    stone = hexc("c8c0b0")
-    for x, y in [(6, 8), (18, 14), (30, 22), (44, 30), (54, 42), (40, 52)]:
-        t = shade(stone, rnd.choice([0.92, 1.0, 1.05]))
-        c.rect(x, y, x + 6, y + 4, t)
-        c.line(x, y + 4, x + 6, y + 4, shade(stone, 0.75))
-    for _ in range(6):
-        x, y = rnd.randrange(64), rnd.randrange(64)
-        c.px(x, y, hexc(rnd.choice(["f0f0e8", "f2c230", "d05070"])))
+        base = bands[(y // 32) % 2]
+        c.px(x, y, shade(base, rnd.choice([0.84, 0.9, 1.08])))
+    # matas: una «v» oscura de dos píxeles
+    for _ in range(14):
+        x, y = rnd.randrange(1, 63), rnd.randrange(1, 64)
+        d = shade(bands[(y // 32) % 2], 0.72)
+        c.px(x - 1, y - 1, d)
+        c.px(x, y, d)
+        c.px(x + 1, y - 1, d)
+    # margaritas y algún diente de león
+    for _ in range(5):
+        x, y = rnd.randrange(1, 63), rnd.randrange(1, 63)
+        petal = hexc(rnd.choice(["f0f0e8", "f0f0e8", "f2c230"]))
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            c.px(x + dx, y + dy, petal)
+        c.px(x, y, hexc("e8a020"))
     return c
 
 
@@ -256,22 +266,22 @@ def main():
     d2 = os.path.join(ASSETS, "stage", "campana")
     os.makedirs(d2, exist_ok=True)
     parquet_tile().save(os.path.join(d2, "suelo.png"))
-    prop_atril().save(os.path.join(d2, "atril.png"))
-    prop_globos().save(os.path.join(d2, "globos.png"))
-    prop_silla().save(os.path.join(d2, "silla.png"))
-    prop_altavoz().save(os.path.join(d2, "altavoz.png"))
-    prop_pancarta("c8283a", "f0e8d8").save(os.path.join(d2, "pancarta_roja.png"))
-    prop_pancarta("2a5ac0", "f2c230").save(os.path.join(d2, "pancarta_azul.png"))
-    prop_furgoneta().save(os.path.join(d2, "furgoneta.png"))
+    prop_outline(prop_atril()).save(os.path.join(d2, "atril.png"))
+    prop_outline(prop_globos()).save(os.path.join(d2, "globos.png"))
+    prop_outline(prop_silla()).save(os.path.join(d2, "silla.png"))
+    prop_outline(prop_altavoz()).save(os.path.join(d2, "altavoz.png"))
+    prop_outline(prop_pancarta("c8283a", "f0e8d8")).save(os.path.join(d2, "pancarta_roja.png"))
+    prop_outline(prop_pancarta("2a5ac0", "f2c230")).save(os.path.join(d2, "pancarta_azul.png"))
+    prop_outline(prop_furgoneta()).save(os.path.join(d2, "furgoneta.png"))
     d3 = os.path.join(ASSETS, "stage", "moncloa")
     os.makedirs(d3, exist_ok=True)
     garden_tile().save(os.path.join(d3, "suelo.png"))
-    prop_seto().save(os.path.join(d3, "seto.png"))
-    prop_fuente().save(os.path.join(d3, "fuente.png"))
-    prop_columna().save(os.path.join(d3, "columna.png"))
-    prop_macetero().save(os.path.join(d3, "macetero.png"))
-    prop_coche().save(os.path.join(d3, "coche_oficial.png"))
-    prop_farol().save(os.path.join(d3, "farol.png"))
+    prop_outline(prop_seto()).save(os.path.join(d3, "seto.png"))
+    prop_outline(prop_fuente()).save(os.path.join(d3, "fuente.png"))
+    prop_outline(prop_columna()).save(os.path.join(d3, "columna.png"))
+    prop_outline(prop_macetero()).save(os.path.join(d3, "macetero.png"))
+    prop_outline(prop_coche()).save(os.path.join(d3, "coche_oficial.png"))
+    prop_outline(prop_farol()).save(os.path.join(d3, "farol.png"))
     print("mapas:", len(FIELD_ENEMIES), "sprites de campo,", len(PICKUPS), "objetos,", len(ICONS9), "iconos, 2 fases")
 
 

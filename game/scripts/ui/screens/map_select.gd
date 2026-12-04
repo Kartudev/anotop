@@ -17,9 +17,7 @@ var go_btn: Button
 func _ready() -> void:
 	Audio.screen("select")
 	add_child(UI.background("res://assets/backgrounds/menu.png", 0.8))
-	var title := UI.styled("Elige mapa", "TitleLabel")
-	title.position = Vector2(UI.S4, UI.S2)
-	add_child(title)
+	UI.header(self, "Elige mapa")
 	add_child(_wallet())
 	var db: GameData = Database.data
 	var list: Array = db.stage_list()
@@ -33,6 +31,12 @@ func _ready() -> void:
 			prev.focus_neighbor_right = b.get_path()
 			b.focus_neighbor_left = prev.get_path()
 		prev = b
+	var tip := UI.styled("Ganar un mapa abre el siguiente. Los jefes sueltan comisiones para la tienda.", "DimLabel")
+	tip.position = Vector2(0, TOP + CARD_H + UI.S3)
+	tip.size = Vector2(640, 12)
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(tip)
+	UI.enter(cards.values())
 	var back := UI.button("Volver", func(): Session.goto(Session.SCENE_MENU), 80, "GhostButton")
 	back.position = Vector2(UI.S4, 334)
 	add_child(back)
@@ -97,11 +101,18 @@ func _card(db: GameData, st: Dictionary) -> Button:
 		view.add_child(img)
 	if not open:
 		view.modulate = Color(0.35, 0.32, 0.4)
-		var lock := UI.label("CERRADO", true, UI.C_TEXT)
+		# candado y sello de «cerrado» sobre la vista
+		var lock := HBoxContainer.new()
+		lock.alignment = BoxContainer.ALIGNMENT_CENTER
+		lock.add_theme_constant_override("separation", UI.S2)
 		lock.size = Vector2(view.size.x, 24)
-		lock.position = Vector2(0, 30)
-		lock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lock.position = Vector2(4, 32)
 		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lock.add_child(UI.image("res://assets/ui/candado.png", 2))
+		var stc := CenterContainer.new()
+		stc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stc.add_child(UI.stamp("CERRADO", Color("e04050")))
+		lock.add_child(stc)
 		b.add_child(lock)
 	var y := 94
 	var sub := UI.label(str(st.get("subtitle", "")), false, UI.C_DIM)

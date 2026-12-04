@@ -64,6 +64,7 @@ func _ready() -> void:
 	body.custom_minimum_size = Vector2(300, 0)
 	nv.add_child(body)
 
+	UI.enter(col.get_children() + [note], 0.05)
 	var help := UI.label("Moverse: WASD, flechas, mando o arrastrar el dedo · Las armas disparan solas · Esc: pausa", false, UI.C_DIM)
 	help.position = Vector2(UI.S4 + UI.S2, 340)
 	add_child(help)

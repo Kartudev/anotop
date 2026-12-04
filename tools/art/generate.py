@@ -1145,6 +1145,14 @@ def title_logo():
     return c
 
 
+def prop_outline(c, col=OUTLINE):
+    """Decorado con contorno de tinta como los sprites (1 px de margen alrededor)."""
+    o = Canvas(c.w + 2, c.h + 2)
+    o.img.paste(c.img, (1, 1))
+    o.outline(col)
+    return o
+
+
 def main():
     os.makedirs(ASSETS, exist_ok=True)
     fdir = os.path.join(ASSETS, "fonts")
@@ -1171,6 +1179,8 @@ def main():
     objetos.main()
     import mapas  # noqa: E402  (mapas 2 y 3, enemigos nuevos, comisión, iconos de la tienda)
     mapas.main()
+    import ui  # noqa: E402  (marcos 9-slice y candado de la interfaz)
+    ui.main()
     print("ok:", len(CHARACTERS), "personajes,", len(ENEMIES), "enemigos,", len(BACKGROUNDS), "fondos,", len(ICONS), "iconos")
 
 

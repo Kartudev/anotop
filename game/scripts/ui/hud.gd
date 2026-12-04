@@ -19,6 +19,7 @@ var _passive_row: HBoxContainer
 var _announce: Label
 var _announce_t := 0.0
 var _hint: Label
+var _hint_chip: Control
 var _build_sig := ""
 var _last := {}
 var _effects: Array = []  # [[efecto, HBoxContainer, Label]]
@@ -38,23 +39,16 @@ func setup(world: World) -> Hud:
 	_xp_fill = UI.rect(Vector2(1, 1), Vector2(0, 6), Color("4a8ae0"))
 	add_child(_xp_fill)
 	_lvl = UI.shadow_label("Nv 1", false, UI.C_GOLD)
-	_lvl.position = Vector2(UI.S2, 10)
-	add_child(_lvl)
+	add_child(_chip(_lvl, Vector2(UI.S2 - 3, 9)))
 	_clock = UI.shadow_label("00:00", true, UI.C_TEXT)
 	_clock.position = Vector2(0, 10)
 	_clock.size = Vector2(640, 24)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_clock)
 	_kills = UI.shadow_label("", false, UI.C_TEXT)
-	_kills.position = Vector2(400, 12)
-	_kills.size = Vector2(200, 12)
-	_kills.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	add_child(_kills)
+	add_child(_chip(_kills, Vector2(-32, 9), true))
 	# comisiones recogidas en la partida (se guardan al acabar)
 	_comm_row = HBoxContainer.new()
-	_comm_row.position = Vector2(370, 24)
-	_comm_row.size = Vector2(200, 12)
-	_comm_row.alignment = BoxContainer.ALIGNMENT_END
 	_comm_row.add_theme_constant_override("separation", 3)
 	_comm = UI.shadow_label("", false, UI.C_GOLD)
 	_comm_row.add_child(_comm)
@@ -63,8 +57,10 @@ func setup(world: World) -> Hud:
 			_comm_row.add_child(UI.image(str(p["sprite"]), 1))
 			_comm_row.tooltip_text = "%s
 %s" % [p["name"], p["description"]]
-	_comm_row.visible = w.boss_commissions > 0
-	add_child(_comm_row)
+	var comm_chip := _chip(_comm_row, Vector2(-32, 24), true)
+	comm_chip.tooltip_text = _comm_row.tooltip_text
+	comm_chip.visible = w.boss_commissions > 0
+	add_child(comm_chip)
 	var pause := UI.button("II", func(): pause_pressed.emit(), 24, "GhostButton")
 	pause.position = Vector2(640 - 28, 10)
 	pause.focus_mode = Control.FOCUS_NONE
@@ -80,7 +76,7 @@ func setup(world: World) -> Hud:
 	add_child(_passive_row)
 	# efectos con duración: un icono y los segundos que quedan, solo mientras duran
 	var fx := VBoxContainer.new()
-	fx.position = Vector2(640 - 64, 26)
+	fx.position = Vector2(640 - 64, 40)
 	fx.add_theme_constant_override("separation", 2)
 	add_child(fx)
 	# (uno por efecto en reflexión y aforamiento; uno por objeto en los "buff" y el cordón)
@@ -108,12 +104,41 @@ func setup(world: World) -> Hud:
 	_announce.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_announce.modulate.a = 0.0
 	add_child(_announce)
-	_hint = UI.shadow_label("Muévete con WASD, flechas, mando o arrastrando el dedo. Tus armas disparan solas. Esc: pausa.", false, UI.C_DIM)
-	_hint.position = Vector2(0, 336)
-	_hint.size = Vector2(640, 12)
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(_hint)
+	_hint = UI.shadow_label("Muévete con WASD, flechas, mando o arrastrando el dedo. Tus armas disparan solas. Esc: pausa.", false, UI.C_TEXT)
+	_hint_chip = _chip(_hint, Vector2(0, 334))
+	_hint_chip.anchor_left = 0.5
+	_hint_chip.anchor_right = 0.5
+	_hint_chip.offset_left = 0
+	_hint_chip.offset_right = 0
+	_hint_chip.offset_top = 334
+	_hint_chip.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	add_child(_hint_chip)
 	return self
+
+
+## Pastilla oscura semitransparente detrás de un texto del marcador, para que se
+## lea sobre cualquier suelo (adoquín, parqué o césped). `right`: pos.x es el
+## margen desde el borde derecho y la pastilla crece hacia la izquierda.
+func _chip(content: Control, pos: Vector2, right := false) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := UI.box(Color(UI.C_BG, 0.62), Color(UI.C_BORDER, 0.7), 1, 1)
+	sb.content_margin_left = 3
+	sb.content_margin_right = 3
+	sb.content_margin_top = 0
+	sb.content_margin_bottom = 0
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE if content.tooltip_text == "" else Control.MOUSE_FILTER_PASS
+	p.add_child(content)
+	if right:
+		p.anchor_left = 1.0
+		p.anchor_right = 1.0
+		p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		p.offset_right = pos.x
+		p.offset_left = pos.x
+		p.offset_top = pos.y
+	else:
+		p.position = pos
+	return p
 
 
 func announce(text: String) -> void:
@@ -132,7 +157,8 @@ func _process(delta: float) -> void:
 	if _announce_t > 0.0:
 		_announce_t -= delta
 		_announce.modulate.a = clampf(_announce_t, 0.0, 1.0)
-	_hint.modulate.a = clampf(8.0 - w.time, 0.0, 1.0)
+	_hint_chip.modulate.a = clampf(8.0 - w.time, 0.0, 1.0)
+	_hint_chip.visible = _hint_chip.modulate.a > 0.0
 	if w.commissions != _comm_n:
 		if _comm_n >= 0:
 			_comm_t = 1.2

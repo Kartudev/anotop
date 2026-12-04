@@ -3,7 +3,7 @@ extends Control
 ## bajas, votos), daño por arma y quién te tumbó. Otra vez / cambiar / menú.
 
 func _ready() -> void:
-	add_child(UI.background("res://assets/backgrounds/menu.png", 0.82))
+	add_child(UI.background("res://assets/backgrounds/menu.png", 0.86))
 	var db: GameData = Database.data
 	var r: Dictionary = Session.last_result
 	if r.is_empty():
@@ -14,19 +14,27 @@ func _ready() -> void:
 	else:
 		Audio.screen("menu")
 	var head := "¡Legislatura completa!" if r.get("victory", false) else ("Retirada a tiempo" if r.get("abandoned", false) else "Dimisión forzada")
-	var title := UI.styled(head, "TitleLabel")
-	title.position = Vector2(UI.S4 + UI.S2, UI.S4)
-	add_child(title)
+	UI.header(self, head)
 	var sub_text := "%s ha aguantado hasta el final." % ch["name"] if r.get("victory", false) else "%s deja la política... por ahora." % ch["name"]
 	var sub := UI.styled(sub_text, "DimLabel")
-	sub.position = Vector2(UI.S4 + UI.S2, 44)
+	sub.position = Vector2(UI.S4, 40)
 	add_child(sub)
+	# dos fichas: el candidato (números, comisiones, quién te tumbó) y el daño por arma
+	var left := UI.card_bg(Vector2(UI.S4, 56), Vector2(340, 270))
+	var right := UI.card_bg(Vector2(364, 56), Vector2(640 - 364 - UI.S4, 270))
+	add_child(left)
+	add_child(right)
 
 	# ficha del candidato + números grandes
 	var frame := UI.panel(Color(ch.get("color", "#444444")).darkened(0.3), UI.C_BORDER, 2)
 	frame.position = Vector2(UI.S4 + UI.S2, 68)
 	frame.add_child(UI.image(str(ch.get("portrait", "")), 2))
 	add_child(frame)
+	var stamp_txt := "REELEGIDO" if r.get("victory", false) else ("RETIRADO" if r.get("abandoned", false) else "CESADO")
+	var stamp := UI.stamp(stamp_txt, UI.C_BUFF if r.get("victory", false) else (UI.C_GOLD if r.get("abandoned", false) else Color("e04050")), true)
+	add_child(stamp)
+	# centrado en el pie del retrato (102 px de ancho con el marco)
+	stamp.position = Vector2(UI.S4 + UI.S2 + floorf((102 - stamp.get_combined_minimum_size().x) / 2.0), 138)
 	var t := int(r.get("time", 0))
 	var nums := [["Tiempo", "%02d:%02d" % [t / 60, t % 60]], ["Nivel", str(r.get("level", 1))],
 		["Bajas", str(r.get("kills", 0))], ["Votos", str(r.get("votes", 0))]]
@@ -58,7 +66,7 @@ func _ready() -> void:
 	var st: Dictionary = db.stages.get(str(r.get("stage", "")), {})
 	if not st.is_empty():
 		var sl := UI.styled("%s · %s" % [st.get("subtitle", ""), st.get("name", "")], "DimLabel")
-		sl.position = Vector2(372, UI.S4 + 6)
+		sl.position = Vector2(372, UI.S3 + 4)
 		sl.size = Vector2(640 - 372 - UI.S4, 12)
 		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		add_child(sl)
@@ -74,6 +82,8 @@ func _ready() -> void:
 	var dmg: Dictionary = r.get("damage", {})
 	var ids := dmg.keys()
 	ids.sort_custom(func(a, b): return int(dmg[a]) > int(dmg[b]))
+	if ids.is_empty():
+		col.add_child(UI.styled("Nada que declarar.", "DimLabel"))
 	for id in ids:
 		var wd: Dictionary = db.weapons.get(id, {})
 		var h := HBoxContainer.new()
@@ -91,30 +101,33 @@ func _ready() -> void:
 	var killer := str(r.get("killer", ""))
 	if not r.get("victory", false) and not r.get("abandoned", false) and db.enemies.has(killer):
 		var ed: Dictionary = db.enemies[killer]
+		add_child(UI.rect(Vector2(UI.S4 + UI.S2, 196), Vector2(340 - 2 * UI.S2, 1), Color(UI.C_GOLD, 0.35)))
 		var kl := UI.styled("Te tumbó", "HeadingLabel")
-		kl.position = Vector2(UI.S4 + UI.S2, 196)
+		kl.position = Vector2(UI.S4 + UI.S2, 200)
 		add_child(kl)
 		var kf := UI.panel(Color(UI.C_BG, 0.9), UI.C_BORDER, 2)
-		kf.position = Vector2(UI.S4 + UI.S2, 212)
+		kf.position = Vector2(UI.S4 + UI.S2, 216)
 		kf.add_child(UI.image(str(ed.get("portrait", "")), 1))
 		add_child(kf)
 		var kn := UI.label(str(ed["name"]), false, UI.C_TEXT)
-		kn.position = Vector2(76, 216)
+		kn.position = Vector2(80, 220)
 		add_child(kn)
 		var kd := UI.styled(str(ed.get("description", "")), "DimLabel", 240)
-		kd.position = Vector2(76, 230)
+		kd.position = Vector2(80, 234)
 		add_child(kd)
 
 	var again := UI.button("Otra vez", func(): Session.goto(Session.SCENE_GAME), 120, "PrimaryButton")
-	again.position = Vector2(640 - 120 - UI.S4, 320)
+	again.position = Vector2(640 - 120 - UI.S4, 334)
 	add_child(again)
 	var change := UI.button("Cambiar de candidato", func(): Session.goto(Session.SCENE_SELECT), 150)
-	change.position = Vector2(640 - 120 - UI.S4 - 150 - UI.S2, 320)
+	change.position = Vector2(640 - 120 - UI.S4 - 150 - UI.S2, 334)
 	add_child(change)
 	var menu := UI.button("Menú", func(): Session.goto(Session.SCENE_MENU), 80, "GhostButton")
-	menu.position = Vector2(UI.S4 + UI.S2, 320)
+	menu.position = Vector2(UI.S4, 334)
 	add_child(menu)
 	var shop := UI.button("Tienda", func(): Session.goto(Session.SCENE_SHOP), 80)
-	shop.position = Vector2(UI.S4 + UI.S2 + 88, 320)
+	shop.position = Vector2(UI.S4 + 88, 334)
 	add_child(shop)
 	again.grab_focus.call_deferred()
+	# el sello cae un instante después
+	UI.enter([null, null, null, null, stamp], 0.08, -4.0)

@@ -179,6 +179,20 @@ func box(bg: Color, border: Color = C_BORDER, bw := 1, margin := 4) -> StyleBoxF
 	return sb
 
 
+## Marco 9-slice de assets/ui/<name>.png (tools/art/ui.py) con los márgenes de
+## contenido de `like` (así nada cambia de tamaño). Sin la textura, `like`.
+func frame(name: String, like: StyleBox) -> StyleBox:
+	var t := tex("res://assets/ui/%s.png" % name)
+	if t == null:
+		return like
+	var sb := StyleBoxTexture.new()
+	sb.texture = t
+	sb.set_texture_margin_all(3)
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		sb.set_content_margin(side, like.get_content_margin(side))
+	return sb
+
+
 func _make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = font
@@ -196,23 +210,14 @@ func _make_theme() -> Theme:
 	bn.content_margin_right = 10
 	bn.border_width_bottom = 2
 	bn.border_color = C_BORDER
-	t.set_stylebox("normal", "Button", bn)
-	var bh := bn.duplicate()
-	bh.bg_color = Color("54486a")
-	bh.border_color = C_GOLD
-	t.set_stylebox("hover", "Button", bh)
-	var bp := bn.duplicate()
-	bp.bg_color = C_PANEL
-	bp.border_width_bottom = 1
-	bp.border_width_top = 2
-	bp.border_color = C_GOLD
-	t.set_stylebox("pressed", "Button", bp)
-	var bd := bn.duplicate()
-	bd.bg_color = Color("221a2c")
-	bd.border_color = Color("120d18")
-	t.set_stylebox("disabled", "Button", bd)
-	var bf := bn.duplicate()
-	bf.border_color = C_GOLD
+	# marcos 9-slice de assets/ui (tools/art/ui.py): canto de 2 px abajo, luz y sombra
+	t.set_stylebox("normal", "Button", frame("btn", bn))
+	t.set_stylebox("hover", "Button", frame("btn_hover", bn))
+	t.set_stylebox("pressed", "Button", frame("btn_pressed", bn))
+	t.set_stylebox("disabled", "Button", frame("btn_disabled", bn))
+	# el foco va encima del estado (normal/hover/pulsado): solo un filete dorado
+	var bf := box(Color(0, 0, 0, 0), C_GOLD, 1, 4)
+	bf.draw_center = false
 	t.set_stylebox("focus", "Button", bf)
 	# Botón principal (acción recomendada de la pantalla): tinta sobre dorado
 	t.set_type_variation("PrimaryButton", "Button")
@@ -221,23 +226,15 @@ func _make_theme() -> Theme:
 	t.set_color("font_pressed_color", "PrimaryButton", Color.BLACK)
 	t.set_color("font_focus_color", "PrimaryButton", C_INK)
 	t.set_color("font_disabled_color", "PrimaryButton", Color("8a7a50"))
-	var pn := bn.duplicate()
-	pn.bg_color = C_GOLD
-	pn.border_color = Color("7a5a10")
-	t.set_stylebox("normal", "PrimaryButton", pn)
-	var ph := pn.duplicate()
-	ph.bg_color = Color("ffe070")
-	ph.border_color = Color.WHITE
-	t.set_stylebox("hover", "PrimaryButton", ph)
-	var pp := bp.duplicate()
-	pp.bg_color = Color("c89a20")
-	pp.border_color = Color("7a5a10")
-	t.set_stylebox("pressed", "PrimaryButton", pp)
-	var pd := bd.duplicate()
+	t.set_stylebox("normal", "PrimaryButton", frame("btn_primary", bn))
+	t.set_stylebox("hover", "PrimaryButton", frame("btn_primary_hover", bn))
+	t.set_stylebox("pressed", "PrimaryButton", frame("btn_primary_pressed", bn))
+	var pd := bn.duplicate()
 	pd.bg_color = Color("4a4030")
+	pd.border_color = Color("120d18")
 	t.set_stylebox("disabled", "PrimaryButton", pd)
-	var pf := pn.duplicate()
-	pf.border_color = Color.WHITE
+	var pf := box(Color(0, 0, 0, 0), Color.WHITE, 1, 4)
+	pf.draw_center = false
 	t.set_stylebox("focus", "PrimaryButton", pf)
 	# Botón secundario: sin relleno, solo texto subrayado al pasar el ratón
 	t.set_type_variation("GhostButton", "Button")
@@ -254,10 +251,10 @@ func _make_theme() -> Theme:
 	t.set_stylebox("focus", "GhostButton", gh)
 	t.set_stylebox("disabled", "GhostButton", gn)
 	# --- Paneles
-	t.set_stylebox("panel", "PanelContainer", box(C_PANEL, C_BORDER, 1, 8))
-	t.set_stylebox("panel", "Panel", box(C_PANEL, C_BORDER, 1, 0))
+	t.set_stylebox("panel", "PanelContainer", frame("panel", box(C_PANEL, C_BORDER, 1, 8)))
+	t.set_stylebox("panel", "Panel", frame("panel", box(C_PANEL, C_BORDER, 1, 0)))
 	t.set_type_variation("PaperPanel", "PanelContainer")
-	t.set_stylebox("panel", "PaperPanel", box(C_PAPER, C_INK, 1, 8))
+	t.set_stylebox("panel", "PaperPanel", frame("paper", box(C_PAPER, C_INK, 1, 8)))
 	# --- Etiquetas con jerarquía: Title (x2, dorado), Heading (dorado), Dim (secundario)
 	t.set_type_variation("TitleLabel", "Label")
 	t.set_font("font", "TitleLabel", font_x2)
@@ -381,8 +378,68 @@ func background(path: String, dim := 0.0) -> Control:
 
 func panel(bg := C_PANEL, border := C_BORDER, margin := 8) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", box(bg, border, 1, margin))
+	var sb := box(bg, border, 1, margin)
+	# la ficha estándar lleva el marco con luz y sombra del tema
+	p.add_theme_stylebox_override("panel", frame("panel", sb) if bg == C_PANEL and border == C_BORDER else sb)
 	return p
+
+
+## Fondo de ficha (sin contenedor) en un rectángulo fijo, con el marco del tema.
+func card_bg(pos: Vector2, sz: Vector2, alpha := 0.94) -> Panel:
+	var p := Panel.new()
+	p.position = pos
+	p.size = sz
+	p.self_modulate = Color(1, 1, 1, alpha)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+## Cabecera de pantalla: título grande en (x, S2) y filete dorado con sombra
+## debajo (y = 34), igual en todas las pantallas.
+func header(parent: Node, text: String, x := S4) -> Label:
+	var t := styled(text, "TitleLabel")
+	t.position = Vector2(x, S2)
+	parent.add_child(t)
+	parent.add_child(rect(Vector2(x, 34), Vector2(640 - x - S4, 1), Color(C_GOLD, 0.7)))
+	parent.add_child(rect(Vector2(x + 1, 35), Vector2(640 - x - S4, 1), Color(C_BORDER, 0.8)))
+	return t
+
+
+## Sello de goma (fin de partida, mapas cerrados): texto en mayúsculas con
+## doble filete del color dado.
+func stamp(text: String, color: Color, big := false) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := box(Color(C_BG, 0.75), color, 2, 3)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	p.add_theme_stylebox_override("panel", sb)
+	p.add_child(label(text, big, color))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+## Entrada escalonada de una pantalla: cada nodo aparece con un fundido corto y,
+## si no está dentro de un contenedor, sube `rise` px hasta su sitio. Respeta
+## el modo de animación (sin animar = nada).
+func enter(nodes: Array, step := 0.04, rise := 6.0) -> void:
+	if anim_mode == 2:
+		return
+	for i in nodes.size():
+		var n: CanvasItem = nodes[i]
+		if n == null:
+			continue
+		n.modulate.a = 0.0
+		var tw := n.create_tween()
+		if i > 0:
+			tw.tween_interval(dur(step * i))
+		tw.tween_property(n, "modulate:a", 1.0, dur(0.16))
+		if n is Control and not (n.get_parent() is Container):
+			var c := n as Control
+			var y := c.position.y
+			c.position.y = y + rise
+			tw.parallel().tween_property(c, "position:y", y, dur(0.16)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func rect(pos: Vector2, sz: Vector2, color: Color) -> ColorRect:

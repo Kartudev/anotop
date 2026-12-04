@@ -21,11 +21,9 @@ var _msg_t := 0.0
 func _ready() -> void:
 	Audio.screen("menu")
 	add_child(UI.background("res://assets/backgrounds/menu.png", 0.82))
-	var title := UI.styled("Tienda de favores", "TitleLabel")
-	title.position = Vector2(UI.S4, UI.S2)
-	add_child(title)
+	UI.header(self, "Tienda de favores")
 	var sub := UI.styled("Mejoras para siempre. Se pagan con las comisiones que sueltan los jefes.", "DimLabel")
-	sub.position = Vector2(UI.S4, 34)
+	sub.position = Vector2(UI.S4, 38)
 	add_child(sub)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", UI.S1)
@@ -74,6 +72,7 @@ func _ready() -> void:
 	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_msg)
 	_refresh()
+	UI.enter(cards, 0.025)
 	if not cards.is_empty():
 		cards[0].grab_focus.call_deferred()
 

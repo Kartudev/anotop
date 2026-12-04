@@ -15,7 +15,7 @@ import random
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from generate import ASSETS, CHARACTERS, OUTLINE, PAL, SKIN, Canvas, hexc, icon, shade  # noqa: E402
+from generate import prop_outline, ASSETS, CHARACTERS, OUTLINE, PAL, SKIN, Canvas, hexc, icon, shade  # noqa: E402
 
 FW, FH = 16, 24  # fotograma de campo
 
@@ -342,13 +342,13 @@ def main():
         icon(rows).save(os.path.join(ASSETS, "icons", f"{iid}.png"))
     sdir = os.path.join(ASSETS, "stage", "calles")
     street_tile().save(os.path.join(sdir, "suelo.png"))
-    prop_farola().save(os.path.join(sdir, "farola.png"))
-    prop_banco().save(os.path.join(sdir, "banco.png"))
-    prop_urna().save(os.path.join(sdir, "urna.png"))
-    prop_cartel("c8283a").save(os.path.join(sdir, "cartel_rojo.png"))
-    prop_cartel("2a5ac0").save(os.path.join(sdir, "cartel_azul.png"))
-    prop_cartel("6a2a7a").save(os.path.join(sdir, "cartel_morado.png"))
-    prop_papelera().save(os.path.join(sdir, "papelera.png"))
+    prop_outline(prop_farola()).save(os.path.join(sdir, "farola.png"))
+    prop_outline(prop_banco()).save(os.path.join(sdir, "banco.png"))
+    prop_outline(prop_urna()).save(os.path.join(sdir, "urna.png"))
+    prop_outline(prop_cartel("c8283a")).save(os.path.join(sdir, "cartel_rojo.png"))
+    prop_outline(prop_cartel("2a5ac0")).save(os.path.join(sdir, "cartel_azul.png"))
+    prop_outline(prop_cartel("6a2a7a")).save(os.path.join(sdir, "cartel_morado.png"))
+    prop_outline(prop_papelera()).save(os.path.join(sdir, "papelera.png"))
     print("survivors:", len(CHARACTERS) + len(FIELD_ENEMIES), "sprites de campo,", len(PROJ), "proyectiles,",
           len(PICKUPS), "objetos,", len(ICONS9), "iconos, 1 fase")
 
