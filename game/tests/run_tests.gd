@@ -3302,7 +3302,9 @@ func test_changelog_menu(menu: Node) -> void:
 		return
 	check(panel.get("version_label").text == "v" + Changelog.current_version(), "menú: enseña la versión del juego (%s)" % panel.get("version_label").text)
 	var r := panel.get_global_rect()
-	check(Rect2(0, 0, 640, 360).encloses(r), "menú: el recuadro cabe en 640x360 (%s)" % r)
+	# el diseño de 640x360 va centrado en el lienzo (pantalla completa): se mide desde él
+	var frame := Rect2((menu as Control).get_global_rect().position, Vector2(640, 360))
+	check(frame.encloses(r), "menú: el recuadro cabe en el diseño de 640x360 (%s en %s)" % [r, frame])
 	for b in buttons:
 		check(not r.intersects(b.get_global_rect()), "menú: no tapa el botón «%s»" % b.text)
 	var sc: ScrollContainer = panel.get("scroll")

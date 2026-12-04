@@ -3,12 +3,14 @@
   "entries": [
     {
       "version": "0.11.0",
-      "date": "",
-      "pending": true,
-      "title": "En tramitación",
+      "date": "2026-12-04",
+      "title": "Mandato indefinido",
       "notes": [
+        "Ganar Las calles desbloquea el limit break: los rivales son un 50 % más duros, pero tus armas al nivel máximo siguen mejorando (daño, cadencia, área o más disparos).",
+        "Ganar Campaña desbloquea los huecos de arma restringidos: juega con menos armas y gana un 10 % más de votos por cada hueco que quites. Llenas antes tus armas y llegas antes al limit break.",
+        "Ganar La Moncloa desbloquea el modo ilimitado: sin límite de 10 minutos. A partir de ahí los rivales se crecen sin parar y los jefes vuelven cada 5 minutos.",
+        "Los tres modos se eligen en la pantalla de mapas y se pueden combinar.",
         "El juego ocupa toda la ventana, también en pantallas panorámicas y en el móvil.",
-        "Más cosas que desbloquear entre partida y partida.",
         "Notas de parche en el menú principal: ahora sabrás qué hemos cambiado antes de que salga en la prensa."
       ]
     },
