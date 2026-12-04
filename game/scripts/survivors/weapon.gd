@@ -11,7 +11,7 @@ extends RefCounted
 ## "line" cruza la pantalla en línea recta (trenes, caballería, el avión que
 ## bombardea); "screen" golpea a todo lo que hay en pantalla. "beam" es un láser
 ## (que barre, apunta o va y viene), "turret" planta torretas, "pet" suelta
-## aliados que persiguen, "vortex" un agujero que atrae, "mark" marca y detona,
+## aliados que persiguen (con "hive", además levantan panales), "vortex" un agujero que atrae, "mark" marca y detona,
 ## "trail" deja rastro al andar, "decoy" un señuelo que atrae a los rivales y
 ## "barrier" cargas que paran golpes. Regla: no hay dos armas con la misma
 ## mecánica (GameData.mechanic_signature).
@@ -62,6 +62,8 @@ var _side := 1.0
 var _last_drop := Vector2.INF
 ## screen + grid: qué casillas del tablero tocan esta vez (0/1)
 var parity := 0
+## Panales vivos (pet + hive): cuentan en `live` pero no son abejas.
+var hives := 0
 
 
 func _init(d: Dictionary) -> void:
@@ -155,6 +157,8 @@ func update(dt: float, w) -> void:
 			_tick(dt, w, _turret)
 		"pet":
 			_pet(w)
+			if g("hive") > 0.0:
+				_tick(dt, w, _hive)
 		"vortex":
 			_tick(dt, w, _vortex)
 		"mark":
@@ -582,6 +586,9 @@ func _line_body(w, through: Vector2, dir: Vector2, sp: float):
 	var start := through - dir * LINE_REACH
 	var life := LINE_REACH * 2.0 / maxf(1.0, sp)
 	var s = w.spawn_shot(self, start, dir * sp, damage(w), 9999, life, area(w), g("knockback"))
+	if g("wake") > 0.0:
+		# estela de agua: frena (slow) a los que la pisan y se desvanece a los "wake" s
+		s.wake = w.spawn_wake(self, start, dir, g("wake"), 11.0 * area(w), g("slow", 0.4))
 	var bombs := int(g("bombs"))
 	if bombs > 0:
 		# golpes a lo largo del tramo visible, en orden de paso
@@ -732,7 +739,7 @@ func _turret(w) -> void:
 ## px de ti como mucho) a `speed` px/s y muerden cada `hit_interval` s.
 func _pet(w) -> void:
 	var n := amount(w)
-	for i in maxi(0, n - live):
+	for i in maxi(0, n - (live - hives)):
 		var z = w.spawn_zone(self, World.Z_PET, w.ppos + Vector2.RIGHT.rotated(w.rng.randf() * TAU) * 10.0,
 			radius(w), 1.0e9)
 		z.seed = w.rng.randf() * TAU
@@ -750,6 +757,36 @@ func _vortex(w) -> void:
 		z.pull = g("pull", 60.0)
 		z.explode = g("explode") * float(w.stats["area"])
 		z.burst = g("burst", 4.0)
+		if g("star") > 0.0:
+			# estrella: se traza trazo a trazo, gira, atrae a sus trazos y daña a lo largo de ellos
+			z.star = true
+			z.seed = w.rng.randf() * TAU
+
+
+## Panales (pet + "hive" r): cada `cooldown` s el enjambre levanta un panal donde
+## está una abeja que persigue a alguien (o sobre un rival cercano). Crece celda
+## a celda durante `lay` s hasta r px; lo que queda dentro va pegado (slow) y
+## recibe daño cada `tick` s durante `duration` s. Al acabar revienta (daño x
+## `burst`). Como mucho `max_active` panales a la vez.
+func _hive(w) -> void:
+	if hives >= _cap():
+		return
+	var spots: Array[Vector2] = []
+	for z in w.zones:
+		if z.weapon == self and z.mode == World.Z_PET and z.target >= 0:
+			spots.append(z.pos)
+	var at: Vector2 = spots[w.rng.randi_range(0, spots.size() - 1)] if not spots.is_empty() else _target_spot(w, 200.0)
+	var r := g("hive") * float(w.stats["area"])
+	var lay := g("lay", 0.6)
+	hives += 1
+	var z = w.spawn_zone(self, World.Z_HIVE, at, r, lay + g("duration", 3.0))
+	z.lay = lay
+	z.t = lay * 0.5  # empieza a picar con medio panal hecho
+	z.tick = g("tick", 0.5)
+	z.slow = g("slow")
+	z.burst = g("burst", 3.0)
+	z.explode = r * 1.15
+	z.seed = w.rng.randf() * TAU
 
 
 ## Marcas: marca a `amount` rivales al azar a `range` px; a los `delay` s (o al

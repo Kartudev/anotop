@@ -1,0 +1,19 @@
+{
+  "id": "bendicion_de_neyantahu",
+  "name": "Bendición de Neyantahu",
+  "description": "Bendición de su gran aliado de fuera: una estrella azul y blanca que atrapa rivales y estalla.",
+  "owner": "sanvago_abrahamscal",
+  "order": 5,
+  "icon": "res://assets/sprites/weapons/estrella.png",
+  "sprite": "",
+  "kind": "vortex",
+  "colors": ["#1a4fc8", "#ffffff"],
+  "base": {"damage": 5, "cooldown": 4.5, "amount": 1, "duration": 2.8, "radius": 58, "pull": 60, "tick": 0.35, "explode": 50, "burst": 5, "star": 1, "max_active": 2, "area": 1.0, "knockback": 0},
+  "levels": [
+    {"damage": 3, "desc": "+3 daño"},
+    {"radius": 10, "desc": "Estrella más grande"},
+    {"explode": 12, "desc": "Traca final más sonada"},
+    {"amount": 1, "max_active": 1, "desc": "+1 estrella"},
+    {"cooldown": -1.2, "desc": "Bendición más a menudo"}
+  ]
+}

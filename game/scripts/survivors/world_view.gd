@@ -74,6 +74,7 @@ func _draw() -> void:
 	var view := Rect2(w.ppos - VIEW_HALF, VIEW_HALF * 2.0)
 	_draw_ground(view)
 	_draw_props(view)
+	_draw_wakes(view)
 	_draw_zones(view)
 	_draw_tracks(view)
 	_draw_gems(view)
@@ -338,6 +339,10 @@ func _draw_zones(view: Rect2) -> void:
 					draw_set_transform(z.pos + Vector2(0, bob), 0.0, Vector2(sx, 1.0))
 					draw_texture(tex, -tex.get_size() * 0.5)
 					draw_set_transform(Vector2.ZERO)
+			World.Z_VORTEX when z.star:
+				_draw_star(z)
+			World.Z_HIVE:
+				_draw_hive(z)
 			World.Z_VORTEX:
 				# remolino: espirales que giran hacia dentro
 				var vc := _colors_of(z.weapon, Color(0.25, 0.2, 0.4), Color(0.8, 0.7, 1.0))
@@ -418,6 +423,10 @@ func _draw_fx() -> void:
 				var r := f.pts[1].x * (1.2 - 0.4 * a)
 				draw_circle(f.pts[0], r, Color(1, 0.85, 0.4, 0.35 * a))
 				draw_arc(f.pts[0], r, 0.0, TAU, 24, Color(1, 1, 0.8, a), 2.0)
+			World.FX_STAR:
+				_draw_star_burst(f, a)
+			World.FX_HIVE:
+				_draw_hive_burst(f, a)
 			World.FX_EXPLO:
 				# bola de fuego (4 fotogramas) a la escala del radio, con onda y chispas
 				var r := f.pts[1].x
@@ -431,6 +440,316 @@ func _draw_fx() -> void:
 					var ang := f.pts[1].y * 40.0 + k * 0.785
 					var q: Vector2 = f.pts[0] + Vector2.RIGHT.rotated(ang) * r * (1.6 - a)
 					draw_rect(Rect2(q.floor(), Vector2(2, 2)), Color(1, 0.95, 0.5, a))
+
+
+# ---------------------------------------------------------------------------
+# Estela de agua (planeadora), estrella (Bendición) y panal (colmena)
+# ---------------------------------------------------------------------------
+
+const C_WATER := Color(0.28, 0.6, 0.86)
+const C_WATER_HI := Color(0.62, 0.9, 1.0)
+const C_FOAM := Color(0.96, 0.99, 1.0)
+
+
+## Estela de las lanchas: una lengua de agua que se abre en V detrás de la lancha,
+## con bordes de espuma que ondulan, ondas que se alejan del centro, espuma
+## revuelta junto a la popa y salpicaduras en la proa. Cada trozo se desvanece
+## al cumplir su vida (fundido).
+func _draw_wakes(view: Rect2) -> void:
+	var grow := view.grow(40)
+	for wk in w.wakes:
+		var n := wk.pts.size()
+		if n < 2:
+			continue
+		var nrm := Vector2(-wk.dir.y, wk.dir.x)
+		var left := PackedVector2Array()
+		var right := PackedVector2Array()
+		var inner_l := PackedVector2Array()
+		var inner_r := PackedVector2Array()
+		var cols := PackedColorArray()
+		var cols_in := PackedColorArray()
+		var foam_cols := PackedColorArray()
+		var ripples := PackedVector2Array()
+		var ripple_cols := PackedColorArray()
+		var dots: Array = []
+		var shift := int(w.time * 12.0) % 3
+		for k in n:
+			var p := wk.pts[k]
+			var age := w.time - wk.born[k]
+			var f := clampf(age / wk.life, 0.0, 1.0)
+			var alpha := (1.0 - f) * (1.0 - f * 0.4) * clampf(age / 0.08, 0.3, 1.0)
+			var h := wk.width * (0.35 + 0.8 * f)
+			var wob := sin(w.time * 9.0 + float(k) * 0.8) * 1.2
+			left.append(p + nrm * (h + wob))
+			right.append(p - nrm * (h - wob))
+			inner_l.append(p + nrm * h * 0.45)
+			inner_r.append(p - nrm * h * 0.45)
+			cols.append(Color(C_WATER, 0.42 * alpha))
+			cols_in.append(Color(C_WATER_HI, 0.3 * alpha))
+			foam_cols.append(Color(C_FOAM, 0.85 * alpha))
+			if not grow.has_point(p):
+				continue
+			# ondas en V que se alejan del centro según envejecen
+			if (k + shift) % 3 == 0 and f > 0.05:
+				for side in [-1.0, 1.0]:
+					var o: Vector2 = nrm * side
+					ripples.append(p + o * h * 0.55)
+					ripples.append(p + o * h * 0.95 - wk.dir * 5.0)
+					ripple_cols.append(Color(C_FOAM, 0.55 * alpha))
+			# espuma revuelta detrás de la lancha
+			if age < 0.6 and k % 2 == 0:
+				var j := sin(w.time * 31.0 + float(k) * 2.3)
+				dots.append([p + nrm * j * h * 0.6, Color(C_FOAM, 0.9 * (1.0 - age / 0.6))])
+		_strip(left, right, cols)
+		_strip(inner_l, inner_r, cols_in)
+		draw_polyline_colors(left, foam_cols, 2.0)
+		draw_polyline_colors(right, foam_cols, 2.0)
+		if not ripples.is_empty():
+			draw_multiline_colors(ripples, ripple_cols, 1.0)
+		for d in dots:
+			draw_rect(Rect2((d[0] as Vector2).floor(), Vector2(2, 2)), d[1])
+		if wk.open:
+			# salpicaduras en la proa
+			var head := wk.pts[n - 1]
+			for j in 7:
+				var spread := (2.0 + j * 1.6) * sin(w.time * 47.0 + j * 2.1)
+				var q := head - wk.dir * (j * 2.5) + nrm * spread
+				draw_rect(Rect2(q.floor(), Vector2(2, 2) if j % 3 else Vector2(1, 1)), Color(C_FOAM, 0.95 - j * 0.1))
+
+
+var _strip_idx := PackedInt32Array()
+
+
+## Tira de triángulos entre dos bordes de `n` puntos (sin triangular un polígono
+## en cada fotograma, que es caro): puntos [izquierda..., derecha...].
+func _strip(l: PackedVector2Array, r: PackedVector2Array, cols: PackedColorArray) -> void:
+	var n := l.size()
+	if _strip_idx.size() != (n - 1) * 6:
+		_strip_idx.resize((n - 1) * 6)
+		for k in n - 1:
+			var o := k * 6
+			_strip_idx[o] = k
+			_strip_idx[o + 1] = k + 1
+			_strip_idx[o + 2] = n + k
+			_strip_idx[o + 3] = n + k
+			_strip_idx[o + 4] = k + 1
+			_strip_idx[o + 5] = n + k + 1
+	var pts := l + r
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _strip_idx, pts, cols + cols)
+
+
+## Vértices de la estrella de seis puntas (0-2 y 3-5, los dos triángulos).
+func _star_pts(c: Vector2, r: float, ang: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k in 3:
+		out.append(c + Vector2.RIGHT.rotated(ang - PI * 0.5 + TAU * k / 3.0) * r)
+	for k in 3:
+		out.append(c + Vector2.RIGHT.rotated(ang + PI * 0.5 + TAU * k / 3.0) * r)
+	return out
+
+
+## Bendición de Neyantahu: disco blanco con dos franjas azules (bandera) y una
+## estrella azul de trazo blanco que se dibuja trazo a trazo con un destello en
+## la punta del lápiz; después gira y late, con chispas en las puntas.
+func _draw_star(z: World.Zone) -> void:
+	var sc := _colors_of(z.weapon, Color("1a4fc8"), Color.WHITE)
+	var blue: Color = sc[0]
+	var white: Color = sc[1]
+	var age: float = z.life0 - z.life
+	var fade := clampf(z.life / 0.3, 0.0, 1.0) * clampf(age / 0.15, 0.0, 1.0)
+	var r := w.star_radius(z)
+	var pts := w.star_points(z)
+	# fondo: la bandera en redondo
+	var rd := r * 1.12
+	draw_circle(z.pos, rd, Color(white, 0.16 * fade))
+	for sy in [-1.0, 1.0]:
+		var y0: float = sy * rd * 0.66
+		var hh := maxf(2.0, rd * 0.13)
+		var xh := sqrt(maxf(0.0, rd * rd - y0 * y0)) * 0.96
+		draw_rect(Rect2((z.pos + Vector2(-xh, y0 - hh * 0.5)).floor(), Vector2(xh * 2.0, hh).floor()), Color(blue, 0.32 * fade))
+	draw_arc(z.pos, rd, 0.0, TAU, 40, Color(blue, 0.35 * fade), 1.0)
+	# trazos: los completos y el que se está dibujando
+	var prog := clampf(age / World.STAR_DRAW, 0.0, 1.0) * 6.0
+	var full := int(prog)
+	var seg := PackedVector2Array()
+	for k in mini(full, 6):
+		seg.append(pts[World.STAR_SEG[k * 2]].floor())
+		seg.append(pts[World.STAR_SEG[k * 2 + 1]].floor())
+	var tip := Vector2.INF
+	if full < 6:
+		var a := pts[World.STAR_SEG[full * 2]]
+		var b := pts[World.STAR_SEG[full * 2 + 1]]
+		tip = a.lerp(b, prog - float(full))
+		seg.append(a.floor())
+		seg.append(tip.floor())
+	if seg.is_empty():
+		return
+	var pulse := 0.5 + 0.5 * sin(age * 7.0)
+	var wcols := PackedColorArray()
+	var bcols := PackedColorArray()
+	var hcols := PackedColorArray()
+	for k in seg.size() / 2:
+		wcols.append(Color(white, 0.95 * fade))
+		bcols.append(Color(blue, fade))
+		hcols.append(Color(Color("9ac0ff"), (0.35 + 0.5 * pulse) * fade))
+	draw_multiline_colors(seg, wcols, 6.0 + pulse)
+	draw_multiline_colors(seg, bcols, 4.0)
+	draw_multiline_colors(seg, hcols, 1.0)
+	if tip != Vector2.INF:
+		# la punta del lápiz: destello en cruz
+		var fl := 3.0 + 2.0 * float(int(w.time * 30.0) % 2)
+		draw_line(tip - Vector2(fl, 0), tip + Vector2(fl, 0), Color(white, fade), 1.0)
+		draw_line(tip - Vector2(0, fl), tip + Vector2(0, fl), Color(white, fade), 1.0)
+		draw_rect(Rect2((tip - Vector2(1, 1)).floor(), Vector2(3, 3)), Color(white, fade))
+	else:
+		# chispas que titilan en las seis puntas
+		for k in 6:
+			var tw := sin(w.time * 11.0 + k * 1.9)
+			if tw > 0.2:
+				var q := pts[k].floor()
+				var l := 1.0 + 3.0 * tw
+				draw_line(q - Vector2(l, 0), q + Vector2(l, 0), Color(white, fade), 1.0)
+				draw_line(q - Vector2(0, l), q + Vector2(0, l), Color(white, fade), 1.0)
+
+
+## Final de la Bendición: la estrella se ensancha y se desvanece con rayos.
+func _draw_star_burst(f: World.Fx, a: float) -> void:
+	var c: Vector2 = f.pts[0]
+	var r: float = f.pts[1].x
+	var ang: float = f.pts[2].x if f.pts.size() > 2 else 0.0
+	var p := 1.0 - a
+	draw_circle(c, r * (0.5 + p * 0.7), Color(1, 1, 1, 0.35 * a))
+	var pts := _star_pts(c, r * (0.7 + p * 0.8), ang + p * 1.2)
+	var seg := PackedVector2Array()
+	for k in 6:
+		seg.append(pts[World.STAR_SEG[k * 2]])
+		seg.append(pts[World.STAR_SEG[k * 2 + 1]])
+	draw_multiline(seg, Color(1, 1, 1, a), 5.0)
+	draw_multiline(seg, Color(Color("1a4fc8"), a), 3.0)
+	for k in 12:
+		var d := Vector2.RIGHT.rotated(ang + TAU * k / 12.0)
+		draw_line(c + d * r * (0.3 + p), c + d * r * (0.55 + p * 1.3), Color(1, 1, 1, a * 0.8), 1.0)
+
+
+var _hive_cache: Dictionary = {}  # radio (px) -> [[desplazamiento, orden 0..1]]
+
+
+## Celdas del panal dentro de `r` px, ordenadas del centro hacia fuera (en espiral).
+## Columnas cada 9 px y filas cada 9, las impares bajadas 5 (encaja la celda de 12x10).
+func _hive_cells(r: float) -> Array:
+	var key := int(r)
+	if _hive_cache.has(key):
+		return _hive_cache[key]
+	var cells: Array = []
+	var n := int(r / 9.0) + 1
+	for col in range(-n, n + 1):
+		for row in range(-n - 1, n + 2):
+			var off := Vector2(col * 9, row * 9 + (5 if absi(col) % 2 == 1 else 0))
+			if off.length() <= maxf(4.0, r - 4.0):
+				cells.append([off, off.length() + fposmod(off.angle(), TAU) * 0.4])
+	cells.sort_custom(func(x, y): return x[1] < y[1])
+	var out: Array = []
+	for i in cells.size():
+		out.append([cells[i][0], float(i) / float(maxi(1, cells.size() - 1))])
+	_hive_cache[key] = out
+	return out
+
+
+## La colmena del barrio: charco de miel, celdas que brotan una a una del centro
+## hacia fuera con un rebote, brillos que recorren el panal y un enjambre de
+## abejas que revolotea por encima.
+func _draw_hive(z: World.Zone) -> void:
+	var cell := _ztex(z.weapon)
+	var bee := _shot(z.weapon)
+	var age: float = z.life0 - z.life
+	var cells := _hive_cells(z.radius)
+	draw_circle(z.pos, z.r_now * 1.08, Color(1.0, 0.72, 0.15, 0.22))
+	if cell:
+		var half := (cell.get_size() * 0.5).floor()
+		for i in cells.size():
+			var off: Vector2 = cells[i][0]
+			var rank: float = cells[i][1]
+			var k := (age - z.lay * 0.9 * rank) / 0.16
+			if k <= 0.0:
+				continue
+			var glint := pow(maxf(0.0, sin(w.time * 3.0 - rank * 6.0 + z.seed)), 12.0)
+			var mod := Color(1.0 + 0.5 * glint, 1.0 + 0.4 * glint, 1.0 + 0.2 * glint)
+			var p := (z.pos + off).floor()
+			if k < 1.0:
+				# brota con un rebote (sale de la nada, se pasa y se asienta)
+				var u := k - 1.0
+				var s := 1.0 + 2.7 * u * u * u + 1.7 * u * u
+				draw_set_transform(p, 0.0, Vector2(s, s))
+				draw_texture(cell, -half, mod)
+				draw_set_transform(Vector2.ZERO)
+			else:
+				draw_texture(cell, p - half, mod)
+	if bee and age > z.lay * 0.4:
+		var nb := 3 + cells.size() / 10
+		var appear := clampf((age - z.lay * 0.4) / 0.4, 0.0, 1.0)
+		for b in nb:
+			var ph: float = z.seed + b * 2.39
+			var fx := 2.1 + 0.37 * b
+			var fy := 3.3 + 0.21 * b
+			var q: Vector2 = z.pos + Vector2(cos(w.time * fx + ph) * z.radius * 0.85,
+				sin(w.time * fy + ph * 1.3) * z.radius * 0.6 - 8.0) * appear
+			q.y += sin(w.time * 24.0 + b) * 1.5
+			var sx := -1.0 if -sin(w.time * fx + ph) < 0.0 else 1.0
+			draw_set_transform(q.floor(), 0.0, Vector2(sx, 1.0))
+			draw_texture(bee, -(bee.get_size() * 0.5).floor())
+			draw_set_transform(Vector2.ZERO)
+
+
+## El panal revienta: las celdas estallan del centro hacia fuera en salpicaduras
+## de miel con gotas y el enjambre sale disparado.
+func _draw_hive_burst(f: World.Fx, a: float) -> void:
+	var c: Vector2 = f.pts[0]
+	var r: float = f.pts[2].x if f.pts.size() > 2 else f.pts[1].x
+	var seed: float = f.pts[2].y if f.pts.size() > 2 else 0.0
+	var p := 1.0 - a
+	var cells := _hive_cells(r)
+	var cell := _hive_cell_tex()
+	var honey := Color(1.0, 0.78, 0.2)
+	draw_arc(c, r * (1.0 + p * 0.6), 0.0, TAU, 32, Color(1.0, 0.9, 0.4, 0.7 * a), 2.0)
+	for i in cells.size():
+		var off: Vector2 = cells[i][0]
+		var bt: float = cells[i][1] * 0.45
+		var q := (c + off).floor()
+		if p < bt:
+			if cell:
+				draw_texture(cell, q - (cell.get_size() * 0.5).floor())
+			continue
+		var t := clampf((p - bt) / 0.5, 0.0, 1.0)
+		draw_circle(q, 2.0 + 6.0 * t, Color(honey, 0.75 * (1.0 - t)))
+		var dir := off.normalized() if off.length() > 0.5 else Vector2.UP
+		for d in 2:
+			var dd := dir.rotated((d - 0.5) * 0.9)
+			var g := q + dd * (4.0 + 12.0 * t) + Vector2(0, 14.0 * t * t)
+			draw_rect(Rect2(g.floor(), Vector2(2, 2)), Color(honey.darkened(0.15), 1.0 - t))
+	var bee := _bee_tex()
+	if bee:
+		for b in 8:
+			var d := Vector2.RIGHT.rotated(seed + TAU * b / 8.0)
+			var q := c + d * r * (0.3 + p * 1.8) + Vector2(0, sin(p * 20.0 + b) * 3.0)
+			draw_set_transform(q.floor(), 0.0, Vector2(-1.0 if d.x < 0.0 else 1.0, 1.0))
+			draw_texture(bee, -(bee.get_size() * 0.5).floor(), Color(1, 1, 1, a))
+			draw_set_transform(Vector2.ZERO)
+
+
+var _cell_tex: Texture2D
+var _bee: Texture2D
+
+
+func _hive_cell_tex() -> Texture2D:
+	if _cell_tex == null:
+		_cell_tex = load("res://assets/sprites/weapons/panal_celda.png")
+	return _cell_tex
+
+
+func _bee_tex() -> Texture2D:
+	if _bee == null:
+		_bee = load("res://assets/sprites/weapons/abeja.png")
+	return _bee
 
 
 func _draw_enemies(view: Rect2) -> void:

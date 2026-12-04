@@ -24,7 +24,7 @@ const WEAPON_KEYS := ["damage", "cooldown", "amount", "speed", "pierce", "durati
 	"aim", "wall", "wall_gap", "crash", "crash_radius", "crash_damage", "bombs", "slow_time",
 	"homing", "fork", "pause", "explode", "grow", "walls", "spiral", "kill_bonus", "kill_cap",
 	"leech", "repel", "alternate", "storm", "cluster", "derail", "persist", "remote", "grid",
-	"expand", "swing", "width", "rate", "heal", "contagion", "pull", "reflect", "gap", "cars", "lay"]
+	"expand", "swing", "width", "rate", "heal", "contagion", "pull", "reflect", "gap", "cars", "lay", "wake", "star", "hive"]
 
 ## REGLA: no hay dos armas con la misma mecánica. La mecánica de un arma es su
 ## "kind" más los interruptores de comportamiento de MECHANIC_FLAGS que lleva
@@ -47,12 +47,12 @@ const MECHANIC_FLAGS := {
 	"mine": ["child", "persist"],
 	"strike": ["cluster"],
 	"nova": ["shield", "remote"],
-	"line": ["cars", "crash", "aim", "wall", "bombs", "derail"],
+	"line": ["cars", "crash", "aim", "wall", "bombs", "derail", "wake"],
 	"screen": ["grid"],
 	"beam": ["aim", "swing"],
 	"turret": PROJECTILE_FLAGS + ["heal"],
-	"pet": [],
-	"vortex": ["explode"],
+	"pet": ["hive"],
+	"vortex": ["explode", "star"],
 	"mark": ["contagion"],
 	"trail": [],
 	"decoy": ["explode"],

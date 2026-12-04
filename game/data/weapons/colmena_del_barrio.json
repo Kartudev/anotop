@@ -1,0 +1,19 @@
+{
+  "id": "colmena_del_barrio",
+  "name": "La colmena del barrio",
+  "description": "Vuelve el disfraz de abeja: el enjambre levanta panales que dejan pegados a los rivales y revientan.",
+  "owner": "fumada_colgau",
+  "order": 7,
+  "icon": "res://assets/sprites/weapons/panal.png",
+  "sprite": "res://assets/sprites/weapons/abeja.png",
+  "zone_sprite": "res://assets/sprites/weapons/panal_celda.png",
+  "kind": "pet",
+  "base": {"damage": 6, "cooldown": 3.4, "amount": 2, "speed": 130, "range": 150, "radius": 8, "hit_interval": 0.5, "hive": 30, "lay": 0.7, "duration": 2.6, "tick": 0.5, "slow": 0.7, "burst": 3, "max_active": 1, "area": 1.0, "knockback": 10},
+  "levels": [
+    {"amount": 1, "max_active": 1, "desc": "+1 abeja, +1 panal a la vez"},
+    {"damage": 3, "desc": "+3 daño"},
+    {"hive": 8, "desc": "Panales más grandes"},
+    {"amount": 1, "burst": 1.5, "desc": "+1 abeja, revientan más fuerte"},
+    {"cooldown": -0.9, "damage": 2, "desc": "Más panales, +2 daño"}
+  ]
+}

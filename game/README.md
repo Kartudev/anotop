@@ -96,12 +96,12 @@ Los objetos del mapa van en los mismos arrays que las papeletas (`g_kind` 0 = vo
 | `mine` | Minas que dejas a tu paso y estallan cuando las pisa un enemigo (o que se quedan y se rearman). |
 | `strike` | Golpes desde el cielo sobre enemigos al azar, con sombra de aviso (o en racimo). |
 | `nova` | Anillos que crecen desde ti (o entre los rivales) y golpean una vez a cada enemigo. |
-| `line` | Cuerpos que cruzan la pantalla en línea recta y lo atraviesan todo (caballos, lanchas, el avión). Con `cars`, trenes de varios coches por vías que caen del cielo antes de que pasen; si dos se tocan, los vagones descarrilan, rebotan y estallan. |
+| `line` | Cuerpos que cruzan la pantalla en línea recta y lo atraviesan todo (caballos, lanchas, el avión). Con `cars`, trenes de varios coches por vías que caen del cielo antes de que pasen; si dos se tocan, los vagones descarrilan, rebotan y estallan. Con `wake`, dejan una estela de agua que frena y se desvanece. |
 | `screen` | Golpea a todos los enemigos en pantalla cada `cooldown` s (o a medio damero). Solo las ultras. |
 | `beam` | Láseres desde ti que barren girando, apuntan al más cercano o van y vienen. |
 | `turret` | Torretas que plantas y disparan solas (una cura). |
-| `pet` | Aliados que persiguen al rival más cercano y le muerden. |
-| `vortex` | Remolinos que atraen a los rivales a un punto y los dañan (y pueden estallar al final). |
+| `pet` | Aliados que persiguen al rival más cercano y le muerden. Con `hive`, además levantan panales que pegan a los rivales y revientan. |
+| `vortex` | Remolinos que atraen a los rivales a un punto y los dañan (y pueden estallar al final). Con `star`, una estrella de seis puntas que se traza, atrae a sus trazos y daña a lo largo de ellos. |
 | `mark` | Marca rivales que estallan al rato o al caer (y la marca puede contagiarse). |
 | `trail` | Rastro que daña por donde andas: quieto no hace nada. |
 | `decoy` | Señuelos a los que van los rivales en vez de a ti (y pueden estallar). |
@@ -174,7 +174,7 @@ Todo es sátira con apodos sobre posiciones y temas públicos; ningún nombre re
 | Arma | Mecánica | Parodia de | Inspiración |
 |---|---|---|---|
 | El yate de un amigo (inicial) | órbita (`orbit`) | la foto en el yate de un amigo | órbita (Vampire Survivors: King Bible) |
-| Planeadora | cruza la pantalla (`line`) | las planeadoras de las rías | cruza la pantalla en línea (idea habitual del género) |
+| Planeadora | cruza la pantalla · deja estela que frena (`line+wake`) | las narcolanchas de las rías | cruza la pantalla en línea (idea habitual del género) con estela de agua que frena (propia) |
 | Sobres en B | minas (`mine`) | la caja B de su partido | minas (Brotato: Landmines) |
 | Alijo | golpes desde el cielo (`strike`) | los alijos de las rías | golpe del cielo con aviso previo (idea habitual del género) |
 | Mayoría absoluta | rayo encadenado (`chain`) | sus mayorías absolutas en casa | rayo encadenado (idea habitual del género) |
@@ -198,14 +198,14 @@ Todo es sátira con apodos sobre posiciones y temas públicos; ningún nombre re
 | Reconquista | cruza la pantalla · apunta (`line+aim`) | el vídeo a caballo y la «reconquista» | carga desde detrás de ti (propia) |
 | Encierro | en direcciones al azar (`random`) | la defensa de los toros | disparos al azar en parábola (Vampire Survivors: Axe) |
 | Cierre de chiringuitos | señuelo · estalla (`decoy+explode`) | «cerrar chiringuitos» (que conoce por dentro) | señuelo que estalla (idea habitual del género) |
-| Internacional patriota | agujero que atrae · estalla (`vortex+explode`) | las cumbres de nacionalistas de varios países | vórtice que atrae y estalla (idea habitual del género) |
+| Bendición de Neyantahu | agujero que atrae · estalla · en estrella (`vortex+explode+star`) | su alineamiento con el gobierno de su aliado de Oriente Próximo (la estrella, con los colores de esa bandera) | estrella que se traza, atrae a sus trazos y estalla (propia) |
 | Apoyo incondicional | aura · te cura (`aura+leech`) | su apoyo sin matices a un gobierno extranjero | aura que roba vida (idea habitual del género) |
 | Nómina pública | órbita · crece con las bajas (`orbit+kill_bonus`) | no haber cotizado fuera de la política | arma que escala con las bajas (idea habitual del género) |
 | Motosierra importada | láser · apunta (`beam+aim`) | la motosierra del amigo argentino | láser que apunta al más cercano (idea habitual del género) |
 
 | Arma al máximo | + Compañera | → Fusión | Mecánica | Qué hace |
 |---|---|---|---|---|
-| Gorras de importación | Internacional patriota | **Toma de posesión** | al más cercano · estalla (`nearest+explode`) | fuegos artificiales de la toma de posesión del amigo americano. Estallan en los rivales. |
+| Gorras de importación | Bendición de Neyantahu | **Toma de posesión** | al más cercano · estalla (`nearest+explode`) | fuegos artificiales de la toma de posesión del amigo americano. Estallan en los rivales. |
 | Reconquista | Apoyo incondicional | **Covadonga** | golpes desde el cielo · en racimo (`strike+cluster`) | peñas que caen del monte sobre los rivales y se parten en pedruscos. Aquí empieza todo. |
 | Encierro | Cierre de chiringuitos | **Sanfermines** | en direcciones al azar · rebota · se multiplica al matar (`random+bounces+split`) | toros que rebotan, y cada rival que cae suelta otro toro. El chiringuito, abierto. |
 
@@ -221,7 +221,7 @@ Todo es sátira con apodos sobre posiciones y temas públicos; ningún nombre re
 | ¡Sí se puede! | anillos (`nova`) | el grito de las sentadas, ahora en el ayuntamiento | anillo expansivo (idea habitual del género) |
 | Todos y todas | hacia donde miras · se divide al dar (`facing+fork`) | el femenino genérico de su alcaldía | proyectil que se bifurca, en abanico (propia) |
 | Sentada en el portal | barrera que para golpes · devuelve el golpe (`barrier+reflect`) | las sentadas ante los portales | escudo que devuelve el golpe (idea habitual del género: espinas) |
-| Disfraz de abeja | aliados que persiguen (`pet`) | el disfraz de abeja de sus protestas | aliados que persiguen (idea habitual del género: invocaciones) |
+| La colmena del barrio | aliados que persiguen · levantan panales (`pet+hive`) | el disfraz de abeja de sus protestas | invocaciones (idea habitual del género) que levantan panales que atrapan y revientan (propia) |
 | Ni sí ni no | láser · va y viene (`beam+swing`) | «ni sí ni no, sino todo lo contrario» | láser que va y viene (propia, variante de HoloCure: Fan Beam) |
 
 | Arma al máximo | + Compañera | → Fusión | Mecánica | Qué hace |

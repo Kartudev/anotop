@@ -16,7 +16,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 from generate import ASSETS, PAL, hexc  # noqa: E402
 from survivors import chars_art  # noqa: E402
 
-EXTRA = {"e": hexc("e8c09a"), "m": hexc("e05a8a"), "c": hexc("60d0e0"), "t": hexc("5a3a1a")}
+EXTRA = {"e": hexc("e8c09a"), "m": hexc("e05a8a"), "c": hexc("60d0e0"), "t": hexc("5a3a1a"),
+         "i": hexc("1a4fc8"), "h": hexc("ffd860"), "H": hexc("d89020")}
 
 
 def recolor(rows, mapping):
@@ -62,7 +63,51 @@ TORO = [".........w.w", "........kkkk", "..kkkkkkkSSk", ".kSSSSSSSSk.", "kSSSSSS
 CHIRINGUITO = ["kkkkkkkkkk", "krwrwrwrwk", "kkkkkkkkkk", ".kn....nk.", ".kn....nk.", ".knnnnnnk.", ".kyyyyyyk.",
                ".knnnnnnk.", ".kkkkkkkk."]
 GORRA = ["..kkkkk....", ".krrrrrk...", "krrwrrrrk..", "krrrrrrrkkk", "kkkkkkkrrrk", ".......kkk."]
-PATRIOTA = ["..kkkk..", ".kbgbbk.", "kbggbgbk", "kbbgggbk", "kgbbgbbk", "kbbbgbbk", ".kbbbbk.", "..kkkk.."]
+
+
+def hexagram(size=15):
+    """Estrella de seis puntas en azul sobre blanco (icono de la Bendición): dos
+    triángulos rasterizados, trazo azul, relleno blanco y contorno de tinta."""
+    import math
+    c = (size - 1) / 2.0
+    r = c - 0.3
+    tri = []
+    for flip in (0, 1):
+        tri.append([(c + r * math.cos(-math.pi / 2 + flip * math.pi + k * 2 * math.pi / 3),
+                     c + r * math.sin(-math.pi / 2 + flip * math.pi + k * 2 * math.pi / 3)) for k in range(3)])
+
+    def seg_d(px, py, a, b):
+        ax, ay = a
+        bx, by = b
+        dx, dy = bx - ax, by - ay
+        t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+        return math.hypot(px - ax - t * dx, py - ay - t * dy)
+
+    def inside(px, py, t):
+        s = []
+        for k in range(3):
+            (ax, ay), (bx, by) = t[k], t[(k + 1) % 3]
+            s.append((bx - ax) * (py - ay) - (by - ay) * (px - ax))
+        return all(v >= 0 for v in s) or all(v <= 0 for v in s)
+
+    grid = [["." for _ in range(size)] for _ in range(size)]
+    for y in range(size):
+        for x in range(size):
+            d = min(seg_d(x, y, t[k], t[(k + 1) % 3]) for t in tri for k in range(3))
+            if d < 0.55:
+                grid[y][x] = "i"
+            elif any(inside(x, y, t) for t in tri):
+                grid[y][x] = "w"
+    out = [row[:] for row in grid]
+    for y in range(size):
+        for x in range(size):
+            if grid[y][x] == "." and any(0 <= y + dy < size and 0 <= x + dx < size and grid[y + dy][x + dx] != "."
+                                         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                out[y][x] = "k"
+    return ["".join(r) for r in out]
+
+
+ESTRELLA = hexagram(17)
 APOYO = ["...kk...", "..kek...", "..kek...", "kkkeekkk", "kbkeeeek", "kbkeeeek", "kbkeeeek", "kbkkkkk.", "kkk....."]
 NOMINA = ["kkkkkkk", "kwwwwwk", "kwsssgk", "kwwwwwk", "kwsssgk", "kwwwwwk", "kkkkkkk"]
 SELLO = ["...kkk...", "...knk...", "...knk...", "..kkkkk..", ".knnnnnk.", "kkkkkkkkk", "krrrrrrrk", "kkkkkkkkk"]
@@ -75,6 +120,10 @@ TODES = [".kkkkkkk.", "kwwwwwwwk", "kwwkkkwwk", "kwkwwwkwk", "kwkkkkkwk", "kwkww
 CADENA = [".kkk..kkk..", "kgggkkgggk.", "kgkkgkgkkgk", "kgk.kgk.kgk", "kgkkgkgkkgk", ".kgggkkgggk", "..kkk..kkk."]
 ABEJA = ["...kkk.kkk..", "..kwwwkwwwk.", "...kwwkwwk..", ".kkkkkkkkkk.", "kyykyykyykkk", "kyykyykyykwk",
          ".kkkkkkkkkk."]
+# Celda del panal (hexágono plano de 12x10): encaja en columnas cada 9 px y filas
+# cada 9 px, las impares bajadas 4 o 5 px (World/WorldView: la colmena).
+CELDA = ["...kkkkkk...", "..kHhhhhhk..", ".kHhwhhhhyk.", "kHhwhhhhhyHk", "kHhhhhyyyyHk", "kHhhyyyyyyHk",
+         "kHhyyyyyyHHk", ".kHyyyyyHHk.", "..kHHHHHHk..", "...kkkkkk..."]
 
 # --- Comunes
 COMISION = ["..kkkk...", ".kwccwk..", "kwcccck..", "kwcccck..", ".kwccwk..", "..kkkkk..", "......kk.", ".......kk"]
@@ -127,13 +176,13 @@ WEAPONS = {
     "caballo": CABALLO, "caballo_oro": recolor(CABALLO, {"n": "y"}), "caballero": JINETE + CABALLO,
     "bandera": BANDERA, "toro": recolor(TORO, {"S": "n"}), "toro_oro": recolor(TORO, {"S": "y", "w": "r"}),
     "chiringuito": CHIRINGUITO, "sello": SELLO,
-    "gorra": GORRA, "gorra_oro": recolor(GORRA, {"r": "y", "w": "r"}), "patriota": PATRIOTA, "apoyo": APOYO,
+    "gorra": GORRA, "gorra_oro": recolor(GORRA, {"r": "y", "w": "r"}), "estrella": ESTRELLA, "apoyo": APOYO,
     "nomina": NOMINA,
     # Fumada Colgau
     "superilla": SUPERILLA, "maceton": MACETON, "megafono_verde": MEGAFONO, "zbe": ZBE,
     "marea_violeta": recolor(MAREA, {"g": "p", "w": "m"}), "superilla_total": SUPERILLA_TOTAL,
     "pancarta": PANCARTA, "pancarta_oro": recolor(PANCARTA, {"g": "y", "G": "Y", "n": "Y"}), "todes": TODES,
-    "cadena_humana": CADENA, "abeja": ABEJA,
+    "cadena_humana": CADENA, "abeja": ABEJA, "panal_celda": CELDA,
     # Comunes (sin dueño): las que eran de alguien conservan su dibujo
     "humo": HUMO, "escrache": PUNO, "maleta": MALETA, "maleta_oro": recolor(MALETA, {"b": "y"}),
     "comision": COMISION,
@@ -150,7 +199,23 @@ def main():
     for wid, rows in WEAPONS.items():
         w = max(len(r) for r in rows)
         chars_art([r.ljust(w, ".") for r in rows]).save(os.path.join(out, f"{wid}.png"))
-    print("armas:", len(WEAPONS), "sprites")
+    panal_icon().save(os.path.join(out, "panal.png"))
+    print("armas:", len(WEAPONS) + 1, "sprites")
+
+
+def panal_icon():
+    """Icono de La colmena del barrio: tres celdas del panal y una abeja."""
+    from PIL import Image
+    cell = chars_art(CELDA).img
+    bee = chars_art(ABEJA).img
+    img = Image.new("RGBA", (21, 17), (0, 0, 0, 0))
+    for x, y in ((0, 7), (9, 3), (9, 12 - 5)):
+        img.alpha_composite(cell, (x, y))
+    img = Image.new("RGBA", (21, 18), (0, 0, 0, 0))
+    for x, y in ((0, 4), (9, 0), (9, 8)):
+        img.alpha_composite(cell, (x, y))
+    img.alpha_composite(bee, (1, 0))
+    return img
 
 
 if __name__ == "__main__":

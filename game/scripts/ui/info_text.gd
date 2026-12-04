@@ -31,7 +31,7 @@ const FLAG_NAMES := {
 	"cluster": "en racimo", "shield": "te protege", "remote": "brota entre los rivales", "crash": "chocan de frente",
 	"aim": "apunta", "wall": "en muralla", "bombs": "bombardea", "derail": "cambia de vía", "cars": "con vagones que descarrilan", "grid": "en damero",
 	"swing": "va y viene", "heal": "te cura cerca", "contagion": "en cadena", "reflect": "devuelve el golpe",
-	"kill_bonus": "crece con las bajas",
+	"kill_bonus": "crece con las bajas", "wake": "deja estela que frena", "star": "en estrella", "hive": "levantan panales",
 }
 
 

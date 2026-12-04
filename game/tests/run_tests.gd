@@ -468,10 +468,35 @@ func test_new_mechanics() -> void:
 	run(w, 1.0)
 	check(w.hp > 11.0, "turret + heal: el local de obra social te cura cerca (%.1f)" % w.hp)
 	# aliados que persiguen
-	w = frozen_world("disfraz_de_abeja", [Vector2(110, 0)])
+	w = frozen_world("colmena_del_barrio", [Vector2(110, 0)])
 	run(w, 2.0)
 	check(dmg_of(w, 0) > 0.0, "pet: las abejas van a por el rival y le pican")
-	check(w.weapons[0].live == int(w.weapons[0].amount(w)), "pet: siempre hay tantas abejas como su cantidad")
+	check(w.weapons[0].live - w.weapons[0].hives == int(w.weapons[0].amount(w)), "pet: siempre hay tantas abejas como su cantidad")
+	# pet + hive: el enjambre levanta un panal que pega, pica y revienta
+	w = frozen_world("colmena_del_barrio", [Vector2(60, 0), Vector2(64, 6)])
+	var hive_z = null
+	for i in 240:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		for z in w.zones:
+			if z.mode == World.Z_HIVE:
+				hive_z = z
+		if hive_z != null:
+			break
+	check(hive_z != null and w.weapons[0].hives == 1, "hive: el enjambre levanta un panal")
+	if hive_z != null:
+		var hp := w.weapons[0]
+		check(hp.g("hive") > 0.0 and hive_z.radius >= hp.g("hive") * 0.99, "hive: el panal mide lo que dice \"hive\"")
+		check(hive_z.pos.distance_to(Vector2(60, 0)) < 40.0, "hive: el panal se levanta sobre los rivales")
+		run(w, 1.0)
+		var stuck := 0
+		for i in w.e_count:
+			if w.e_slow_until[i] > w.time and w.e_slow[i] > 0.5:
+				stuck += 1
+		check(stuck >= 1, "hive: los de dentro se quedan pegados (%d)" % stuck)
+		var before_burst := dmg_of(w, 0)
+		run(w, 3.0)
+		check(dmg_of(w, 0) - before_burst > hp.damage(w) * 2.0, "hive: al acabar, el panal revienta")
+		check(w.weapons[0].hives <= 1, "hive: tope de panales")
 	# agujero que atrae
 	w = frozen_world("comision_de_investigacion", [Vector2(80, 0), Vector2(110, 10)])
 	w.step(1.0 / 60.0, Vector2.ZERO)
@@ -480,11 +505,33 @@ func test_new_mechanics() -> void:
 	var d0 := w.e_pos[far].distance_to(c)
 	run(w, 1.0)
 	check(w.e_pos[far].distance_to(c) < d0 - 10.0, "vortex: la comisión se los traga hacia el centro (%.0f -> %.0f)" % [d0, w.e_pos[far].distance_to(c)])
-	w = frozen_world("internacional_patriota", [Vector2(80, 0)])
+	w = frozen_world("bendicion_de_neyantahu", [Vector2(80, 0)])
 	run(w, 2.0)
 	var before := dmg_of(w, 0)
 	run(w, 1.0)
-	check(dmg_of(w, 0) - before > w.weapons[0].damage(w) * 3.0, "vortex + explode: al acabar la cumbre, ¡pum!")
+	check(dmg_of(w, 0) - before > w.weapons[0].damage(w) * 3.0, "vortex + explode: al acabar la bendición, ¡pum!")
+	# vortex + star: la estrella se traza, atrae a sus trazos y daña a lo largo de ellos
+	w = frozen_world("bendicion_de_neyantahu", [Vector2(80, 0)])
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	var sz = w.zones[0]
+	check(sz.star and w.star_drawn(sz) <= 1, "star: la estrella empieza sin trazar")
+	run(w, World.STAR_DRAW + 0.1)
+	check(w.star_drawn(sz) == 6, "star: a los %.1f s están los seis trazos" % World.STAR_DRAW)
+	var sp := w.star_points(sz)
+	var on_line := INF
+	for k in 6:
+		var q := Geometry2D.get_closest_point_to_segment(w.e_pos[0], sp[World.STAR_SEG[k * 2]], sp[World.STAR_SEG[k * 2 + 1]])
+		on_line = minf(on_line, w.e_pos[0].distance_to(q))
+	check(on_line < 4.0, "star: el rival acaba pegado a un trazo (%.1f px)" % on_line)
+	check(dmg_of(w, 0) > 0.0, "star: daña a lo largo de su forma")
+	# line + wake: la lancha deja una estela que frena y se desvanece
+	w = frozen_world("planeadora", [Vector2(60, 0)])
+	run(w, 1.6)
+	check(not w.wakes.is_empty() and w.wakes[0].pts.size() > 20, "wake: la planeadora deja estela")
+	check(w.e_slow_until[0] > w.time and w.e_slow[0] >= 0.4, "wake: el que pisa la estela va más lento")
+	w.weapons[0]._cd = 999.0
+	run(w, 4.5)
+	check(w.wakes.is_empty(), "wake: la estela se desvanece al cabo de un rato")
 	# marca y detona
 	w = frozen_world("escrache", [Vector2(60, 0)])
 	w.step(1.0 / 60.0, Vector2.ZERO)
@@ -1731,10 +1778,10 @@ func test_performance_new_mechanics() -> void:
 	quiet(w)
 	w.god = true
 	w.weapons.clear()
-	for id in ["puertas_giratorias", "motosierra", "ni_si_ni_no", "obra_social", "disfraz_de_abeja",
-			"comision_de_investigacion", "internacional_patriota", "reenviado_muchas_veces", "superilla",
+	for id in ["puertas_giratorias", "motosierra", "ni_si_ni_no", "obra_social", "colmena_del_barrio",
+			"comision_de_investigacion", "bendicion_de_neyantahu", "reenviado_muchas_veces", "superilla",
 			"cortina_de_humo", "zona_de_bajas_emisiones", "consejo_de_administracion", "cinco_dias_de_reflexion",
-			"bulo", "encuesta_de_cocina", "covadonga", "marea_violeta", "superilla_total", "sentada"]:
+			"bulo", "encuesta_de_cocina", "covadonga", "marea_violeta", "superilla_total", "sentada", "planeadora"]:
 		var wp := w.add_weapon(id)
 		for k in 8:
 			wp.level_up()

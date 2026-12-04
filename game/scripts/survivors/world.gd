@@ -48,8 +48,17 @@ const MAX_WRECKS := 48
 const CAR_STEP := 1.06
 const CAR_LEN := 36.0
 ## Tipos de zona y de efecto visual breve.
-enum { Z_PUDDLE, Z_MINE, Z_STRIKE, Z_NOVA, Z_TRAIL, Z_TURRET, Z_PET, Z_VORTEX, Z_DECOY }
-enum { FX_CHAIN, FX_CONE, FX_BOOM, FX_EXPLO }
+enum { Z_PUDDLE, Z_MINE, Z_STRIKE, Z_NOVA, Z_TRAIL, Z_TURRET, Z_PET, Z_VORTEX, Z_DECOY, Z_HIVE }
+enum { FX_CHAIN, FX_CONE, FX_BOOM, FX_EXPLO, FX_STAR, FX_HIVE }
+## Estelas de agua de las lanchas ("line" + "wake"): tope, un punto cada WAKE_GAP px
+## y cada cuánto frenan a los que las pisan.
+const MAX_WAKES := 12
+const WAKE_GAP := 12.0
+const WAKE_TICK := 0.15
+## Estrella ("vortex" + "star"): lo que tarda en trazarse (6 trazos) y su giro (rad/s).
+const STAR_DRAW := 0.7
+const STAR_SPIN := 0.9
+const STAR_WIDTH := 7.0
 
 var db: GameData
 var rng := RandomNumberGenerator.new()
@@ -193,6 +202,8 @@ var _shot_pool: Array[Shot] = []
 var zones: Array[Zone] = []
 var trains: Array[Train] = []
 var wrecks: Array[Wreck] = []
+var wakes: Array[Wake] = []
+var _wake_t := 0.0
 var _zone_pool: Array[Zone] = []
 var fx: Array[Fx] = []
 
@@ -250,6 +261,7 @@ class Shot:
 	var target := -1
 	var target_uid := -1
 	var retarget := 0.0
+	var wake: Wake  # la estela que va dejando (lancha con "wake")
 
 
 ## Algo que está en el suelo un rato: charco, mina, golpe del cielo o anillo.
@@ -279,6 +291,22 @@ class Zone:
 	var target_uid := -1
 	var seed := 0.0
 	var vel := Vector2.ZERO
+	var star := false  # agujero en forma de estrella (vortex + star)
+	var lay := 0.6  # panal: lo que tarda en construirse
+
+
+## Estela de agua de una lancha: puntos cada WAKE_GAP px con la hora a la que se
+## dejaron; cada uno dura `life` s. Frena a lo que la pisa. `open` mientras la
+## lancha sigue dejándola.
+class Wake:
+	var weapon: Weapon
+	var pts := PackedVector2Array()
+	var born := PackedFloat32Array()
+	var dir := Vector2.RIGHT
+	var life := 2.5
+	var width := 11.0
+	var slow := 0.4
+	var open := true
 
 
 ## Un tren: locomotora y vagones por una vía (polilínea `path`). Primero caen las
@@ -411,6 +439,7 @@ func step(dt: float, move: Vector2) -> void:
 	for w in weapons:
 		w.update(dt, self)
 	_update_shots(dt)
+	_update_wakes(dt)
 	_update_trains(dt)
 	_update_wrecks(dt)
 	_update_zones(dt)
@@ -1343,6 +1372,7 @@ func spawn_shot(w: Weapon, pos: Vector2, vel: Vector2, damage: float, pierce: in
 	s.target = -1
 	s.target_uid = -1
 	s.retarget = 0.0
+	s.wake = null
 	w.live += 1
 	shots.append(s)
 	return s
@@ -1447,6 +1477,11 @@ func _update_shots(dt: float) -> void:
 			s.turned = true
 			s.vel = s.vel.rotated(PI * 0.25 * (1.0 if rng.randf() < 0.5 else -1.0))
 		s.pos += s.vel * dt
+		if s.wake != null:
+			var wk := s.wake
+			if wk.pts.is_empty() or wk.pts[wk.pts.size() - 1].distance_squared_to(s.pos) >= WAKE_GAP * WAKE_GAP:
+				wk.pts.append(s.pos)
+				wk.born.append(time)
 		if s.walls:
 			# rebota en los bordes de la pantalla
 			var rel := s.pos - ppos
@@ -1508,6 +1543,9 @@ func _update_shots(dt: float) -> void:
 					break
 		if gone or s.life <= 0.0 or s.pierce <= 0:
 			s.weapon.live -= 1
+			if s.wake != null:
+				s.wake.open = false
+				s.wake = null
 			shots[i] = shots[shots.size() - 1]
 			shots.pop_back()
 			_shot_pool.append(s)
@@ -1728,6 +1766,8 @@ func spawn_zone(w: Weapon, mode: int, pos: Vector2, radius: float, life: float) 
 	if zones.size() >= MAX_ZONES:
 		z = zones[0]
 		z.weapon.live -= 1
+		if z.mode == Z_HIVE:
+			z.weapon.hives -= 1
 		zones.remove_at(0)
 	else:
 		z = _zone_pool.pop_back() if not _zone_pool.is_empty() else Zone.new()
@@ -1760,6 +1800,8 @@ func spawn_zone(w: Weapon, mode: int, pos: Vector2, radius: float, life: float) 
 	z.target_uid = -1
 	z.seed = 0.0
 	z.vel = Vector2.ZERO
+	z.star = false
+	z.lay = 0.6
 	w.live += 1
 	zones.append(z)
 	return z
@@ -1830,6 +1872,8 @@ func _update_zones(dt: float) -> void:
 				_update_turret(z, dt)
 			Z_PET:
 				_update_pet(z, dt)
+			Z_VORTEX when z.star:
+				_update_star(z, dt)
 			Z_VORTEX:
 				# atrae a todo lo de dentro hacia el centro y daña cada "tick" s
 				var pull := z.pull * dt
@@ -1846,6 +1890,16 @@ func _update_zones(dt: float) -> void:
 						e_pos[e] += dv * (minf(dl - 2.0, pull) / dl)
 					if tick:
 						damage_enemy(e, z.damage, z.weapon.id)
+			Z_HIVE:
+				# el panal crece celda a celda; lo de dentro se queda pegado y le pican
+				z.r_now = z.radius * clampf((z.life0 - z.life) / maxf(0.05, z.lay), 0.15, 1.0)
+				z.t -= dt
+				if z.t <= 0.0:
+					z.t = z.tick
+					for e in enemies_in_circle(z.pos, z.r_now):
+						damage_enemy(e, z.damage, z.weapon.id)
+						if z.slow > 0.0:
+							slow_enemy(e, z.slow, z.tick + 0.2)
 			Z_DECOY:
 				_lures.append(z.pos)
 				_lure_r2.append(z.trigger * z.trigger)
@@ -1855,9 +1909,22 @@ func _update_zones(dt: float) -> void:
 					for e in enemies_in_circle(z.pos, z.radius):
 						damage_enemy(e, z.damage, z.weapon.id, (e_pos[e] - z.pos).normalized() * z.kb)
 		if z.life <= 0.0:
-			if z.explode > 0.0 and (z.mode == Z_VORTEX or z.mode == Z_DECOY):
+			if z.explode > 0.0 and z.mode == Z_VORTEX and z.star:
+				# la estrella estalla en sus seis puntas y en el centro
+				var pts := star_points(z)
+				for p in pts:
+					blast(p, z.explode * 0.45, z.damage * z.burst * 0.5, z.weapon.id, z.kb + 60.0, FX_BOOM)
+				blast(z.pos, z.explode, z.damage * z.burst, z.weapon.id, z.kb + 80.0, FX_STAR)
+				fx[fx.size() - 1].pts.append(Vector2(star_angle(z), 0.0))
+			elif z.explode > 0.0 and z.mode == Z_HIVE:
+				# el panal revienta celda a celda (FX_HIVE: miel y abejas)
+				blast(z.pos, z.explode, z.damage * z.burst, z.weapon.id, z.kb + 60.0, FX_HIVE)
+				fx[fx.size() - 1].pts.append(Vector2(z.radius, z.seed))
+			elif z.explode > 0.0 and (z.mode == Z_VORTEX or z.mode == Z_DECOY):
 				blast(z.pos, z.explode, z.damage * z.burst, z.weapon.id, z.kb + 80.0)
 			z.weapon.live -= 1
+			if z.mode == Z_HIVE:
+				z.weapon.hives -= 1
 			zones.remove_at(i)
 			_zone_pool.append(z)
 		else:
@@ -1877,6 +1944,123 @@ func _update_zones(dt: float) -> void:
 		c.damage = src.damage * 0.5
 		c.trigger = src.trigger
 		c.t = 0.3
+
+
+## Estrella de seis puntas (vortex + star): dos triángulos que se trazan trazo a
+## trazo en STAR_DRAW s (triángulo A y luego B), giran y laten. Atrae a los de
+## dentro hacia el trazo más cercano y daña cada "tick" s a los que están encima.
+func _update_star(z: Zone, dt: float) -> void:
+	var pts := star_points(z)
+	var drawn := star_drawn(z)
+	var pull := z.pull * dt
+	z.t -= dt
+	var tick := z.t <= 0.0
+	if tick:
+		z.t = z.tick
+	var w2 := STAR_WIDTH * float(stats["area"])
+	var reach := z.radius * 1.15 + w2
+	for e in enemies_in_circle(z.pos, reach):
+		if type_breakable[e_type[e]] == 1:
+			continue
+		var p := e_pos[e]
+		var best := INF
+		var bq := p
+		for k in drawn:
+			var q := Geometry2D.get_closest_point_to_segment(p, pts[STAR_SEG[k * 2]], pts[STAR_SEG[k * 2 + 1]])
+			var d := p.distance_squared_to(q)
+			if d < best:
+				best = d
+				bq = q
+		if best == INF:
+			continue
+		var dl := sqrt(best)
+		if dl > 2.0:
+			p += (bq - p) * (minf(dl - 1.0, pull) / dl)
+			e_pos[e] = p
+		if tick and dl <= w2 + e_rad[e]:
+			damage_enemy(e, z.damage, z.weapon.id)
+
+
+## Pares de vértices de cada trazo de la estrella, en el orden en que se dibujan.
+const STAR_SEG := [0, 1, 1, 2, 2, 0, 3, 4, 4, 5, 5, 3]
+
+
+func star_angle(z: Zone) -> float:
+	return z.seed + (z.life0 - z.life) * STAR_SPIN
+
+
+## Radio de la estrella ahora: crece al trazarse y luego late.
+func star_radius(z: Zone) -> float:
+	var age := z.life0 - z.life
+	return z.radius * (1.0 + 0.06 * sin(age * 7.0)) * (0.85 + 0.15 * clampf(age / STAR_DRAW, 0.0, 1.0))
+
+
+## Trazos ya dibujados (0..6).
+func star_drawn(z: Zone) -> int:
+	return clampi(int(ceil((z.life0 - z.life) / STAR_DRAW * 6.0)), 0, 6)
+
+
+## Vértices: 0-2 el triángulo que apunta arriba, 3-5 el que apunta abajo.
+func star_points(z: Zone) -> PackedVector2Array:
+	var a := star_angle(z) - PI * 0.5
+	var r := star_radius(z)
+	var out := PackedVector2Array()
+	for k in 3:
+		out.append(z.pos + Vector2.RIGHT.rotated(a + TAU * k / 3.0) * r)
+	for k in 3:
+		out.append(z.pos + Vector2.RIGHT.rotated(a + PI + TAU * k / 3.0) * r)
+	return out
+
+
+# ---------------------------------------------------------------------------
+# Estelas de agua (Weapon._line_body con "wake")
+# ---------------------------------------------------------------------------
+
+func spawn_wake(w: Weapon, start: Vector2, dir: Vector2, life: float, width: float, slow: float) -> Wake:
+	if wakes.size() >= MAX_WAKES:
+		wakes.remove_at(0)
+	var wk := Wake.new()
+	wk.weapon = w
+	wk.dir = dir
+	wk.life = life * float(stats["duration"])
+	wk.width = width
+	wk.slow = slow
+	wk.pts.append(start)
+	wk.born.append(time)
+	wakes.append(wk)
+	return wk
+
+
+## Quita los trozos viejos y, cada WAKE_TICK s, frena a los que pisan la estela
+## (solo los trozos cerca de la pantalla).
+func _update_wakes(dt: float) -> void:
+	_wake_t -= dt
+	var tick := _wake_t <= 0.0
+	if tick:
+		_wake_t = WAKE_TICK
+	var near := Rect2(ppos - SCREEN_HALF - Vector2(80, 80), (SCREEN_HALF + Vector2(80, 80)) * 2.0)
+	var i := 0
+	while i < wakes.size():
+		var wk := wakes[i]
+		var old := 0
+		while old < wk.born.size() and time - wk.born[old] > wk.life:
+			old += 1
+		if old > 0:
+			wk.pts = wk.pts.slice(old)
+			wk.born = wk.born.slice(old)
+		if wk.pts.is_empty() and not wk.open:
+			wakes.remove_at(i)
+			continue
+		if tick:
+			for k in wk.pts.size():
+				var p := wk.pts[k]
+				if not near.has_point(p):
+					continue
+				# se abre con los años: lo viejo es más ancho
+				var r := wk.width * (0.7 + 0.6 * clampf((time - wk.born[k]) / wk.life, 0.0, 1.0))
+				for e in enemies_in_circle(p, r):
+					slow_enemy(e, wk.slow, WAKE_TICK + 0.25)
+		i += 1
 
 
 ## Torreta: dispara cada "rate" s al rival más cercano a "range" px; con "heal",
