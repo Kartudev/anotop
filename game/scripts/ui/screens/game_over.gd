@@ -1,6 +1,6 @@
 extends Control
 ## Fin de partida: titular según el resultado, estadísticas (tiempo, nivel,
-## bajas, votos), daño por arma y quién te tumbó. Otra vez / cambiar / menú.
+## bajas, votos), daño por arma, quién te tumbó y los logros conseguidos. Otra vez / cambiar / menú.
 
 func _ready() -> void:
 	UI.design_frame(self)
@@ -126,6 +126,19 @@ func _ready() -> void:
 		var kd := UI.styled(str(ed.get("description", "")), "DimLabel", 240)
 		kd.position = Vector2(80, 234)
 		add_child(kd)
+
+	# logros conseguidos en la partida (cada uno ya ha pagado su comisión)
+	var achs: Array = r.get("achievements", [])
+	if not achs.is_empty():
+		add_child(UI.rect(Vector2(UI.S4 + UI.S2, 268), Vector2(340 - 2 * UI.S2, 1), Color(UI.C_GOLD, 0.35)))
+		var al := UI.styled("Logros: %d (+%d %s)" % [achs.size(), achs.size() * db.achievement_reward(),
+			str(cur.get("name", "Comisiones")).to_lower()], "HeadingLabel")
+		al.position = Vector2(UI.S4 + UI.S2, 272)
+		add_child(al)
+		var names: Array = achs.map(func(id): return "«%s»" % str(db.achievement(str(id)).get("name", id)))
+		var an := UI.fit_label(", ".join(names), 340 - 2 * UI.S2, 3, UI.C_GOLD)
+		an.position = Vector2(UI.S4 + UI.S2, 288)
+		add_child(an)
 
 	var again := UI.button("Otra vez", func(): Session.goto(Session.SCENE_GAME), 120, "PrimaryButton")
 	again.position = Vector2(640 - 120 - UI.S4, 334)

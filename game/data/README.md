@@ -18,6 +18,7 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
 | `stages/` | Fases (mapas): suelo, decorado, rompibles, oleadas, eventos, hordas, enjambres y escalado. |
 | `pickups/` | Objetos del mapa: café, tortilla, folleto, moción, urna, comisión... |
 | `meta.json` | Meta-progresión: moneda (comisiones), mejoras permanentes de la tienda y subida de dificultad tras cada jefe. |
+| `achievements.json` | Logros: categorías, plantillas (uno por arma, candidato y mapa) y lista; cada uno da 1 comisión una vez. El de cada arma abre su limit break. |
 | `changelog.json` | Notas de parche del menú principal y **versión del juego** (no es contenido: no lo valida `GameData`, sino `Changelog`). |
 
 ## Notas de parche (`changelog.json`)
@@ -416,6 +417,7 @@ Claves comunes: `unlock` (fase que hay que ganar), `name`, `description` (toolti
   `per` multiplica la estadística del arma (`stat`, y las de `also`) por 1 + per·n; `add` le suma add·n. Se aplica en `Weapon.recompute()` (`Weapon.apply_limit`), antes de las estadísticas del jugador, así que todo lo demás (contundencia, recarga, área) sigue multiplicando encima. Solo se ofrecen las opciones que el arma usa (`GameData.limit_options_for`: el daño si pega, los disparos si tiene `amount`, el área si tiene `area` o `radius`). Al llegar a su `max` una opción deja de salir; con todo al tope, el arma ya no ofrece nada.
 - Peso: las opciones de un arma al máximo pesan, entre todas, lo mismo que subir de nivel un arma que llevas (`owned_weight × weapon_weight × afinidad`); en la urna, lo mismo que una mejora de arma.
 - Al **fusionar**, lo ganado con el limit break pasa a la fusión.
+- **Solo pasan del máximo las armas cuyo logro especial ya tiene el jugador** («Máster en …», «Mata N con el arma»; ver [Logros](#logros-achievementsjson)). Las demás se quedan al máximo: la subida de nivel y la urna lo avisan en naranja («Limit break en espera hasta su logro: Arma 1.234/9.500 bajas») y la ficha del arma (pausa, guía, selección) dice qué logro falta y cuánto llevas. Si el logro se consigue a mitad de partida, el arma se abre en ese momento. Una fusión necesita su propio logro (lo ganado antes de fusionar pasa igual). Sin restricción (`World.lb_restricted` falso, como en los bots de `balance.gd`) todas pueden.
 - La ficha de la subida (y la de la urna) enseña el arma, la opción, la vez (n/máx) y sus stats antes » después con tus estadísticas; la de la pausa y el HUD, lo que lleva («M+n», en naranja).
 
 **2. Huecos de arma restringidos** (ganar el mapa 2).
@@ -428,4 +430,123 @@ Claves comunes: `unlock` (fase que hay que ganar), `name`, `description` (toolti
 - **Curva de vida** a partir del minuto 10: la de la fase (×8,5 en el 10) multiplicada por `hp_growth_per_minute`^(minutos pasados) = **×√2 por minuto: se dobla cada 2 minutos** (×2 en el 12, ×4 en el 14, ×32 en el 20, ×1024 en el 30). En los tres últimos minutos normales la vida sube ×1,63; en tres minutos de ilimitado, ×2,83. El daño de los rivales sube aparte ×1,08 por minuto (`damage_growth_per_minute`; ×4,7 en el minuto 30), para que tampoco se pueda aguantar eternamente esquivando.
 - **Oleadas**: las que llegaban al final (`to` ≥ `duration`) siguen sin fin; las hordas y los enjambres siguen con su `every` (el corro se queda en su último `count`). El tope de enemigos (`max_enemies`, 550 en móvil) no cambia: con la pantalla llena, los nuevos reciclan a los lejanos.
 - **Jefes y eventos**: los eventos de los últimos `event_cycle` s (300: del minuto 5 al 10, con sus jefes y élites) se repiten en bucle cada `event_cycle` s. En Las calles, el Barón de los Pactos vuelve en el 13:00, 18:00, 23:00... Cada jefe sigue soltando comisiones y sumando la subida tras jefe (`boss_spike`), encima de la curva.
+
+## Logros (`achievements.json`)
+
+Cada logro mira **un contador** del progreso y se cumple al llegar a su meta (`goal`). Al cumplirse da `reward` (1) **comisión, una sola vez**. Se ven en *Menú → Logros* (categorías, pendientes ordenados por lo avanzados que van, barra y contador por logro), salen en un aviso pequeño arriba a la derecha al conseguirse (también en partida, sin parar el juego) y en el fin de partida.
+
+```json
+{
+  "reward": 1,
+  "categories": [{"id": "armas", "name": "Armas", "icon": "res://..."}, ...],
+  "weapon_kills": {"cat": "armas", "runs": 3.5, "name": {"base": "Máster en {arma}", "evolved": "...", "ultra": "..."},
+    "desc": "Tumba {n} rivales con {arma}...", "default": {"base": 4000, "evolved": 6000, "ultra": 8000}, "goals": {"alijo": 11500, ...}},
+  "per_character": [{"stat": "max_survive:{char}", "goal": 120, "name": "{corto}: cien días de gracia", "desc": "..."},
+    {"stat": "win:{stage}:{char}", "per_stage": true, "names": {"las_calles": "{corto} toma la calle"}, "desc": "..."}],
+  "per_stage": [{"stat": "win_lb:{stage}", "name": "{mapa} sin techo de gasto", "desc": "..."}],
+  "list": [{"id": "partidas_1", "cat": "trayectoria", "stat": "runs", "goal": 1, "name": "Primer mitin", "desc": "...", "icon": "res://..."}]
+}
+```
+
+- **De arma** (`weapon_kills`): uno por arma, fusiones y ultras incluidas (id `arma_<arma>`, contador `kills_w:<arma>`). Es el **logro especial** del arma: abre su limit break. Meta en `goals` (si falta, la de `default` por tipo).
+- **Plantillas**: `per_character` se repite por candidato (`{char}` id, `{cand}` nombre, `{corto}` primera palabra) y, con `per_stage`, también por mapa; `per_stage` se repite por mapa (`{stage}` id, `{mapa}` nombre). `names` da un nombre propio por mapa. Ids: `cand_<contador>` / `mapa_<contador>` (con `:` → `_`), más `_<goal>` si la meta pasa de 1.
+- **Lista** (`list`): el resto, con su `id`. `icon` opcional (si falta, el de la categoría).
+
+Contadores (`Meta.run_stats`; los `max_*` guardan **el mejor de una partida**, el resto **suman**):
+
+| Contador | Qué cuenta |
+|---|---|
+| `runs`, `runs:<cand>` | partidas jugadas (en total / con ese candidato) |
+| `wins`, `losses`, `abandons` | victorias, derrotas y abandonos |
+| `kills`, `kills:<cand>`, `max_kills_run` | bajas (rompibles no) |
+| `kills_w:<arma>` | bajas con esa arma (`World.kills_by`; la fusión cuenta aparte de su arma base) |
+| `bosses`, `fusions`, `ultras`, `revivals` | jefes tumbados, fusiones, ultras y resurrecciones |
+| `max_level`, `max_lb` | nivel alcanzado y mejoras de limit break en una partida |
+| `max_survive:<cand>` | segundos aguantados con ese candidato (cualquier mapa) |
+| `win:<mapa>`, `win:<mapa>:<cand>` | victorias en el mapa (con ese candidato) |
+| `win_lb:<mapa>`, `win_slots:<mapa>`, `win_slots_max:<mapa>` | victorias con limit break, con algún hueco quitado y con un solo hueco |
+| `win_no_heal`, `win_no_urna`, `win_few_weapons` | victorias sin café ni tortilla, sin abrir urnas y con 2 armas o menos |
+| `max_endless` | segundos aguantados en el modo ilimitado |
+| `pick:<objeto>` | objetos del mapa recogidos |
+| `earned`, `spent` | comisiones cobradas a los jefes y gastadas en la tienda |
+| `masteries`, `achievements` | logros de arma y logros en total (se calculan, no se guardan) |
+
+**Guardado** (`user://progreso.cfg`, sección `logros`): `progreso` = contador → número y `hechos` = ids conseguidos. Solo contadores, nunca listas de eventos (pensado para sincronizarlo con un servidor). En partida, `Meta.check_run` mira los logros cada segundo con los contadores **proyectados** (lo guardado + la partida): los conseguidos se apuntan y pagan en el momento, pero los contadores solo se suman al acabar (`record_run`), así que nada se cuenta dos veces. Borrar el progreso borra también los logros.
+
+### Calibración de N (logros de arma)
+
+La meta de cada arma sale de `tests/achievement_calib.gd` + `tools/achievement_calib.py`: para cada arma base, partidas de 10 min en Las calles con el bot de los tests, empezando con esa arma (con su candidato; las comunes, con los cuatro) y subiéndola siempre la primera («la usa»), con una compra de cada mejora de la tienda; 2 semillas. Se cuentan sus bajas por partida (hasta que se fusiona: la fusión cuenta aparte). Fusiones y ultras: las partidas en que se consiguen. **N = media de bajas por partida × 3,5** (`runs`), redondeado (centenas hasta 2.000, luego 250, 500 y 1.000): sale en unas 3 o 4 partidas usándola. Con menos de 2 partidas medidas, la mediana de su tipo.
+
+```powershell
+godot --headless --path game --script res://tests/achievement_calib.gd -- --seeds=2 --shard=0/5   # y 1/5 ... 4/5 en paralelo
+python tools/achievement_calib.py salida*.txt          # tabla; --json para el bloque "goals"
+```
+
+Resultado (144 partidas, 2026-12-04; 132 llegaron al minuto 10). Medianas por partida: armas base 2.524 bajas, fusiones 2.944, ultras 6.415; `default` = mediana × 3,5 (9.000 / 10.500 / 22.500). Las armas de apoyo (escudos, curas, señuelos) matan poco y su N es bajo (Sentada 400, Obra social 1.100); las que barren la pantalla, alto (Reenviado muchas veces 39.000). Las bases que se fusionan pronto (Gorras de importación, 2,9 min con ella) también tienen N bajo: sus bajas tras fusionarse van a la fusión.
+
+| Arma | Tipo | Partidas | Bajas/partida | Min con ella | N |
+|---|---|---|---|---|---|
+| `alijo` | base | 2 | 3.277 | 10,0 | **11.500** |
+| `alta_velocidad` | base | 2 | 7.448 | 10,0 | **26.000** |
+| `apoyo_incondicional` | base | 2 | 1.554 | 10,0 | **5.500** |
+| `banderazo` | base | 8 | 4.255 | 10,0 | **15.000** |
+| `bendicion_de_neyantahu` | base | 2 | 5.624 | 10,0 | **19.500** |
+| `bulo` | base | 8 | 1.413 | 8,9 | **5.000** |
+| `cambio_de_opinion` | base | 2 | 2.506 | 10,0 | **8.750** |
+| `carta_a_la_ciudadania` | base | 2 | 2.010 | 7,2 | **7.000** |
+| `cierre_de_chiringuitos` | base | 2 | 2.722 | 10,0 | **9.500** |
+| `colchon_nuevo` | base | 2 | 4.842 | 10,0 | **17.000** |
+| `colmena_del_barrio` | base | 2 | 3.314 | 10,0 | **11.500** |
+| `cortina_de_humo` | base | 8 | 1.745 | 9,9 | **6.000** |
+| `depende` | base | 2 | 2.542 | 10,0 | **9.000** |
+| `derogar` | base | 8 | 3.407 | 10,0 | **12.000** |
+| `encierro` | base | 2 | 1.650 | 5,8 | **5.750** |
+| `encuesta_de_cocina` | base | 8 | 2.012 | 9,9 | **7.000** |
+| `escrache` | base | 8 | 5.318 | 9,8 | **18.500** |
+| `gaviotas` | base | 2 | 2.710 | 10,0 | **9.500** |
+| `geometria_variable` | base | 2 | 2.344 | 10,0 | **8.250** |
+| `gorras_de_importacion` | base | 2 | 852 | 2,9 | **3.000** |
+| `levantar_un_muro` | base | 2 | 1.119 | 10,0 | **4.000** |
+| `lista_mas_votada` | base | 2 | 3.590 | 10,0 | **12.500** |
+| `macetones` | base | 2 | 3.084 | 10,0 | **11.000** |
+| `manual_de_resistencia` | base | 2 | 657 | 10,0 | **2.250** |
+| `maquina_del_fango` | base | 2 | 3.732 | 10,0 | **13.000** |
+| `mayoria_absoluta` | base | 2 | 1.339 | 10,0 | **4.750** |
+| `motosierra` | base | 2 | 2.112 | 10,0 | **7.500** |
+| `ni_si_ni_no` | base | 2 | 5.868 | 9,2 | **20.500** |
+| `no_me_consta` | base | 8 | 2.786 | 9,1 | **9.750** |
+| `nomina_publica` | base | 2 | 2.544 | 10,0 | **9.000** |
+| `prestame_tu_voto` | base | 2 | 1.970 | 6,2 | **7.000** |
+| `puertas_giratorias` | base | 8 | 3.395 | 8,8 | **12.000** |
+| `reconquista` | base | 2 | 1.962 | 6,4 | **6.750** |
+| `sentada` | base | 2 | 115 | 10,0 | **400** |
+| `si_se_puede` | base | 2 | 3.274 | 5,9 | **11.500** |
+| `sobres_en_b` | base | 2 | 1.758 | 6,3 | **6.250** |
+| `stop_desahucios` | base | 2 | 366 | 3,0 | **1.300** |
+| `superilla` | base | 2 | 1.811 | 6,1 | **6.250** |
+| `tasa_turistica` | base | 8 | 2.754 | 9,9 | **9.750** |
+| `todos_y_todas` | base | 2 | 1.144 | 10,0 | **4.000** |
+| `yate_de_un_amigo` | base | 2 | 2.578 | 10,0 | **9.000** |
+| `zasca` | base | 8 | 2.281 | 8,2 | **8.000** |
+| `caja_b` | fusión | 6 | 3.735 | 3,7 | **13.000** |
+| `caos_ferroviario` | fusión | 3 | 3.039 | 2,5 | **10.500** |
+| `cinco_dias_de_reflexion` | fusión | 16 | 1.952 | 3,6 | **6.750** |
+| `comision_de_investigacion` | fusión | 5 | 3.800 | 5,5 | **13.500** |
+| `consejo_de_administracion` | fusión | 8 | 3.483 | 5,2 | **12.000** |
+| `covadonga` | fusión | 5 | 2.276 | 3,8 | **8.000** |
+| `crucero_por_las_rias` | fusión | 15 | 2.849 | 3,8 | **10.000** |
+| `ganamos_las_elecciones` | fusión | 5 | 275 | 2,8 | **1.000** |
+| `marea_violeta` | fusión | 3 | 8.272 | 5,1 | **29.000** |
+| `moratoria_hotelera` | fusión | 4 | 1.018 | 4,4 | **3.500** |
+| `obra_social` | fusión | 13 | 308 | 4,4 | **1.100** |
+| `reenviado_muchas_veces` | fusión | 10 | 11.239 | 4,4 | **39.000** |
+| `resistir_es_vencer` | fusión | 1 | 2.944 | 3,5 | **10.500** (mediana de su tipo) |
+| `sanfermines` | fusión | 5 | 4.600 | 4,4 | **16.000** |
+| `toma_de_posesion` | fusión | 11 | 2.457 | 4,4 | **8.500** |
+| `zasca_en_toda_la_boca` | fusión | 8 | 7.761 | 4,2 | **27.000** |
+| `zona_de_bajas_emisiones` | fusión | 5 | 2.847 | 4,4 | **10.000** |
+| `falcon_presidencial` | ultra | 21 | 5.877 | 2,5 | **20.500** |
+| `la_foto_del_yate` | ultra | 26 | 5.959 | 2,4 | **21.000** |
+| `santiago_y_cierra` | ultra | 18 | 7.463 | 2,7 | **26.000** |
+| `superilla_total` | ultra | 16 | 6.872 | 2,9 | **24.000** |
 

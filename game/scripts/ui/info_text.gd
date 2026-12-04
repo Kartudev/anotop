@@ -487,3 +487,50 @@ static func ground_item_at(w: World, p: Vector2, r: float) -> Dictionary:
 				var ed: Dictionary = w.etypes[w.e_type[i]]["def"]
 				out = {"name": str(ed.get("name", "")), "description": str(ed.get("description", "")), "pos": w.e_pos[i]}
 	return out
+
+
+# --- Logros de arma y limit break ---
+
+## El autoload Meta, si está (en los tests sin árbol, null).
+static func _meta() -> Node:
+	var ml := Engine.get_main_loop()
+	return ml.root.get_node_or_null("Meta") if ml is SceneTree else null
+
+
+## Bajas con el arma `id` para su logro: lo guardado más lo de la partida `w`.
+static func mastery_kills(id: String, w: World = null) -> int:
+	var m := _meta()
+	var n := int(m.ach_stats.get("kills_w:" + id, 0)) if m != null else 0
+	if w != null:
+		n += int(w.kills_by.get(id, 0))
+	return n
+
+
+## Línea del logro especial del arma para su ficha: [texto, ¿conseguido?]
+## (vacío sin el autoload Meta).
+static func mastery_line(db: GameData, id: String, w: World = null) -> Array:
+	var m := _meta()
+	var a := db.achievement(GameData.weapon_achievement_id(id))
+	if m == null or a.is_empty():
+		return []
+	if m.ach_is_done(str(a["id"])):
+		return ["Logro «%s» conseguido: pasa del máximo con el limit break." % a["name"], true]
+	return ["Logro «%s»: %s/%s bajas. Con él, pasa del máximo con el limit break." % [a["name"],
+		GameData._thousands(mini(mastery_kills(id, w), int(a["goal"]))), GameData._thousands(int(a["goal"]))], false]
+
+
+## Aviso de armas al máximo que no siguen con el limit break por falta de su
+## logro (subida de nivel y urnas). "" si no hay ninguna.
+static func limit_locked_note(w: World) -> String:
+	if w == null:
+		return ""
+	var ids: Array = w.limit_locked()
+	if ids.is_empty():
+		return ""
+	var parts: Array = []
+	for id in ids.slice(0, 2):
+		var a := w.db.achievement(GameData.weapon_achievement_id(id))
+		parts.append("%s %s/%s bajas" % [_wname(w.db, id), GameData._thousands(mini(mastery_kills(id, w), int(a.get("goal", 0)))),
+			GameData._thousands(int(a.get("goal", 0)))])
+	var more := ids.size() - parts.size()
+	return "Limit break en espera hasta su logro: " + ", ".join(parts) + (" y %d más" % more if more > 0 else "")

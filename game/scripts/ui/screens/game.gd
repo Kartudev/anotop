@@ -16,6 +16,7 @@ var chest_panel: ChestPanel
 var _ending := false
 var _vote_chain := 0  # papeletas seguidas: cada una suena un poco más aguda
 var _vote_t := 0.0
+var _ach_t := 0.0  # cada segundo se miran los logros en vivo
 
 
 func _ready() -> void:
@@ -30,6 +31,10 @@ func _ready() -> void:
 	world.low_end = world.low_end or Session.dev_low_end
 	world.setup(db, Session.character_id, Session.stage_id, -1, Meta.levels, Meta.run_modes())
 	world.god = Session.dev_god
+	# logros: el limit break solo para las armas con su logro especial
+	Meta.begin_run()
+	world.restrict_limit(Meta.mastered_weapons())
+	Meta.achieved.connect(_on_achieved)
 	if Session.dev_start_time > 0.0:
 		world.skip_to(Session.dev_start_time)
 	if Session.dev_weapons != "":
@@ -133,6 +138,17 @@ func _fit_view() -> void:
 func _process(delta: float) -> void:
 	cam.position = world.ppos.round()
 	_world_sounds(delta)
+	_ach_t -= delta
+	if _ach_t <= 0.0 and not _ending and not get_tree().paused:
+		_ach_t = 1.0
+		Meta.check_run(world.result())
+
+
+## Logro conseguido en partida (el aviso lo pone UI): si es el de un arma, su
+## limit break se abre ya.
+func _on_achieved(def: Dictionary) -> void:
+	if def.has("weapon"):
+		world.lb_mastered[str(def["weapon"])] = true
 
 
 ## Gasta los contadores de sonido del mundo: como mucho un efecto de cada tipo
@@ -253,6 +269,7 @@ func _finish(delay: float) -> void:
 	# comisiones y victoria a la meta-progresión (también si pierdes o abandonas)
 	Session.last_result["unlocked"] = Meta.record_run(Session.last_result)
 	Session.last_result["modes_unlocked"] = Meta.last_modes_opened.duplicate()
+	Session.last_result["achievements"] = Meta.run_achieved.duplicate()
 	Session.last_result["commissions_total"] = Meta.commissions
 	print("[meta] fin de partida en %s: victoria=%s, +%d comisiones (cartera %d), desbloqueados %s" % [world.stage["id"],
 		world.victory, world.commissions, Meta.commissions, str(Session.last_result["unlocked"])])

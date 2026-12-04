@@ -43,7 +43,12 @@ func _ready() -> void:
 	col.add_child(_shop)
 	var guide := FusionGuide.new()
 	var options := OptionsPanel.new()
-	col.add_child(UI.button("Guía de fusiones", func(): guide.open(), 180))
+	# logros y guía comparten fila (no caben más botones sobre la ayuda)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UI.S1)
+	row.add_child(UI.button("Logros", func(): Session.goto(Session.SCENE_ACHIEVEMENTS), 64))
+	row.add_child(UI.button("Guía de fusiones", func(): guide.open(), 112))
+	col.add_child(row)
 	col.add_child(UI.button("Opciones", func(): options.open(), 180))
 	if OS.get_name() != "Web":
 		col.add_child(UI.button("Salir", func(): get_tree().quit(), 180, "GhostButton"))
@@ -55,7 +60,11 @@ func _ready() -> void:
 	note.position = Vector2(300, 180)
 	add_child(note)
 	for b in col.get_children():
-		b.focus_neighbor_right = b.get_path_to(note.scroll)
+		if b is HBoxContainer:
+			var r: Control = b.get_child(-1)
+			r.focus_neighbor_right = r.get_path_to(note.scroll)
+		else:
+			b.focus_neighbor_right = b.get_path_to(note.scroll)
 	note.scroll.focus_neighbor_left = note.scroll.get_path_to(first)
 
 	UI.enter(col.get_children() + [note], 0.05)

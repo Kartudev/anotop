@@ -15,6 +15,7 @@ var _title: Label
 var _count: Label
 var _box: VBoxContainer
 var _ok: Button
+var _lb_note: Label  # limit break en espera por falta del logro del arma
 var _rows: Array[Control] = []
 var _shown := 0
 var _t := 0.0
@@ -47,6 +48,10 @@ func _ready() -> void:
 	_ok = UI.button("Continuar", _accept, 140, "PrimaryButton")
 	_ok.position = Vector2(250, 326)
 	add_child(_ok)
+	_lb_note = UI.fit_label("", 600, 1, InfoCards.C_LIMIT)
+	_lb_note.position = Vector2(20, 312)
+	_lb_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_lb_note)
 	hide()
 
 
@@ -67,6 +72,7 @@ func open(result: Dictionary) -> void:
 	_title.text = "Escrutinio"
 	_count.text = "Recontando votos…"
 	_ok.modulate.a = 0.0
+	_lb_note.text = InfoText.limit_locked_note(w)
 	show()
 	_ok.grab_focus.call_deferred()
 

@@ -88,6 +88,11 @@ func _initialize() -> void:
 	test_endless_scaling()
 	test_performance_endless()
 	test_changelog()
+	test_achievements_data()
+	test_weapon_kill_count()
+	test_achievement_reward_once()
+	test_limit_break_needs_achievement()
+	test_achievement_texts()
 	for ch in db.character_list():
 		test_simulated_run(str(ch["id"]))
 	test_performance()
@@ -2144,6 +2149,7 @@ func test_meta_store() -> void:
 	DirAccess.remove_absolute(path)
 	var m: Node = load("res://scripts/core/meta.gd").new()
 	m.db = db
+	m.achievements_on = false  # sin logros: comisiones exactas
 	m.path = path
 	m.load_file()
 	check(m.commissions == 0 and m.levels.is_empty() and m.won.is_empty(), "tienda: sin archivo, todo a cero")
@@ -2157,6 +2163,7 @@ func test_meta_store() -> void:
 	check(not m.buy("no_existe"), "tienda: una mejora desconocida no se compra")
 	var n: Node = load("res://scripts/core/meta.gd").new()
 	n.db = db
+	n.achievements_on = false  # sin logros: comisiones exactas
 	n.path = path
 	n.load_file()
 	check(n.level("vida") == 3 and n.level("dano") == 1 and n.commissions == 0 and n.earned_total == 8, "tienda: las compras se guardan y se leen")
@@ -2181,6 +2188,7 @@ func test_meta_store() -> void:
 	check(n.record_run({"stage": second, "victory": true}) == [third], "mapas: ganar el 2 abre el 3")
 	var o: Node = load("res://scripts/core/meta.gd").new()
 	o.db = db
+	o.achievements_on = false  # sin logros: comisiones exactas
 	o.path = path
 	o.load_file()
 	check(o.is_unlocked(third) and o.has_won(second) and o.commissions == n.commissions and o.runs == 4, "mapas: las victorias se guardan")
@@ -2937,6 +2945,7 @@ func test_modes_data_and_unlock() -> void:
 	DirAccess.remove_absolute(path)
 	var m: Node = load("res://scripts/core/meta.gd").new()
 	m.db = db
+	m.achievements_on = false  # sin logros: comisiones exactas
 	m.path = path
 	m.load_file()
 	check(not m.mode_unlocked("limit_break") and not m.mode_unlocked("slots") and not m.mode_unlocked("endless"), "modos: al empezar, los tres cerrados")
@@ -2963,6 +2972,7 @@ func test_modes_data_and_unlock() -> void:
 	m.set_mode("endless", true)
 	var n: Node = load("res://scripts/core/meta.gd").new()
 	n.db = db
+	n.achievements_on = false  # sin logros: comisiones exactas
 	n.path = path
 	n.load_file()
 	check(n.mode_unlocked("limit_break") and n.mode_unlocked("slots") and n.mode_unlocked("endless"), "modos: los desbloqueos se guardan entre partidas")
@@ -3340,3 +3350,231 @@ func _action(name: String) -> InputEventAction:
 	e.action = name
 	e.pressed = true
 	return e
+
+
+
+# ---------------------------------------------------------------------------
+# Logros (data/achievements.json, Meta): conteo por arma, premio único y
+# limit break restringido por el logro de cada arma
+# ---------------------------------------------------------------------------
+
+func _ach_meta(path: String) -> Node:
+	DirAccess.remove_absolute(path)
+	var m: Node = load("res://scripts/core/meta.gd").new()
+	m.db = db
+	m.path = path
+	m.load_file()
+	return m
+
+
+func test_achievements_data() -> void:
+	var list: Array = db.achievement_list()
+	check(list.size() >= 120, "logros: hay muchos (%d)" % list.size())
+	check(db.errors.is_empty(), "logros: los datos validan sin errores (%s)" % str(db.errors))
+	var ids := {}
+	for a in list:
+		ids[str(a["id"])] = true
+	check(ids.size() == list.size(), "logros: ids únicos")
+	for wid in db.weapons:
+		var a := db.achievement(GameData.weapon_achievement_id(wid))
+		check(not a.is_empty() and str(a["stat"]) == "kills_w:" + wid and int(a["goal"]) >= 100,
+			"logros: %s tiene su logro de bajas (meta %s)" % [wid, str(a.get("goal", "-"))])
+	var cats := {}
+	for a in list:
+		cats[str(a["cat"])] = int(cats.get(str(a["cat"]), 0)) + 1
+	for c in db.achievement_categories():
+		check(int(cats.get(str(c["id"]), 0)) > 0, "logros: la categoría %s tiene logros" % c["id"])
+	# uno por candidato y mapa: ganar cada mapa con cada candidato
+	for ch in db.character_list():
+		for st in db.stage_list():
+			check(list.any(func(a): return str(a["stat"]) == "win:%s:%s" % [st["id"], ch["id"]]),
+				"logros: ganar %s con %s" % [st["id"], ch["id"]])
+	# la validación pilla contadores, categorías y metas erróneos
+	var bad := GameData.new().load_all()
+	bad.achievements = db.achievements.duplicate(true)
+	bad.achievements["list"].append({"id": "x1", "cat": "no_existe", "stat": "raro", "goal": 0, "name": "X", "desc": ""})
+	bad.achievements["list"].append({"id": "x2", "cat": "trayectoria", "stat": "pick:no_existe", "goal": 1, "name": "X", "desc": ""})
+	bad.achievements["weapon_kills"]["goals"]["no_existe"] = 5
+	bad._ach_list = bad._build_achievements()
+	bad.errors.clear()
+	bad._validate_achievements()
+	check(bad.errors.size() >= 5, "logros: la validación detecta categoría, contador, meta, objeto y arma desconocidos (%d)" % bad.errors.size())
+	check(GameData._thousands(1234567) == "1.234.567" and GameData._thousands(950) == "950", "logros: miles con punto")
+
+
+func test_weapon_kill_count() -> void:
+	var w := new_world("perro_farsez", 41)
+	quiet(w)
+	var wid: String = w.weapons[0].id
+	for k in 3:
+		var i := w.spawn_enemy("troll", w.ppos + Vector2(300, 0))
+		w.damage_enemy(i, 999999.0, wid)
+		w._compact_enemies()
+	var j := w.spawn_enemy("troll", w.ppos + Vector2(300, 0))
+	w.damage_enemy(j, 999999.0, "")  # sin arma (la moción): no cuenta para ninguna
+	w._compact_enemies()
+	check(int(w.kills_by.get(wid, 0)) == 3 and w.kills == 4, "logros: las bajas se cuentan por arma (%s, total %d)" % [str(w.kills_by), w.kills])
+	var brk := ""
+	for eid in db.enemies:
+		if db.enemies[eid].get("breakable", false):
+			brk = eid
+	if brk != "":
+		var b := w.spawn_enemy(brk, w.ppos + Vector2(200, 0))
+		w.damage_enemy(b, 999999.0, wid)
+		w._compact_enemies()
+		check(int(w.kills_by.get(wid, 0)) == 3, "logros: romper una saca no cuenta como baja del arma")
+	var r := w.result()
+	check(r["kills_by"] == {wid: 3} and r.has("fusions") and r.has("ultras"), "logros: el resultado lleva las bajas por arma (%s)" % str(r["kills_by"]))
+	# una fusión cuenta aparte y suma en fusions
+	var base_id := ""
+	for id in db.own_weapons("perro_farsez"):
+		if db.weapons[id].has("evolution"):
+			base_id = id
+			break
+	if base_id != "":
+		var into := str(db.weapons[base_id]["evolution"]["into"])
+		_max_weapon(w, base_id)
+		w.evolve(base_id, into)
+		var i := w.spawn_enemy("troll", w.ppos + Vector2(300, 0))
+		w.damage_enemy(i, 999999.0, into)
+		w._compact_enemies()
+		check(int(w.kills_by.get(into, 0)) == 1 and w.result()["fusions"] == 1, "logros: la fusión lleva sus propias bajas y cuenta como fusión")
+
+
+func test_achievement_reward_once() -> void:
+	var path := "user://progreso_logros_test.cfg"
+	var m := _ach_meta(path)
+	var first := str(db.stage_list()[0]["id"])
+	var wid := str(db.character_list()[0]["start_weapon"])
+	var goal := db.weapon_kill_goal(wid)
+	var aid := GameData.weapon_achievement_id(wid)
+	var got: Array = []
+	m.achieved.connect(func(a): got.append(a["id"]))
+	check(not m.weapon_mastered(wid) and m.mastered_weapons().is_empty(), "logros: al empezar, ninguna arma dominada")
+	# a media partida: bajas de sobra para el logro del arma
+	m.begin_run()
+	var mid := {"character": "perro_farsez", "stage": first, "kills": goal, "kills_by": {wid: goal - 1}, "time": 60.0, "level": 5}
+	m.check_run(mid)
+	var c0: int = m.commissions
+	check(not m.ach_is_done(aid), "logros: con una baja menos no se consigue (%d/%d)" % [m.stat("kills_w:" + wid), goal])
+	mid["kills_by"] = {wid: goal}
+	var new_ones: Array = m.check_run(mid)
+	check(m.ach_is_done(aid) and new_ones.any(func(a): return a["id"] == aid) and aid in got, "logros: se consigue en vivo al llegar a %d bajas" % goal)
+	check(m.weapon_mastered(wid) and wid in m.mastered_weapons(), "logros: el arma queda dominada")
+	var paid: int = m.commissions - c0
+	check(paid == new_ones.size() * db.achievement_reward() and paid >= 1, "logros: cada logro paga %d comisión (pagadas %d por %d logros)" % [db.achievement_reward(), paid, new_ones.size()])
+	# seguir comprobando y apuntar la partida no vuelve a pagar
+	var c1: int = m.commissions
+	m.check_run(mid)
+	check(m.commissions == c1, "logros: comprobar otra vez no paga de nuevo")
+	var res := mid.duplicate()
+	res["victory"] = false
+	res["commissions"] = 0
+	m.record_run(res)
+	check(m.stat("kills_w:" + wid) == goal and m.stat("runs") == 1, "logros: al acabar se guardan los contadores (%d bajas)" % m.stat("kills_w:" + wid))
+	check(got.count(aid) == 1 and m.run_achieved.count(aid) == 1, "logros: el del arma se apunta una sola vez")
+	check(m.ach_is_done("partidas_1"), "logros: «Primer mitin» al acabar la primera partida")
+	# más partidas con la misma arma: ya no paga ese logro
+	m.begin_run()
+	m.record_run({"character": "perro_farsez", "stage": first, "kills": 10, "kills_by": {wid: 10}, "time": 30.0, "victory": false})
+	check(m.stat("kills_w:" + wid) == goal + 10 and got.count(aid) == 1, "logros: las bajas siguen sumando, pero el premio fue único")
+	# máximos: se guarda el mejor, no la suma
+	m.record_run({"character": "perro_farsez", "stage": first, "kills": 5, "time": 200.0, "level": 3})
+	m.record_run({"character": "perro_farsez", "stage": first, "kills": 5, "time": 100.0, "level": 9})
+	check(m.stat("max_survive:perro_farsez") == 200 and m.stat("max_level") == 9, "logros: los max_* guardan el mejor de una partida")
+	check(m.ach_is_done("cand_max_survive_perro_farsez_120") and not m.ach_is_done("cand_max_survive_perro_farsez_300"), "logros: sobrevivir 2 min con un candidato (y aún no 5)")
+	# victoria con modos: mapa, limit break, huecos y sin curas
+	m.record_run({"character": "fumada_colgau", "stage": first, "victory": true, "kills": 1, "time": 600.0, "limit_break": true,
+		"slots_removed": db.max_slots_removed(), "pickups": {"sobre": 2}, "weapons": [["x", 1]]})
+	for id in ["mapa_win_" + first, "mapa_win_lb_" + first, "mapa_win_slots_" + first, "mapa_win_slots_max_" + first,
+			"cand_win_%s_fumada_colgau" % first, "sin_curas", "sin_urnas", "austeridad"]:
+		check(m.ach_is_done(id), "logros: la victoria da «%s»" % db.achievement(id).get("name", id))
+	check(not m.ach_is_done("cand_win_%s_perro_farsez" % first), "logros: ganar con Fumada no cuenta para Perro")
+	# ilimitado y tienda
+	m.record_run({"character": "perro_farsez", "stage": first, "victory": true, "endless": true, "time": 1250.0, "pickups": {"cafe": 1}})
+	check(m.ach_is_done("ilimitado_15") and m.ach_is_done("ilimitado_20") and not m.ach_is_done("ilimitado_25"), "logros: el ilimitado cuenta los minutos")
+	m.add_commissions(200)
+	m.buy("vida")
+	m.buy("vida")
+	m.buy("vida")
+	m.buy("vida")
+	check(m.stat("spent") == 15 and m.ach_is_done("gastadas_10"), "logros: gastar en la tienda cuenta (%d)" % m.stat("spent"))
+	# se guardan compactos y se leen igual
+	var n := _ach_meta_reload(path)
+	check(n.ach_is_done(aid) and n.weapon_mastered(wid) and n.stat("kills_w:" + wid) == goal + 10 and n.ach_done.size() == m.ach_done.size()
+		and n.commissions == m.commissions, "logros: progreso y conseguidos se guardan y se leen")
+	var cfg := ConfigFile.new()
+	cfg.load(path)
+	var saved: Dictionary = cfg.get_value("logros", "progreso", {})
+	check(saved.values().all(func(v): return v is int), "logros: en el guardado solo hay contadores (%d claves)" % saved.size())
+	var cn: int = n.commissions
+	n.record_run({"character": "perro_farsez", "stage": first, "kills": 0, "time": 1.0})
+	check(n.ach_done.has(aid) and n.commissions >= cn, "logros: tras recargar no se vuelve a pagar")
+	# borrar el progreso borra los logros
+	n.reset_all()
+	check(n.ach_done.is_empty() and n.ach_stats.is_empty() and n.mastered_weapons().is_empty(), "logros: borrar el progreso los borra")
+	n.free()
+	m.free()
+	DirAccess.remove_absolute(path)
+
+
+func _ach_meta_reload(path: String) -> Node:
+	var n: Node = load("res://scripts/core/meta.gd").new()
+	n.db = db
+	n.path = path
+	n.load_file()
+	return n
+
+
+func test_limit_break_needs_achievement() -> void:
+	var lw := _mode_world({"limit_break": true}, "perro_farsez", 51)
+	quiet(lw)
+	var wp := _max_weapon(lw)
+	lw.restrict_limit([])
+	check(lw.limit_choices(wp).is_empty() and not lw.apply_limit(wp.id, "damage") and wp.lb_total() == 0,
+		"limit break: sin el logro del arma, no pasa del máximo")
+	check(lw.limit_locked() == [wp.id], "limit break: el arma sale como bloqueada por su logro (%s)" % str(lw.limit_locked()))
+	check(not lw.build_choices().any(func(c): return c["type"] == "limit"), "limit break: la subida no ofrece mejoras de un arma sin logro")
+	lw.pending_chests = 1
+	var res := lw.open_chest()
+	check(not res["items"].any(func(c): return c["type"] == "limit"), "limit break: la urna tampoco")
+	# con el logro conseguido (p. ej., en vivo), sí
+	lw.lb_mastered[wp.id] = true
+	check(not lw.limit_choices(wp).is_empty() and lw.apply_limit(wp.id, "damage") and lw.limit_locked().is_empty(),
+		"limit break: con el logro del arma, sigue mejorando")
+	# otra arma sin logro sigue cerrada
+	var other := ""
+	for id in db.common_weapons():
+		other = id
+		break
+	if other != "":
+		var ow := _max_weapon(lw, other)
+		check(lw.limit_choices(ow).is_empty() and lw.limit_locked() == [other], "limit break: cada arma necesita su propio logro")
+	# de Meta: las armas dominadas abren su limit break en la partida siguiente
+	var path := "user://progreso_lb_logro_test.cfg"
+	var m := _ach_meta(path)
+	m.record_run({"character": "perro_farsez", "stage": str(db.stage_list()[0]["id"]), "kills": 1,
+		"kills_by": {wp.id: db.weapon_kill_goal(wp.id)}, "time": 10.0})
+	var w2 := _mode_world({"limit_break": true}, "perro_farsez", 52)
+	quiet(w2)
+	w2.restrict_limit(m.mastered_weapons())
+	var wp2 := _max_weapon(w2)
+	check(not w2.limit_choices(wp2).is_empty(), "limit break: con el logro guardado, el arma inicial pasa del máximo")
+	# sin restricción (bots y tests de balance) todas siguen
+	var free := _mode_world({"limit_break": true}, "perro_farsez", 53)
+	quiet(free)
+	check(not free.limit_choices(_max_weapon(free)).is_empty(), "limit break: sin restringir (bots), todas pueden")
+	m.free()
+	DirAccess.remove_absolute(path)
+
+
+func test_achievement_texts() -> void:
+	var lw := _mode_world({"limit_break": true}, "perro_farsez", 54)
+	quiet(lw)
+	var wp := _max_weapon(lw)
+	lw.restrict_limit([])
+	var note := InfoText.limit_locked_note(lw)
+	check(note.contains(str(wp.def["name"])) and note.contains(GameData._thousands(db.weapon_kill_goal(wp.id))),
+		"logros: la subida de nivel avisa de qué arma espera su logro (%s)" % note)
+	lw.lb_mastered[wp.id] = true
+	check(InfoText.limit_locked_note(lw) == "", "logros: sin armas bloqueadas, no hay aviso")

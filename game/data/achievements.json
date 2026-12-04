@@ -1,0 +1,93 @@
+{
+  "_doc": "Logros (ver data/README.md, «Logros»). Cada logro mira un contador del progreso (stat) y se cumple al llegar a su meta (goal); da 'reward' comisiones una sola vez. Contadores: los que empiezan por max_ guardan el máximo de una partida, el resto suman. weapon_kills genera uno por arma (kills_w:<arma>) con la meta de 'goals' (calibrada con tests/achievement_calib.gd; ver data/README.md) o, si falta, la de 'default' por tipo. per_character y per_stage se repiten por candidato y por mapa ({cand}, {corto}, {mapa}, {char}, {stage}); 'names' da un nombre propio por mapa.",
+  "reward": 1,
+  "categories": [
+    {"id": "armas", "name": "Armas", "icon": "res://assets/icons/power.png"},
+    {"id": "candidatos", "name": "Candidatos", "icon": "res://assets/icons/heart.png"},
+    {"id": "mapas", "name": "Mapas", "icon": "res://assets/sprites/pickups/urna_dorada.png"},
+    {"id": "ilimitado", "name": "Ilimitado", "icon": "res://assets/icons/duration.png"},
+    {"id": "trayectoria", "name": "Trayectoria", "icon": "res://assets/sprites/pickups/comision.png"}
+  ],
+  "weapon_kills": {
+    "cat": "armas",
+    "runs": 3.5,
+    "name": {"base": "Máster en {arma}", "evolved": "Doctorado en {arma}", "ultra": "Cum laude: {arma}"},
+    "desc": "Tumba {n} rivales con {arma}. Título convalidado: abre su limit break.",
+    "default": {"base": 9000, "evolved": 10500, "ultra": 22500},
+    "goals": {"alijo": 11500, "alta_velocidad": 26000, "apoyo_incondicional": 5500, "banderazo": 15000, "bendicion_de_neyantahu": 19500, "bulo": 5000, "cambio_de_opinion": 8750, "carta_a_la_ciudadania": 7000, "cierre_de_chiringuitos": 9500, "colchon_nuevo": 17000, "colmena_del_barrio": 11500, "cortina_de_humo": 6000, "depende": 9000, "derogar": 12000, "encierro": 5750, "encuesta_de_cocina": 7000, "escrache": 18500, "gaviotas": 9500, "geometria_variable": 8250, "gorras_de_importacion": 3000, "levantar_un_muro": 4000, "lista_mas_votada": 12500, "macetones": 11000, "manual_de_resistencia": 2250, "maquina_del_fango": 13000, "mayoria_absoluta": 4750, "motosierra": 7500, "ni_si_ni_no": 20500, "no_me_consta": 9750, "nomina_publica": 9000, "prestame_tu_voto": 7000, "puertas_giratorias": 12000, "reconquista": 6750, "sentada": 400, "si_se_puede": 11500, "sobres_en_b": 6250, "stop_desahucios": 1300, "superilla": 6250, "tasa_turistica": 9750, "todos_y_todas": 4000, "yate_de_un_amigo": 9000, "zasca": 8000, "caja_b": 13000, "caos_ferroviario": 10500, "cinco_dias_de_reflexion": 6750, "comision_de_investigacion": 13500, "consejo_de_administracion": 12000, "covadonga": 8000, "crucero_por_las_rias": 10000, "ganamos_las_elecciones": 1000, "marea_violeta": 29000, "moratoria_hotelera": 3500, "obra_social": 1100, "reenviado_muchas_veces": 39000, "resistir_es_vencer": 10500, "sanfermines": 16000, "toma_de_posesion": 8500, "zasca_en_toda_la_boca": 27000, "zona_de_bajas_emisiones": 10000, "falcon_presidencial": 20500, "la_foto_del_yate": 21000, "santiago_y_cierra": 26000, "superilla_total": 24000}
+  },
+  "per_character": [
+    {"stat": "max_survive:{char}", "goal": 120, "name": "{corto}: cien días de gracia", "desc": "Aguanta 2 minutos con {cand}. La prensa aún te trata bien."},
+    {"stat": "max_survive:{char}", "goal": 300, "name": "{corto}: medio mandato", "desc": "Aguanta 5 minutos con {cand} sin dimitir."},
+    {"stat": "max_survive:{char}", "goal": 480, "name": "{corto}: ni una dimisión", "desc": "Aguanta 8 minutos con {cand}, pase lo que pase en las tertulias."},
+    {"stat": "kills:{char}", "goal": 50000, "name": "{corto}: el aparato te respalda", "desc": "Tumba 50.000 rivales en total con {cand}."},
+    {"stat": "win:{stage}:{char}", "per_stage": true, "name": "{corto} gana en {mapa}",
+      "names": {"las_calles": "{corto} toma la calle", "campana": "{corto} gana la campaña", "la_moncloa": "{corto} se queda con las llaves"},
+      "desc": "Gana {mapa} con {cand}."}
+  ],
+  "per_stage": [
+    {"stat": "win:{stage}", "name": "Victoria en {mapa}",
+      "names": {"las_calles": "Dueño de la calle", "campana": "Noche electoral", "la_moncloa": "Las llaves de la Moncloa"},
+      "desc": "Gana {mapa}: aguanta sus 10 minutos."},
+    {"stat": "win_lb:{stage}", "name": "{mapa} sin techo de gasto", "desc": "Gana {mapa} con el limit break activado."},
+    {"stat": "win_slots:{stage}", "name": "Recortes en {mapa}", "desc": "Gana {mapa} con algún hueco de arma quitado."},
+    {"stat": "win_slots_max:{stage}", "name": "Gobierno de un solo ministro ({mapa})", "desc": "Gana {mapa} con un único hueco de arma."}
+  ],
+  "list": [
+    {"id": "ilimitado_15", "cat": "ilimitado", "stat": "max_endless", "goal": 900, "name": "Prórroga presupuestaria", "desc": "Llega al minuto 15 en el modo ilimitado."},
+    {"id": "ilimitado_20", "cat": "ilimitado", "stat": "max_endless", "goal": 1200, "name": "Legislatura eterna", "desc": "Llega al minuto 20 en el modo ilimitado."},
+    {"id": "ilimitado_25", "cat": "ilimitado", "stat": "max_endless", "goal": 1500, "name": "Cuestión de confianza", "desc": "Llega al minuto 25 en el modo ilimitado. Y la ganas."},
+    {"id": "ilimitado_30", "cat": "ilimitado", "stat": "max_endless", "goal": 1800, "name": "Atornillado al sillón", "desc": "Llega al minuto 30 en el modo ilimitado."},
+    {"id": "ilimitado_45", "cat": "ilimitado", "stat": "max_endless", "goal": 2700, "name": "Mandato vitalicio", "desc": "Llega al minuto 45 en el modo ilimitado. Nadie recuerda quién gobernaba antes."},
+
+    {"id": "partidas_1", "cat": "trayectoria", "stat": "runs", "goal": 1, "name": "Primer mitin", "desc": "Juega tu primera partida.", "icon": "res://assets/icons/energy.png"},
+    {"id": "partidas_10", "cat": "trayectoria", "stat": "runs", "goal": 10, "name": "Militante de base", "desc": "Juega 10 partidas.", "icon": "res://assets/icons/energy.png"},
+    {"id": "partidas_50", "cat": "trayectoria", "stat": "runs", "goal": 50, "name": "Cargo orgánico", "desc": "Juega 50 partidas.", "icon": "res://assets/icons/energy.png"},
+    {"id": "partidas_100", "cat": "trayectoria", "stat": "runs", "goal": 100, "name": "Barón territorial", "desc": "Juega 100 partidas. Ya controlas tu federación.", "icon": "res://assets/icons/energy.png"},
+    {"id": "victorias_10", "cat": "trayectoria", "stat": "wins", "goal": 10, "name": "Reelección", "desc": "Gana 10 partidas.", "icon": "res://assets/sprites/pickups/urna_dorada.png"},
+    {"id": "victorias_25", "cat": "trayectoria", "stat": "wins", "goal": 25, "name": "Eternamente en el cargo", "desc": "Gana 25 partidas.", "icon": "res://assets/sprites/pickups/urna_dorada.png"},
+    {"id": "derrotas_10", "cat": "trayectoria", "stat": "losses", "goal": 10, "name": "Dimisión irrevocable", "desc": "Cae en 10 partidas. Siempre hay un puesto en el consejo de una eléctrica.", "icon": "res://assets/icons/heart.png"},
+    {"id": "espantada", "cat": "trayectoria", "stat": "abandons", "goal": 1, "name": "Espantada", "desc": "Abandona una partida. Ya volverás en las próximas listas.", "icon": "res://assets/icons/move_speed.png"},
+
+    {"id": "bajas_1k", "cat": "trayectoria", "stat": "kills", "goal": 1000, "name": "Tertuliano novato", "desc": "Tumba 1.000 rivales en total.", "icon": "res://assets/icons/power.png"},
+    {"id": "bajas_25k", "cat": "trayectoria", "stat": "kills", "goal": 25000, "name": "Hemeroteca implacable", "desc": "Tumba 25.000 rivales en total.", "icon": "res://assets/icons/power.png"},
+    {"id": "bajas_100k", "cat": "trayectoria", "stat": "kills", "goal": 100000, "name": "Tsunami de escaños", "desc": "Tumba 100.000 rivales en total.", "icon": "res://assets/icons/power.png"},
+    {"id": "bajas_250k", "cat": "trayectoria", "stat": "kills", "goal": 250000, "name": "Rodillo parlamentario", "desc": "Tumba 250.000 rivales en total.", "icon": "res://assets/icons/power.png"},
+    {"id": "bajas_1m", "cat": "trayectoria", "stat": "kills", "goal": 1000000, "name": "Fin del bipartidismo", "desc": "Tumba un millón de rivales en total.", "icon": "res://assets/icons/power.png"},
+    {"id": "bajas_partida_15k", "cat": "trayectoria", "stat": "max_kills_run", "goal": 15000, "name": "Jornada maratoniana", "desc": "Tumba 15.000 rivales en una sola partida.", "icon": "res://assets/icons/strength.png"},
+    {"id": "bajas_partida_30k", "cat": "trayectoria", "stat": "max_kills_run", "goal": 30000, "name": "Recuento interminable", "desc": "Tumba 30.000 rivales en una sola partida.", "icon": "res://assets/icons/strength.png"},
+
+    {"id": "jefes_1", "cat": "trayectoria", "stat": "bosses", "goal": 1, "name": "Cabeza de lista", "desc": "Tumba a tu primer jefe.", "icon": "res://assets/icons/fury.png"},
+    {"id": "jefes_10", "cat": "trayectoria", "stat": "bosses", "goal": 10, "name": "Cazador de barones", "desc": "Tumba a 10 jefes.", "icon": "res://assets/icons/fury.png"},
+    {"id": "jefes_50", "cat": "trayectoria", "stat": "bosses", "goal": 50, "name": "Purga en la ejecutiva", "desc": "Tumba a 50 jefes.", "icon": "res://assets/icons/fury.png"},
+    {"id": "fusiones_1", "cat": "trayectoria", "stat": "fusions", "goal": 1, "name": "Coalición de gobierno", "desc": "Consigue tu primera fusión de armas.", "icon": "res://assets/icons/amount.png"},
+    {"id": "fusiones_10", "cat": "trayectoria", "stat": "fusions", "goal": 10, "name": "Pacto de legislatura", "desc": "Consigue 10 fusiones de armas.", "icon": "res://assets/icons/amount.png"},
+    {"id": "fusiones_50", "cat": "trayectoria", "stat": "fusions", "goal": 50, "name": "Gran coalición", "desc": "Consigue 50 fusiones de armas.", "icon": "res://assets/icons/amount.png"},
+    {"id": "ultras_1", "cat": "trayectoria", "stat": "ultras", "goal": 1, "name": "Superministerio", "desc": "Consigue una ultra fusión.", "icon": "res://assets/icons/area.png"},
+    {"id": "ultras_10", "cat": "trayectoria", "stat": "ultras", "goal": 10, "name": "Vicepresidencia cuarta", "desc": "Consigue 10 ultra fusiones.", "icon": "res://assets/icons/area.png"},
+    {"id": "limit_10", "cat": "trayectoria", "stat": "max_lb", "goal": 10, "name": "Sin techo de deuda", "desc": "Lleva 10 mejoras de limit break en una sola partida.", "icon": "res://assets/icons/cooldown.png"},
+    {"id": "nivel_25", "cat": "trayectoria", "stat": "max_level", "goal": 25, "name": "Ascenso en el partido", "desc": "Llega al nivel 25 en una partida.", "icon": "res://assets/icons/growth.png"},
+    {"id": "nivel_50", "cat": "trayectoria", "stat": "max_level", "goal": 50, "name": "Número dos", "desc": "Llega al nivel 50 en una partida.", "icon": "res://assets/icons/growth.png"},
+    {"id": "nivel_75", "cat": "trayectoria", "stat": "max_level", "goal": 75, "name": "Secretario general", "desc": "Llega al nivel 75 en una partida.", "icon": "res://assets/icons/growth.png"},
+    {"id": "resucitado", "cat": "trayectoria", "stat": "revivals", "goal": 1, "name": "Resucitado políticamente", "desc": "Vuelve a levantarte cuando ya te daban por muerto.", "icon": "res://assets/icons/revival.png"},
+
+    {"id": "ganadas_50", "cat": "trayectoria", "stat": "earned", "goal": 50, "name": "Contabilidad creativa", "desc": "Cobra 50 comisiones de los jefes en total.", "icon": "res://assets/sprites/pickups/comision.png"},
+    {"id": "gastadas_10", "cat": "trayectoria", "stat": "spent", "goal": 10, "name": "Primer enchufe", "desc": "Gasta 10 comisiones en la tienda de favores.", "icon": "res://assets/sprites/pickups/comision.png"},
+    {"id": "gastadas_100", "cat": "trayectoria", "stat": "spent", "goal": 100, "name": "Agencia de colocación", "desc": "Gasta 100 comisiones en la tienda de favores.", "icon": "res://assets/sprites/pickups/comision.png"},
+    {"id": "gastadas_500", "cat": "trayectoria", "stat": "spent", "goal": 500, "name": "Fondo de reptiles", "desc": "Gasta 500 comisiones en la tienda de favores.", "icon": "res://assets/sprites/pickups/comision.png"},
+
+    {"id": "sin_curas", "cat": "trayectoria", "stat": "win_no_heal", "goal": 1, "name": "Ayuno de campaña", "desc": "Gana un mapa sin coger ni un café ni un pincho de tortilla.", "icon": "res://assets/sprites/pickups/cafe.png"},
+    {"id": "sin_urnas", "cat": "trayectoria", "stat": "win_no_urna", "goal": 1, "name": "Sin pasar por las urnas", "desc": "Gana un mapa sin abrir ninguna urna del escrutinio.", "icon": "res://assets/sprites/pickups/urna_dorada.png"},
+    {"id": "austeridad", "cat": "trayectoria", "stat": "win_few_weapons", "goal": 1, "name": "Austeridad", "desc": "Gana un mapa con dos armas o menos.", "icon": "res://assets/icons/block.png"},
+    {"id": "mociones_10", "cat": "trayectoria", "stat": "pick:mocion", "goal": 10, "name": "Censura constructiva", "desc": "Coge 10 mociones de censura.", "icon": "res://assets/sprites/pickups/mocion.png"},
+    {"id": "decimos_3", "cat": "trayectoria", "stat": "pick:decimo", "goal": 3, "name": "Me tocó la lotería", "desc": "Coge 3 décimos premiados. Qué suerte tienes, ¿eh?", "icon": "res://assets/sprites/pickups/decimo.png"},
+    {"id": "sobres_100", "cat": "trayectoria", "stat": "pick:sobre", "goal": 100, "name": "Sobresueldo", "desc": "Coge 100 sobres en B. Todo en negro, todo en orden.", "icon": "res://assets/sprites/pickups/sobre.png"},
+    {"id": "puertas_10", "cat": "trayectoria", "stat": "pick:puerta_giratoria", "goal": 10, "name": "Consejero delegado", "desc": "Cruza 10 puertas giratorias.", "icon": "res://assets/sprites/pickups/puerta_giratoria.png"},
+    {"id": "reflexion_10", "cat": "trayectoria", "stat": "pick:reflexion", "goal": 10, "name": "Reflexión profunda", "desc": "Coge 10 jornadas de reflexión.", "icon": "res://assets/sprites/pickups/reflexion.png"},
+    {"id": "aforado_10", "cat": "trayectoria", "stat": "pick:aforamiento", "goal": 10, "name": "Inmunidad parlamentaria", "desc": "Coge 10 aforamientos.", "icon": "res://assets/sprites/pickups/aforamiento.png"},
+    {"id": "maestrias_5", "cat": "trayectoria", "stat": "masteries", "goal": 5, "name": "Tertuliano todoterreno", "desc": "Consigue el logro especial de 5 armas.", "icon": "res://assets/icons/dexterity.png"},
+    {"id": "maestrias_20", "cat": "trayectoria", "stat": "masteries", "goal": 20, "name": "Currículum inflado", "desc": "Consigue el logro especial de 20 armas.", "icon": "res://assets/icons/dexterity.png"},
+    {"id": "logros_25", "cat": "trayectoria", "stat": "achievements", "goal": 25, "name": "Coleccionista de cargos", "desc": "Consigue 25 logros.", "icon": "res://assets/icons/luck.png"},
+    {"id": "logros_100", "cat": "trayectoria", "stat": "achievements", "goal": 100, "name": "Puerta grande del Congreso", "desc": "Consigue 100 logros.", "icon": "res://assets/icons/luck.png"}
+  ]
+}

@@ -10,6 +10,7 @@ extends RefCounted
 ##   res://data/stages/*.json       fases: suelo, decorado, rompibles, oleadas y eventos
 ##   res://data/pickups/*.json      objetos del mapa (café, folleto, moción, urna...)
 ##   res://data/meta.json           meta-progresión: comisiones, mejoras permanentes, subida tras jefe
+##   res://data/achievements.json   logros (contadores y metas; uno por arma, candidato y mapa)
 ## Los archivos que empiezan por "_" se ignoran (plantillas, borradores).
 
 const DATA := "res://data"
@@ -79,6 +80,8 @@ var enemies: Dictionary = {}
 var stages: Dictionary = {}
 var pickups: Dictionary = {}
 var meta: Dictionary = {}
+var achievements: Dictionary = {}
+var _ach_list: Array = []
 var errors: PackedStringArray = []
 var warnings: PackedStringArray = []
 
@@ -97,6 +100,9 @@ func load_all() -> GameData:
 	pickups = _read_dir_by_id(DATA + "/pickups")
 	meta = _read_json(DATA + "/meta.json")
 	meta.erase("_doc")
+	achievements = _read_json(DATA + "/achievements.json")
+	achievements.erase("_doc")
+	_ach_list = _build_achievements()
 	_validate()
 	for w in warnings:
 		push_warning("[GameData] " + w)
@@ -524,6 +530,7 @@ func _validate() -> void:
 		errors.append("no hay ninguna fase en data/stages/")
 	_validate_pickups()
 	_validate_meta()
+	_validate_achievements()
 
 
 ## Objetos del mapa y todo lo que los suelta (bajas, enemigos, élites, urnas, rompibles).
@@ -818,3 +825,152 @@ func _read_json(path: String) -> Variant:
 		errors.append("%s:%d: JSON inválido: %s" % [path, j.get_error_line(), j.get_error_message()])
 		return {}
 	return j.data
+
+
+# ---------------------------------------------------------------------------
+# Logros (data/achievements.json)
+# ---------------------------------------------------------------------------
+
+## Todos los logros, en orden de pantalla: {"id", "cat", "name", "desc", "stat",
+## "goal", "icon", y "weapon" (id) en los de arma}. Los de arma, candidato y
+## mapa se generan aquí desde las plantillas.
+func achievement_list() -> Array:
+	return _ach_list
+
+
+func achievement(id: String) -> Dictionary:
+	for a in _ach_list:
+		if str(a["id"]) == id:
+			return a
+	return {}
+
+
+## Categorías de logros: [{"id", "name", "icon"}].
+func achievement_categories() -> Array:
+	return achievements.get("categories", [])
+
+
+## Comisiones que da cada logro (una sola vez).
+func achievement_reward() -> int:
+	return int(achievements.get("reward", 1))
+
+
+## Id del logro especial (bajas) del arma `weapon_id`.
+static func weapon_achievement_id(weapon_id: String) -> String:
+	return "arma_" + weapon_id
+
+
+## Bajas que pide el logro del arma `id`: la de "goals" o la de "default" por tipo.
+func weapon_kill_goal(id: String) -> int:
+	var wk: Dictionary = achievements.get("weapon_kills", {})
+	if wk.get("goals", {}).has(id):
+		return int(wk["goals"][id])
+	var d: Dictionary = weapons.get(id, {})
+	var kind := "ultra" if d.get("ultra", false) else ("evolved" if d.get("evolved", false) else "base")
+	return int(wk.get("default", {}).get(kind, 1000))
+
+
+func _build_achievements() -> Array:
+	var out: Array = []
+	if achievements.is_empty():
+		return out
+	var cat_icon := {}
+	for c in achievements.get("categories", []):
+		cat_icon[str(c.get("id", ""))] = str(c.get("icon", ""))
+	# uno por arma: bases, luego fusiones y ultras (por personaje, como la guía)
+	var wk: Dictionary = achievements.get("weapon_kills", {})
+	var ids: Array = _sorted_keys(weapons)
+	var rank := func(id): return (2 if weapons[id].get("ultra", false) else (1 if weapons[id].get("evolved", false) else 0))
+	ids.sort_custom(func(a, b): return rank.call(a) < rank.call(b) or (rank.call(a) == rank.call(b) and str(a) < str(b)))
+	for id in ids:
+		var d: Dictionary = weapons[id]
+		var kind := "ultra" if d.get("ultra", false) else ("evolved" if d.get("evolved", false) else "base")
+		var n := weapon_kill_goal(id)
+		var f := {"arma": str(d.get("name", id)), "n": _thousands(n)}
+		out.append({"id": weapon_achievement_id(id), "cat": str(wk.get("cat", "armas")), "weapon": id,
+			"name": str(wk.get("name", {}).get(kind, "{arma}")).format(f),
+			"desc": str(wk.get("desc", "")).format(f), "stat": "kills_w:" + id, "goal": n,
+			"icon": str(d.get("icon", ""))})
+	for ch in character_list():
+		var cid := str(ch["id"])
+		var full := str(ch.get("name", cid))
+		for t in achievements.get("per_character", []):
+			var stage_ids: Array = [""]
+			if t.get("per_stage", false):
+				stage_ids = stage_list().map(func(st): return str(st["id"]))
+			for sid in stage_ids:
+				var f := {"cand": full, "corto": full.split(" ")[0], "char": cid, "stage": sid,
+					"mapa": str(stages.get(sid, {}).get("name", sid))}
+				var stat := str(t.get("stat", "")).format(f)
+				var gid := ("_%d" % int(t.get("goal", 1))) if int(t.get("goal", 1)) > 1 else ""
+				out.append({"id": "cand_" + stat.replace(":", "_") + gid, "cat": str(t.get("cat", "candidatos")), "character": cid,
+					"name": str(t.get("names", {}).get(sid, t.get("name", ""))).format(f), "desc": str(t.get("desc", "")).format(f),
+					"stat": stat, "goal": int(t.get("goal", 1)), "icon": str(t.get("icon", ch.get("sprite", "")))})
+	for st in stage_list():
+		var sid := str(st["id"])
+		for t in achievements.get("per_stage", []):
+			var f := {"stage": sid, "mapa": str(st.get("name", sid))}
+			var stat := str(t.get("stat", "")).format(f)
+			var gid := ("_%d" % int(t.get("goal", 1))) if int(t.get("goal", 1)) > 1 else ""
+			out.append({"id": "mapa_" + stat.replace(":", "_") + gid, "cat": str(t.get("cat", "mapas")), "stage": sid,
+				"name": str(t.get("names", {}).get(sid, t.get("name", ""))).format(f), "desc": str(t.get("desc", "")).format(f),
+				"stat": stat, "goal": int(t.get("goal", 1)), "icon": str(t.get("icon", cat_icon.get(str(t.get("cat", "mapas")), "")))})
+	for a in achievements.get("list", []):
+		var e: Dictionary = a.duplicate()
+		e["goal"] = int(e.get("goal", 1))
+		if not e.has("icon"):
+			e["icon"] = cat_icon.get(str(e.get("cat", "")), "")
+		out.append(e)
+	return out
+
+
+## 12345 -> "12.345"
+static func _thousands(n: int) -> String:
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = "." + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return ("-" if n < 0 else "") + s + out
+
+
+## Prefijos de contador válidos (ver Meta.run_stats).
+const ACH_STATS := ["runs", "wins", "losses", "abandons", "kills", "max_kills_run", "bosses", "fusions", "ultras",
+	"max_lb", "max_level", "revivals", "earned", "spent", "win_no_heal", "win_no_urna", "win_few_weapons",
+	"max_endless", "masteries", "achievements"]
+const ACH_STAT_PREFIXES := ["kills_w:", "kills:", "runs:", "max_survive:", "win:", "win_lb:", "win_slots:", "win_slots_max:", "pick:"]
+
+
+func _validate_achievements() -> void:
+	if achievements.is_empty():
+		errors.append("achievements.json: falta o está vacío")
+		return
+	var cats := {}
+	for c in achievement_categories():
+		cats[str(c.get("id", ""))] = true
+		_check_res("achievements.json categoría %s" % c.get("id", "?"), str(c.get("icon", "")))
+	for id in achievements.get("weapon_kills", {}).get("goals", {}):
+		if not weapons.has(id):
+			errors.append("achievements.json weapon_kills.goals: arma desconocida '%s'" % id)
+	var seen := {}
+	for a in _ach_list:
+		var where := "logro %s" % a.get("id", "?")
+		_need(a, ["id", "cat", "name", "desc", "stat", "goal"], where)
+		if seen.has(str(a.get("id", ""))):
+			errors.append("%s: id repetido" % where)
+		seen[str(a.get("id", ""))] = true
+		if not cats.has(str(a.get("cat", ""))):
+			errors.append("%s: categoría desconocida '%s'" % [where, a.get("cat", "")])
+		if int(a.get("goal", 0)) < 1:
+			errors.append("%s: goal debe ser 1 o más" % where)
+		var st := str(a.get("stat", ""))
+		var ok := st in ACH_STATS
+		for p in ACH_STAT_PREFIXES:
+			if st.begins_with(p) and st.length() > p.length():
+				ok = true
+		if not ok:
+			errors.append("%s: contador desconocido '%s'" % [where, st])
+		if st.begins_with("pick:") and not pickups.has(st.trim_prefix("pick:")):
+			errors.append("%s: objeto desconocido '%s'" % [where, st])
+		if str(a.get("icon", "")) != "":
+			_check_res(where, str(a["icon"]))
