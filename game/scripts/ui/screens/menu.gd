@@ -4,6 +4,16 @@ extends Control
 ## guía de fusiones y las opciones como ventanas encima.
 
 var _shop: Button
+var _cloud: Button
+
+
+func _cloud_text() -> void:
+	var st: int = CloudSave.status
+	_cloud.text = "Nube: " + ("guardado" if st == CloudSave.Status.OK else "sincronizando…" if st == CloudSave.Status.SYNCING
+		else "sin conexión" if st == CloudSave.Status.OFFLINE else "error" if st == CloudSave.Status.ERROR else "sin vincular")
+	_cloud.add_theme_color_override("font_color", UI.C_GREEN if st == CloudSave.Status.OK else UI.C_GOLD if st == CloudSave.Status.OFFLINE
+		else UI.C_RED if st == CloudSave.Status.ERROR else UI.C_DIM)
+	_cloud.tooltip_text = CloudSave.status_text()
 
 
 ## Rótulo de la tienda con las comisiones de la cartera (cambia con los atajos).
@@ -43,6 +53,8 @@ func _ready() -> void:
 	col.add_child(_shop)
 	var guide := FusionGuide.new()
 	var options := OptionsPanel.new()
+	var cloud := CloudPanel.new()
+	options.cloud = cloud
 	col.add_child(UI.button("Guía de fusiones", func(): guide.open(), 180))
 	col.add_child(UI.button("Opciones", func(): options.open(), 180))
 	if OS.get_name() != "Web":
@@ -70,3 +82,14 @@ func _ready() -> void:
 	# ventanas encima de todo
 	add_child(guide)
 	add_child(options)
+	add_child(cloud)
+	# indicador discreto del guardado en la nube (arriba a la derecha; abre el panel)
+	if CloudSave.enabled:
+		_cloud = UI.button("", func(): cloud.open(), 0, "GhostButton")
+		_cloud.position = Vector2(640 - UI.S4 - UI.S2 - 180, UI.S2)
+		_cloud.custom_minimum_size = Vector2(180, 18)
+		_cloud.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_cloud_text()
+		CloudSave.status_changed.connect(_cloud_text)
+		add_child(_cloud)
+		move_child(_cloud, guide.get_index())  # debajo de las ventanas

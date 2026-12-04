@@ -9,6 +9,8 @@ const SOUND_ROWS := [["Música", "Musica"], ["Efectos", "Efectos"]]
 
 var _groups: Dictionary = {}  # clave -> Array[Button]
 var _preview: Control
+## Panel del guardado en la nube (lo pone el menú; sin él no sale el botón).
+var cloud: CloudPanel
 
 
 func _ready() -> void:
@@ -42,6 +44,10 @@ func _ready() -> void:
 	var note := UI.label("Se guardan en este dispositivo y se aplican al momento.", false, UI.C_DIM)
 	note.position = Vector2(0, 266)
 	body.add_child(note)
+	if cloud != null:
+		var cb := UI.button("Guardado en la nube…", func(): cloud.open(), 150, "GhostButton")
+		cb.position = Vector2(body.size.x - 150, 238)
+		body.add_child(cb)
 
 
 func _refresh() -> void:

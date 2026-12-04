@@ -18,6 +18,7 @@ UI="*res://scripts/ui/ui_kit.gd"
 Audio="*res://scripts/core/audio.gd"
 Settings="*res://scripts/core/settings.gd"
 Meta="*res://scripts/core/meta.gd"
+CloudSave="*res://scripts/core/cloud_save.gd"
 PixelScale="*res://scripts/core/pixel_scale.gd"
 
 [display]

@@ -8,6 +8,7 @@ export_credentials.cfg
 node_modules/
 .wrangler/
 .dev.vars
+.playwright-mcp/
 # Export Web generado (CI): solo se versionan los archivos de configuración del Worker
 web/*
 !web/_headers

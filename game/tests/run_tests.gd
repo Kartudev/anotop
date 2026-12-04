@@ -88,6 +88,9 @@ func _initialize() -> void:
 	test_endless_scaling()
 	test_performance_endless()
 	test_changelog()
+	test_cloud_codes()
+	test_cloud_merge()
+	test_cloud_merge_unknown_fields()
 	for ch in db.character_list():
 		test_simulated_run(str(ch["id"]))
 	test_performance()
@@ -3340,3 +3343,201 @@ func _action(name: String) -> InputEventAction:
 	e.action = name
 	e.pressed = true
 	return e
+
+
+# ---------------------------------------------------------------------------
+# Guardado en la nube (CloudMerge / CloudSave): fusión sin red
+# ---------------------------------------------------------------------------
+
+func _cloud_spent(levels: Dictionary) -> int:
+	var n := 0
+	for id in levels:
+		for l in int(levels[id]):
+			n += db.meta_price(l)
+	return n
+
+
+## Un "dispositivo": su Meta con su archivo y su base de sincronización.
+func _cloud_device(name: String) -> Dictionary:
+	var path := "user://progreso_nube_%s_test.cfg" % name
+	DirAccess.remove_absolute(path)
+	var m: Node = load("res://scripts/core/meta.gd").new()
+	m.db = db
+	m.path = path
+	m.load_file()
+	return {"meta": m, "id": name, "base": CloudMerge.empty_blob()}
+
+
+## Lo mismo que CloudSave._sync_cycle, sin red: fusiona con `server` (el blob de
+## la nube o null), escribe en local y devuelve lo que queda en la nube.
+func _cloud_sync(dev: Dictionary, server: Variant) -> Dictionary:
+	var m: Node = dev["meta"]
+	var local := {"progreso": CloudMerge.read_cfg(m.path, [])}
+	var folded := CloudMerge.fold_local(local, dev["base"], dev["id"], _cloud_spent)
+	var merged := CloudMerge.merge(folded, server if server != null else dev["base"], _cloud_spent)
+	# por el JSON, como en la red
+	merged = CloudMerge.from_json(CloudMerge.to_json(merged)) as Dictionary
+	CloudMerge.write_cfg(m.path, merged["files"].get("progreso", {}), true)
+	m.load_file()
+	dev["base"] = merged
+	return merged
+
+
+func _cloud_free(devs: Array) -> void:
+	for d in devs:
+		DirAccess.remove_absolute(d["meta"].path)
+		d["meta"].free()
+
+
+func test_cloud_codes() -> void:
+	check(CloudSave_normalize("perro-7k2f-9qxm-4htr") == "PERRO-7K2F-9QXM-4HTR", "nube: código en minúsculas")
+	check(CloudSave_normalize(" Perro 7K2F 9QXM 4HTR ") == "PERRO-7K2F-9QXM-4HTR", "nube: código con espacios")
+	check(CloudSave_normalize("PERRO7K2F9QXM4HTR") == "PERRO-7K2F-9QXM-4HTR", "nube: código sin guiones")
+	check(CloudSave_normalize("PERRO-7K2F-9QXM") == "", "nube: código corto no vale")
+	check(CloudSave_normalize("PERRO-7K2F-9QXM-4HT0") == "", "nube: el 0 no está en el alfabeto")
+	check(CloudSave_normalize("GATO-7K2F-9QXM-4HTR") == "", "nube: prefijo desconocido")
+	# el autoload no hace nada fuera de la web (headless)
+	var cs: Node = get_root().get_node_or_null("CloudSave")
+	check(cs != null and not cs.enabled and cs.status == 0, "nube: desactivada en headless sin errores")
+	if cs:
+		cs.sync_now()
+		check(cs.status == 0, "nube: sync_now no hace nada desactivada")
+	# lectura y escritura de ConfigFile con tipos que el JSON cambia
+	var path := "user://nube_cfg_test.cfg"
+	CloudMerge.write_cfg(path, {"a": {"n": 3, "l": PackedStringArray(["x", "y"]), "d": {"k": 2}}}, true)
+	var back: Variant = CloudMerge.from_json(CloudMerge.to_json(CloudMerge.read_cfg(path, [])))
+	check(back == {"a": {"n": 3, "l": ["x", "y"], "d": {"k": 2}}} and typeof(back["a"]["n"]) == TYPE_INT,
+		"nube: ConfigFile -> JSON -> diccionario con enteros (%s)" % str(back))
+	DirAccess.remove_absolute(path)
+
+
+func CloudSave_normalize(s: String) -> String:
+	return load("res://scripts/core/cloud_save.gd").normalize_code(s)
+
+
+func test_cloud_merge() -> void:
+	var a := _cloud_device("a")
+	var b := _cloud_device("b")
+	var ma: Node = a["meta"]
+	var mb: Node = b["meta"]
+	var first := str(db.stage_list()[0]["id"])
+	var second := str(db.stage_list()[1]["id"])
+	# A juega, gana 10 y compra; crea el código (sube)
+	ma.add_commissions(10)
+	ma.buy("vida")  # 1
+	var server := _cloud_sync(a, null)
+	check(ma.commissions == 9 and ma.level("vida") == 1, "nube: subir no cambia lo local (%d)" % ma.commissions)
+	# B (nuevo) usa el código: lo recibe todo
+	server = _cloud_sync(b, server)
+	check(mb.commissions == 9 and mb.level("vida") == 1 and mb.earned_total == 10, "nube: el otro dispositivo lo recibe (%d)" % mb.commissions)
+	# idempotente: otra vuelta no cambia nada
+	var again := _cloud_sync(b, server)
+	check(CloudMerge.to_json(again) == CloudMerge.to_json(server) and mb.commissions == 9, "nube: sincronizar dos veces no cambia nada")
+
+	# comisiones gastadas en los dos dispositivos sin conexión
+	ma.buy("vida")  # 2 -> A: 7
+	mb.buy("dano")  # 1 -> B: 8
+	server = _cloud_sync(a, server)
+	server = _cloud_sync(b, server)
+	_cloud_sync(a, server)
+	var expect := 10 - _cloud_spent({"vida": 2, "dano": 1})  # 10 - 4 = 6
+	check(ma.commissions == expect and mb.commissions == expect, "nube: gastado en dos dispositivos se descuenta una vez de cada compra (A %d, B %d, esperado %d)" % [ma.commissions, mb.commissions, expect])
+	check(ma.level("vida") == 2 and ma.level("dano") == 1 and mb.level("vida") == 2 and mb.level("dano") == 1, "nube: las mejoras se juntan (máximo)")
+
+	# ganadas en los dos a la vez: se suman (no máximo)
+	ma.record_run({"stage": first, "victory": true, "commissions": 5})
+	mb.record_run({"stage": first, "victory": false, "commissions": 3})
+	server = _cloud_sync(a, server)
+	server = _cloud_sync(b, server)
+	_cloud_sync(a, server)
+	check(ma.commissions == expect + 8 and mb.commissions == expect + 8, "nube: comisiones ganadas en dos sitios se suman (%d, %d)" % [ma.commissions, mb.commissions])
+	check(ma.earned_total == 18 and mb.earned_total == 18 and ma.runs == 2 and mb.runs == 2, "nube: ganadas (%d) y partidas (%d) se suman" % [mb.earned_total, mb.runs])
+	check(mb.has_won(first) and mb.is_unlocked(second), "nube: la victoria abre el mapa en el otro dispositivo")
+
+	# la misma mejora comprada en los dos: queda una compra y se paga una vez
+	var before: int = ma.commissions
+	var p: int = ma.price("cadencia")
+	ma.buy("cadencia")
+	mb.buy("cadencia")
+	server = _cloud_sync(a, server)
+	server = _cloud_sync(b, server)
+	_cloud_sync(a, server)
+	check(ma.level("cadencia") == 1 and ma.commissions == before - p and mb.commissions == before - p,
+		"nube: la misma compra en los dos se cobra una vez (%d, esperado %d)" % [ma.commissions, before - p])
+
+	# gastarlo todo en los dos sin conexión: nunca sale dinero de la nada
+	var earned: int = ma.earned_total
+	ma.add_commissions(0)
+	while ma.can_buy("vida"):
+		ma.buy("vida")
+	for id in ["area", "dano", "velocidad", "suerte", "iman", "recuperacion"]:
+		while mb.can_buy(id):
+			mb.buy(id)
+	server = _cloud_sync(a, server)
+	server = _cloud_sync(b, server)
+	_cloud_sync(a, server)
+	var lv: Dictionary = ma.levels
+	var bal: int = earned - _cloud_spent(lv)
+	check(ma.commissions == maxi(0, bal) and mb.commissions == ma.commissions, "nube: gastar dos veces lo mismo deja el saldo en %d (deuda %d), no lo duplica" % [ma.commissions, mini(0, bal)])
+	# la deuda se paga con lo próximo que se gane
+	var debt := -mini(0, bal)
+	ma.record_run({"stage": first, "victory": false, "commissions": debt + 2})
+	server = _cloud_sync(a, server)
+	server = _cloud_sync(b, server)
+	check(mb.commissions == maxi(0, bal) + debt + 2 - debt if bal < 0 else mb.commissions == bal + debt + 2, "nube: lo ganado paga la deuda primero (%d)" % mb.commissions)
+
+	# reembolsar en un dispositivo vale en el otro (la época manda)
+	ma.refund_all()
+	var total: int = ma.commissions
+	server = _cloud_sync(a, server)
+	server = _cloud_sync(b, server)
+	check(mb.levels.is_empty() and mb.commissions == total and ma.commissions == total, "nube: el reembolso llega al otro dispositivo sin duplicar (%d / %d)" % [mb.commissions, total])
+
+	# las preferencias (modos elegidos) son de cada dispositivo
+	ma.modes = {"limit_break": true, "slots": 2, "endless": false}
+	ma.save()
+	mb.modes = {"limit_break": false, "slots": 0, "endless": false}
+	mb.save()
+	server = _cloud_sync(a, server)
+	server = _cloud_sync(b, server)
+	check(not bool(mb.modes.get("limit_break")) and int(mb.modes.get("slots")) == 0, "nube: los modos elegidos se quedan en cada dispositivo")
+	_cloud_free([a, b])
+
+	# un dispositivo con progreso propio se vincula a otro código: se suman
+	var c := _cloud_device("c")
+	var d := _cloud_device("d")
+	c["meta"].add_commissions(4)
+	d["meta"].add_commissions(6)
+	d["meta"].buy("vida")
+	var srv := _cloud_sync(c, null)
+	srv = _cloud_sync(d, srv)
+	_cloud_sync(c, srv)
+	check(c["meta"].commissions == 9 and d["meta"].commissions == 9 and c["meta"].level("vida") == 1, "nube: vincular con progreso propio suma las dos carteras (%d)" % c["meta"].commissions)
+	_cloud_free([c, d])
+
+
+## Campos que este cliente no conoce (los logros que vengan, por ejemplo): se
+## fusionan con la regla genérica y no se pierden aunque Meta no los guarde.
+func test_cloud_merge_unknown_fields() -> void:
+	var la := {"v": 1, "files": {"progreso": {"logros": {"bajas_arma": {"lanza": 500, "fuego": 10}, "conseguidos": {"x": true, "z": false}, "lema": "", "nuevo_contador": 7}},
+		"ajustes": {"guia": {"conseguidas": ["f1", "f2"]}}}, "ledger": {}, "epochs": {}}
+	var lb := {"v": 1, "files": {"progreso": {"logros": {"bajas_arma": {"lanza": 300, "hacha": 20}, "conseguidos": {"y": true, "z": true}, "lema": "hola"}, "otra_seccion": {"k": 1}},
+		"ajustes": {"guia": {"conseguidas": ["f2", "f3"]}}}, "ledger": {}, "epochs": {}}
+	var m := CloudMerge.merge(la, lb, _cloud_spent)
+	var lg: Dictionary = m["files"]["progreso"]["logros"]
+	check(lg["bajas_arma"] == {"lanza": 500, "fuego": 10, "hacha": 20}, "nube: contadores de logros desconocidos con máximo (%s)" % str(lg["bajas_arma"]))
+	check(lg["conseguidos"] == {"x": true, "y": true, "z": true}, "nube: logros conseguidos con OR")
+	check(lg["lema"] == "hola" and lg["nuevo_contador"] == 7, "nube: texto vacío toma el otro; clave solo en un lado se queda")
+	check(m["files"]["progreso"]["otra_seccion"] == {"k": 1}, "nube: una sección desconocida se conserva")
+	check(m["files"]["ajustes"]["guia"]["conseguidas"] == ["f1", "f2", "f3"], "nube: fusiones descubiertas con unión")
+	var m2 := CloudMerge.merge(lb, la, _cloud_spent)
+	check(m2["files"]["progreso"]["logros"]["bajas_arma"] == lg["bajas_arma"] and m2["files"]["progreso"]["logros"]["conseguidos"] == lg["conseguidos"],
+		"nube: la fusión genérica no depende del orden")
+	# un cliente viejo (su Meta no guarda la sección) no la borra de la nube
+	var e := _cloud_device("e")
+	var srv := _cloud_sync(e, m)
+	e["meta"].add_commissions(1)  # Meta.save rehace el archivo sin "logros"
+	srv = _cloud_sync(e, srv)
+	check(srv["files"]["progreso"].has("logros") and srv["files"]["progreso"]["logros"]["bajas_arma"]["lanza"] == 500,
+		"nube: lo que el cliente no conoce sobrevive a sus guardados")
+	_cloud_free([e])
