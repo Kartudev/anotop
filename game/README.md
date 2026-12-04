@@ -45,7 +45,7 @@ Pensado para cientos de enemigos en navegador (single-thread, GDScript):
 - **Dibujo inmediato**: `WorldView._draw()` pinta suelo en mosaico (una llamada con `tile`), decorado por trozos deterministas, papeletas, enemigos (solo los visibles), jugador, disparos y números.
 - **Zonas** (charcos, minas, golpes del cielo, anillos) son objetos `Zone` reutilizados, con tope global de 96; los rayos, conos y explosiones son efectos visuales breves (`Fx`) que no tocan la simulación.
 - Medido en escritorio (tests): ~0,7 ms por tick con 500 enemigos, ~1,2 ms con el tope de 900 lleno y ~3 ms con 8 fusiones y 600 enemigos.
-- Armas por personaje (tests): ~3-3,5 ms con 10 fusiones y ultras de todos los personajes a la vez y 600 enemigos (tests de rendimiento); una partida de 10 minutos simulada va a ~0,3 ms por tick de media. Los trenes y caballos viven poco (cruzan la pantalla y se van) y el golpe a toda la pantalla es una pasada por los enemigos cada pocos segundos.
+- Armas por personaje (tests): ~3-3,5 ms con 10 fusiones y ultras de todos los personajes a la vez y 600 enemigos (tests de rendimiento); una partida de 10 minutos simulada va a ~0,3 ms por tick de media. Los trenes y caballos viven poco (cruzan la pantalla y se van; los vagones descarrilados, como mucho 48, estallan en un segundo o dos: ~1,4 ms por tick con trenes chocando sin parar y 900 enemigos) y el golpe a toda la pantalla es una pasada por los enemigos cada pocos segundos.
 - Medido en el export Web (Chromium, PC normal, medidor `?perf`): **60 FPS estables con 900 enemigos en pantalla** (tick ~2 ms, dibujo ~1 ms) y con 4 fusiones moviéndose entre 500 y 650 enemigos (tick ~2 ms). Con la CPU frenada ×4 (aproximación a un móvil modesto) y el tope de móvil: 44–60 FPS en el peor caso (550 enemigos encima, quieto).
 
 ### Escalado de enemigos
@@ -83,7 +83,7 @@ Los objetos del mapa van en los mismos arrays que las papeletas (`g_kind` 0 = vo
 | `mine` | Minas que dejas a tu paso y estallan cuando las pisa un enemigo (o que se quedan y se rearman). |
 | `strike` | Golpes desde el cielo sobre enemigos al azar, con sombra de aviso (o en racimo). |
 | `nova` | Anillos que crecen desde ti (o entre los rivales) y golpean una vez a cada enemigo. |
-| `line` | Cuerpos que cruzan la pantalla en línea recta y lo atraviesan todo (trenes, caballos, lanchas, el avión). |
+| `line` | Cuerpos que cruzan la pantalla en línea recta y lo atraviesan todo (caballos, lanchas, el avión). Con `cars`, trenes de varios coches por vías que caen del cielo antes de que pasen; si dos se tocan, los vagones descarrilan, rebotan y estallan. |
 | `screen` | Golpea a todos los enemigos en pantalla cada `cooldown` s (o a medio damero). Solo las ultras. |
 | `beam` | Láseres desde ti que barren girando, apuntan al más cercano o van y vienen. |
 | `turret` | Torretas que plantas y disparan solas (una cura). |
@@ -140,7 +140,7 @@ Todo es sátira con apodos sobre posiciones y temas públicos; ningún nombre re
 | Arma | Mecánica | Parodia de | Inspiración |
 |---|---|---|---|
 | Carta a la ciudadanía (inicial) | al más cercano (`nearest`) | las cartas abiertas a la ciudadanía | proyectil al más cercano (Vampire Survivors: Magic Wand) |
-| Alta velocidad | cruza la pantalla · chocan de frente (`line+crash`) | los retrasos e incidencias de los trenes | cuerpo que cruza la pantalla (idea habitual del género) |
+| Alta velocidad | cruza la pantalla · con vagones que descarrilan · chocan de frente (`line+cars+crash`) | los retrasos e incidencias de los trenes | tren por vías que caen del cielo; al cruzarse, descarrila y estalla (propia) |
 | Levantar un muro | barrera que para golpes (`barrier`) | «levantar un muro» frente al rival | escudo con cargas que bloquea golpes (propia) |
 | Manual de resistencia | torretas (`turret`) | su libro de memorias y las firmas | torreta desplegable (Brotato: torretas del Engineer) |
 | Máquina del fango | charcos (`puddle`) | «la máquina del fango» | charcos que dañan y ralentizan (Vampire Survivors: Santa Water) |
@@ -151,7 +151,7 @@ Todo es sátira con apodos sobre posiciones y temas públicos; ningún nombre re
 | Arma al máximo | + Compañera | → Fusión | Mecánica | Qué hace |
 |---|---|---|---|---|
 | Carta a la ciudadanía | Máquina del fango | **Cinco días de reflexión** | al más cercano · se para y sale lanzado (`nearest+pause`) | cinco cartas se paran a reflexionar en el aire y luego salen lanzadas. Sigues. |
-| Alta velocidad | Cambio de opinión | **Caos ferroviario** | cruza la pantalla · chocan de frente · descarrila (`line+crash+derail`) | tres trenes por tanda que cambian de vía a mitad de camino; la mitad chocan. |
+| Alta velocidad | Cambio de opinión | **Caos ferroviario** | cruza la pantalla · con vagones que descarrilan · chocan de frente · cambia de vía (`line+cars+crash+derail`) | trenes de cinco coches con desvíos a mitad de vía; la mitad se cruzan y descarrilan. |
 | Levantar un muro | Manual de resistencia | **Resistir es vencer** | anillos · te protege (`nova+shield`) | tres muros seguidos y, mientras se levantan, nadie te toca. |
 
 **Ultra fusión: Falcon presidencial** — cruza la pantalla · bombardea (`line+bombs`). el avión oficial cruza la pantalla soltando una alfombra de bombas. Viaje institucional. Inspiración: bombardeo a lo largo de un recorrido (propia).
@@ -242,7 +242,7 @@ En el export Web los mismos atajos van en la URL, **solo si se sirve desde `loca
 godot --headless --path game --script res://tests/run_tests.gd
 ```
 
-Validan los datos (y que la validación detecta datos rotos), la curva de nivel, los niveles de las armas, que cada tipo de arma mata, los arsenales (7 armas específicas de formas distintas, 3 fusiones y 1 ultra por personaje; a cada uno solo le salen las suyas y las comunes en subidas y urnas), la pool común (sus fusiones con cualquier personaje, que sale menos que lo específico y que no cuenta para la ultra), los trenes que chocan, la muralla de caballería, el avión con bombas, el golpe a toda la pantalla, la ultra fusión (cuándo se desbloquea con 4 específicas, urna, hueco extra), las elecciones al subir de nivel (sin repetir, topes de armas/pasivas, consolación), las pasivas, papeletas y su fusión, daño por contacto, invulnerabilidad y muerte, oleadas y eventos, el escalado (curvas, vida por nivel, más daño con el tiempo, densidad a mitad de partida, hordas, enjambres que rodean, tope de enemigos con reciclado y móvil, papeletas que se suman a la más cercana), los objetos del mapa (cada efecto, topes en el suelo, moción con jefes y fuera de pantalla, congelación, aforamiento, sacas y sus proporciones, élites, urnas con sus pesos 1/3/5, ganchos y consolación), una partida simulada de 3 minutos con cada personaje (un bot sencillo) y el rendimiento con 500 enemigos, con el tope lleno y con todas las fusiones y ultras. Salen con código 1 si algo falla.
+Validan los datos (y que la validación detecta datos rotos), la curva de nivel, los niveles de las armas, que cada tipo de arma mata, los arsenales (7 armas específicas de formas distintas, 3 fusiones y 1 ultra por personaje; a cada uno solo le salen las suyas y las comunes en subidas y urnas), la pool común (sus fusiones con cualquier personaje, que sale menos que lo específico y que no cuenta para la ultra), los trenes (vías que caen antes, vagones por nivel, un golpe por coche, choques que descarrilan, vagones que saltan, rebotan y estallan), la muralla de caballería, el avión con bombas, el golpe a toda la pantalla, la ultra fusión (cuándo se desbloquea con 4 específicas, urna, hueco extra), las elecciones al subir de nivel (sin repetir, topes de armas/pasivas, consolación), las pasivas, papeletas y su fusión, daño por contacto, invulnerabilidad y muerte, oleadas y eventos, el escalado (curvas, vida por nivel, más daño con el tiempo, densidad a mitad de partida, hordas, enjambres que rodean, tope de enemigos con reciclado y móvil, papeletas que se suman a la más cercana), los objetos del mapa (cada efecto, topes en el suelo, moción con jefes y fuera de pantalla, congelación, aforamiento, sacas y sus proporciones, élites, urnas con sus pesos 1/3/5, ganchos y consolación), una partida simulada de 3 minutos con cada personaje (un bot sencillo) y el rendimiento con 500 enemigos, con el tope lleno y con todas las fusiones y ultras. Salen con código 1 si algo falla.
 
 ## Arte
 
