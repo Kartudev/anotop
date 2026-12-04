@@ -49,7 +49,7 @@ Consecuencias: las comisiones ganadas en dos dispositivos se suman; lo gastado e
 npx wrangler d1 create anotop-saves
 ```
 
-Copia el `database_id` que devuelve en `wrangler.jsonc` (`d1_databases[0].database_id`, ahora `REEMPLAZAR-CON-EL-ID-DE-wrangler-d1-create`) y aplica el esquema:
+Copia el `database_id` que devuelve en `wrangler.jsonc` (`d1_databases[0].database_id`; la de producción ya está: `34f6cac4-…`, región WEUR) y aplica el esquema:
 
 ```powershell
 npx wrangler d1 migrations apply SAVES --remote

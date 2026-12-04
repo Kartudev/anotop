@@ -17,7 +17,7 @@
     {
       "binding": "SAVES",
       "database_name": "anotop-saves",
-      "database_id": "REEMPLAZAR-CON-EL-ID-DE-wrangler-d1-create",
+      "database_id": "34f6cac4-9817-42b2-be7f-f03224ca23af",
       "migrations_dir": "migrations"
     }
   ],
