@@ -244,6 +244,16 @@ func meta_mult(level: int) -> float:
 	return 1.0 + float(meta.get("bonus", 0.25)) * maxi(0, level)
 
 
+## Factor total de la tienda sobre la estadística `stat` (1 sin compras; <1 en la recarga).
+func meta_factor(stat: String, levels: Dictionary) -> float:
+	var f := 1.0
+	for u in meta_upgrades():
+		var lv := int(levels.get(str(u["id"]), 0))
+		if lv > 0 and str(u["stat"]) == stat:
+			f = f / meta_mult(lv) if u.get("invert", false) else f * meta_mult(lv)
+	return f
+
+
 ## Aplica a `stats` las mejoras permanentes compradas (`levels`: id -> compras).
 ## Multiplica la estadística (o la divide si "invert", p. ej. la recarga).
 func apply_meta(stats_in: Dictionary, levels: Dictionary) -> Dictionary:

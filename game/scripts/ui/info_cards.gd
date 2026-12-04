@@ -68,6 +68,170 @@ static func passive(db: GameData, id: String, level: int, width: int) -> VBoxCon
 	return v
 
 
+## Ficha de una opción de subida de nivel o de urna (`c` = una de
+## World.build_choices() u open_chest()): qué cambia exactamente con ella (stats
+## antes » después), descripción, mecánica y qué te falta para sus fusiones.
+## ctx = InfoText.build_context(world) (con "applied": true si ya se aplicó,
+## como en la urna). Todo sale de los datos.
+static func choice(db: GameData, c: Dictionary, ctx: Dictionary, width: int) -> VBoxContainer:
+	var t := str(c.get("type", ""))
+	var id := str(c.get("id", ""))
+	var lv := int(c.get("level", 0))
+	var pstats: Dictionary = ctx.get("stats", {})
+	var v := _col()
+	if t in ["weapon", "evolution", "ultra"] and db.weapons.has(id):
+		var d: Dictionary = db.weapons[id]
+		var mx := db.weapon_max_level(id)
+		var fresh := bool(c.get("new", false)) or lv <= 1
+		var tags: Array = []
+		if t == "ultra":
+			tags.append("Ultra fusión")
+		elif t == "evolution":
+			tags.append("Fusión")
+		elif fresh:
+			tags.append("Arma nueva · Nv 1/%d" % mx)
+		else:
+			tags.append("Nv %d » %d de %d" % [lv - 1, lv, mx])
+		tags.append(InfoText.mechanic_name(d))
+		tags.append("Común" if InfoText.is_common(d) else _owner_name(db, d))
+		v.add_child(_header(str(d.get("icon", "")), str(d.get("name", id)), " · ".join(tags), width,
+			Color("c890e0") if t == "ultra" else UI.C_GOLD))
+		var def_a := {}
+		var lv_a := lv - 1
+		var change := ""
+		if t == "weapon" and not fresh:
+			def_a = d
+			change = "Este nivel: %s" % str(d.get("levels", [])[lv - 2].get("desc", "mejora")) if lv - 2 < d.get("levels", []).size() else ""
+		elif t == "evolution":
+			var from := str(c.get("from", InfoText._fusion_source(db, id)))
+			def_a = db.weapons.get(from, {})
+			lv_a = db.weapon_max_level(from)
+			change = "Sustituye a %s en su hueco." % InfoText._wname(db, from)
+			var mate := str(def_a.get("evolution", {}).get("with", ""))
+			if mate != "":
+				change += " %s se queda." % InfoText._wname(db, mate)
+		elif t == "ultra":
+			change = "Va en un hueco extra: no te quita ningún arma."
+		if change != "":
+			_add_text(v, change, width, UI.C_BUFF)
+		_diff_grid(v, InfoText.weapon_stat_diff(def_a, lv_a, d, maxi(1, lv), pstats), width)
+		_add_text(v, str(d.get("description", "")), width, UI.C_TEXT)
+		_joke(v, d, width)
+		if t == "weapon" and lv < mx:
+			_add_text(v, "Después, Nv %d: %s" % [lv + 1, str(d["levels"][lv - 1].get("desc", "mejora"))], width, UI.C_DIM)
+		elif t == "weapon":
+			_add_text(v, "Con esto llega al nivel máximo.", width, UI.C_DIM)
+		_progress(v, InfoText.fusion_progress(db, "weapon", id, maxi(1, lv), ctx), width)
+	elif t == "passive" and db.passives.has(id):
+		var p: Dictionary = db.passives[id]
+		var mx := db.passive_max_level(id)
+		var tag := "Mejora nueva · Nv 1/%d" % mx if lv <= 1 else "Mejora · Nv %d » %d de %d" % [lv - 1, lv, mx]
+		v.add_child(_header(str(p.get("icon", "")), str(p.get("name", id)), tag, width, UI.C_GOLD))
+		var g := _grid(3)
+		# en la urna la mejora ya está aplicada: tus totales ya no son el «antes»
+		for r in InfoText.passive_stat_diff(db, id, lv - 1, lv, {} if ctx.get("applied", false) else pstats, ctx.get("meta", {})):
+			_cell(g, str(r[0]), UI.C_DIM, 72)
+			_cell(g, ("%s » %s" % [r[1], r[2]]) if r[1] != "" else str(r[2]), UI.C_BUFF, 86)
+			_cell(g, ("Tú: %s » %s" % [r[3], r[4]]) if r[3] != "" else "", UI.C_TEXT, width - 72 - 86 - 2 * UI.S2)
+		v.add_child(g)
+		_add_text(v, str(p.get("description", "")), width, UI.C_TEXT)
+		_joke(v, p, width)
+		if lv < mx:
+			_add_text(v, "Después, Nv %d: %s" % [lv + 1, InfoText.passive_effect(db, id, 1)], width, UI.C_DIM)
+		else:
+			_add_text(v, "Con esto llega al nivel máximo.", width, UI.C_DIM)
+		_progress(v, InfoText.fusion_progress(db, "passive", id, lv, ctx), width)
+	else:
+		# recompensas de consolación, objetos de la urna o tipos que aún no conozco
+		v.add_child(_header(str(c.get("icon", "")), str(c.get("name", id)), "Recompensa", width, UI.C_GOLD))
+		_add_text(v, str(c.get("desc", c.get("description", ""))), width, UI.C_TEXT)
+	return v
+
+
+## Texto opcional de humor de un arma o pasiva, si los datos lo traen.
+static func _joke(v: VBoxContainer, d: Dictionary, width: int) -> void:
+	for k in ["joke", "flavor", "quote"]:
+		if str(d.get(k, "")) != "":
+			_add_text(v, "«%s»" % str(d[k]), width, UI.C_DIM)
+			return
+
+
+static func _add_text(v: VBoxContainer, text: String, width: int, color: Color) -> void:
+	if text == "":
+		return
+	var l := UI.styled(text, "", width)
+	l.add_theme_color_override("font_color", color)
+	v.add_child(l)
+
+
+static func _grid(cols: int) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = cols
+	g.add_theme_constant_override("h_separation", UI.S2)
+	g.add_theme_constant_override("v_separation", 0)
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return g
+
+
+static func _cell(g: GridContainer, text: String, color: Color, w: float) -> void:
+	var l := UI.label(text, false, color)
+	l.custom_minimum_size.x = w
+	g.add_child(l)
+
+
+## Rejilla de stats antes » después (lo que cambia, en verde). Sin «antes»
+## (arma nueva) va en dos pares por fila, como la ficha normal.
+static func _diff_grid(v: VBoxContainer, rows: Array, width: int) -> void:
+	if rows.is_empty():
+		return
+	if rows.all(func(r): return r[1] == ""):
+		var g := _grid(4)
+		for r in rows:
+			_cell(g, str(r[0]), UI.C_DIM, 56)
+			_cell(g, str(r[2]), UI.C_TEXT, (width - 2 * 56 - 3 * UI.S2) / 2.0)
+		v.add_child(g)
+		return
+	# lo que cambia, fila a fila; lo que se queda igual, en una línea aparte
+	var g := _grid(3)
+	var same: Array = []
+	for r in rows:
+		if r[1] == r[2]:
+			same.append("%s %s" % [r[0], r[2]])
+			continue
+		_cell(g, str(r[0]), UI.C_DIM, 72)
+		_cell(g, str(r[1]) if r[1] != "" else "-", UI.C_DIM, 56)
+		_cell(g, "» " + str(r[2]) if r[2] != "" else "» -", UI.C_BUFF, width - 72 - 56 - 2 * UI.S2)
+	if g.get_child_count() > 0:
+		v.add_child(g)
+	if not same.is_empty():
+		_add_text(v, "Igual: " + " · ".join(same), width, UI.C_DIM)
+
+
+## Fusiones (y ultra) de una opción, con lo que tienes y lo que te falta.
+static func _progress(v: VBoxContainer, items: Array, width: int) -> void:
+	if items.is_empty():
+		return
+	v.add_child(UI.label("Fusiones", false, UI.C_GOLD))
+	for it in items:
+		var nm := UI.styled("» %s%s" % ["Ultra: " if it["ultra"] else "", it["name"]], "", width)
+		nm.add_theme_color_override("font_color", Color("c890e0") if it["ultra"] else UI.C_GOLD)
+		v.add_child(nm)
+		if it["ready"]:
+			_add_text(v, "   ¡Lo tienes todo! Sale en la próxima subida o urna.", width, UI.C_BUFF)
+			continue
+		if it["ultra"]:
+			_add_text(v, "   Llevas " + str(it["parts"][0][0]), width, UI.C_DEBUFF)
+			continue
+		var have: Array = []
+		var miss: Array = []
+		for p in it["parts"]:
+			(have if p[1] else miss).append(str(p[0]))
+		if not have.is_empty():
+			_add_text(v, "   Tienes: " + ", ".join(have), width, UI.C_BUFF)
+		if not miss.is_empty():
+			_add_text(v, "   Te falta: " + ", ".join(miss), width, UI.C_DEBUFF)
+
+
 ## Envuelve una ficha en el marco de los tooltips del juego.
 static func as_tooltip(card: Control) -> Control:
 	var p := PanelContainer.new()

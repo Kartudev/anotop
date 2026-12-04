@@ -2,12 +2,15 @@ class_name ChestPanel
 extends Control
 ## «Escrutinio»: se abre al coger una urna (el juego queda en pausa). Hace un
 ## recuento rápido y va enseñando, una a una, las mejoras que ha dado la urna
-## (World.open_chest). Aceptar o clic: salta el recuento o cierra.
+## (World.open_chest). Aceptar o clic: salta el recuento o cierra. Con el
+## ratón encima de una mejora sale su ficha (InfoCards.choice) como tooltip.
 
 signal closed
 
 const REVEAL := 0.35  # s entre mejora y mejora
 
+## Mundo de la partida (para las fichas de las mejoras).
+var w: World
 var _title: Label
 var _count: Label
 var _box: VBoxContainer
@@ -106,11 +109,21 @@ func _accept() -> void:
 
 func _row(c: Dictionary) -> Control:
 	var ultra := str(c.get("type", "")) == "ultra"
-	var p := UI.panel(Color("4a1a5a") if ultra else Color(UI.C_PANEL, 0.95), UI.C_GOLD if c.get("type") != "pickup" else UI.C_BORDER, 4)
+	var p := TipBox.new()
+	p.add_theme_stylebox_override("panel", UI.box(Color("4a1a5a") if ultra else Color(UI.C_PANEL, 0.95), UI.C_GOLD if c.get("type") != "pickup" else UI.C_BORDER, 1, 4))
 	p.custom_minimum_size = Vector2(300, 0)
-	var h := HBoxContainer.new()
+	# ficha al pasar el ratón (el clic sigue llegando al panel: cierra)
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	p.tooltip_text = "·"
+	p.tip = func():
+		var db: GameData = w.db if w else Database.data
+		var ctx := InfoText.build_context(w) if w else {}
+		ctx["applied"] = true
+		var cc := c.duplicate()
+		cc["new"] = int(c.get("level", 0)) <= 1
+		return InfoCards.as_tooltip(InfoCards.choice(db, cc, ctx, InfoCards.TIP_W + 40))
+	var h := p.row
 	h.add_theme_constant_override("separation", UI.S2)
-	p.add_child(h)
 	var f := Control.new()
 	f.custom_minimum_size = Vector2(22, 22)
 	var img := UI.image(str(c.get("icon", "")), 2)

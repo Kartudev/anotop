@@ -26,6 +26,8 @@ var dev_weapons := ""
 var dev_passives := ""
 ## Objetos del mapa que se sueltan alrededor del jugador al empezar ("id,id..."; --drop).
 var dev_drops := ""
+## Subidas de nivel pendientes al empezar (--levels=N), para probar la elección.
+var dev_levels := 0
 
 
 func _ready() -> void:
