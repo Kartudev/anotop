@@ -2,7 +2,10 @@ extends Node
 ## Autoload "UI": tema pixel (fuente bitmap propia, cajas sin redondeo) y
 ## utilidades para construir pantallas por código.
 ##
-## Resolución base 640x360 escalada con enteros (ver project.godot).
+## Resolución base 640x360. El lienzo lógico puede ser mayor (aspect "expand",
+## ver scripts/core/pixel_scale.gd): las pantallas y ventanas se diseñan a
+## 640x360 y se centran con design_frame(); los fondos y velos se estiran a todo
+## el lienzo con bleed().
 
 const FONT_PATH := "res://assets/fonts/anotop_pixel.fnt"
 const FONT_X2_PATH := "res://assets/fonts/anotop_pixel_x2.fnt"
@@ -32,6 +35,9 @@ const S1 := 4
 const S2 := 8
 const S3 := 12
 const S4 := 16
+## Tamaño de diseño de pantallas y ventanas (el lienzo nunca es menor, salvo
+## ventanas del navegador de menos de 640x360).
+const DESIGN := Vector2(640, 360)
 
 
 var font: Font
@@ -365,20 +371,104 @@ func image(path: String, scale := 1) -> TextureRect:
 	return r
 
 
-## Fondo 320x180 escalado x2 a pantalla completa.
+## Fondo 320x180 a pantalla completa: x2 en 16:9; en otras proporciones, el
+## múltiplo entero que cubre todo el lienzo, centrado (recorta lo que sobre).
+## Pensado como hijo directo de un design_frame().
 func background(path: String, dim := 0.0) -> Control:
 	var holder := Control.new()
 	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.clip_contents = true
+	# Más alto que 16:9 (4:3, móvil en vertical) solo se cubre el ancho: arriba y
+	# abajo se rellenan con el color de la primera y la última fila de la imagen.
+	var top := ColorRect.new()
+	var bottom := ColorRect.new()
+	for c: ColorRect in [top, bottom]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(c)
 	var r := image(path, 2)
 	holder.add_child(r)
+	var img: Image = r.texture.get_image() if r.texture else null
+	if img:
+		top.color = img.get_pixel(img.get_width() / 2, 0)
+		bottom.color = img.get_pixel(img.get_width() / 2, img.get_height() - 1)
+	# múltiplo entero de la imagen (nítido), centrado; lo que sobra se recorta
+	holder.resized.connect(func():
+		if r.texture == null:
+			return
+		var ts := r.texture.get_size()
+		var hs := holder.size
+		var k := ceilf(hs.x / ts.x - 0.01)
+		if hs.x / hs.y >= ts.x / ts.y:
+			k = ceilf(maxf(hs.x / ts.x, hs.y / ts.y) - 0.01)
+		k = maxf(2.0, k)
+		r.custom_minimum_size = ts * k
+		r.size = ts * k
+		r.position = ((hs - r.size) * 0.5).floor()
+		top.size = Vector2(hs.x, maxf(0.0, r.position.y))
+		bottom.position = Vector2(0, r.position.y + r.size.y)
+		bottom.size = Vector2(hs.x, maxf(0.0, hs.y - bottom.position.y)))
 	if dim > 0:
 		var c := ColorRect.new()
 		c.color = Color(C_BG, dim)
 		c.set_anchors_preset(Control.PRESET_FULL_RECT)
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(c)
-	return holder
+	return bleed(holder)
+
+
+## Centra `c` (pantalla o ventana diseñada a 640x360) en el lienzo, que con
+## aspect "expand" puede ser más ancho (21:9) o más alto (4:3, móvil en
+## vertical). Sus hijos marcados con bleed() se estiran a todo el lienzo y se
+## recolocan al cambiar el tamaño de la ventana.
+func design_frame(c: Control) -> void:
+	c.anchor_left = 0.5
+	c.anchor_right = 0.5
+	c.anchor_top = 0.5
+	c.anchor_bottom = 0.5
+	c.offset_left = -DESIGN.x * 0.5
+	c.offset_right = DESIGN.x * 0.5
+	c.offset_top = -DESIGN.y * 0.5
+	c.offset_bottom = DESIGN.y * 0.5
+	c.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	c.grow_vertical = Control.GROW_DIRECTION_BOTH
+	if not c.item_rect_changed.is_connected(_fit_bleeds):
+		c.item_rect_changed.connect(_fit_bleeds.bind(c))
+
+
+## Marca `n` (hijo directo de un design_frame) para que se estire fuera del
+## diseño. `mode`: "full" cubre todo el lienzo (fondos, velos de ventanas); "x",
+## todo el ancho conservando y y alto (filetes); "x_down", todo el ancho y hasta
+## el borde de abajo (franjas inferiores). Fuera del diseño no hay nada
+## interactivo: solo se estira lo decorativo y lo que bloquea clics.
+func bleed(n: Control, mode := "full") -> Control:
+	n.set_meta("bleed", mode)
+	n.tree_entered.connect(func(): _fit_bleed.call_deferred(n))
+	return n
+
+
+func _fit_bleeds(c: Control) -> void:
+	for n in c.get_children():
+		if n is Control and n.has_meta("bleed"):
+			_fit_bleed(n)
+
+
+func _fit_bleed(n: Control) -> void:
+	if not is_instance_valid(n) or not n.is_inside_tree():
+		return
+	var p := n.get_parent_control()
+	var vp := n.get_viewport_rect().size
+	var o := p.get_global_rect().position if p else Vector2.ZERO
+	var mode: String = n.get_meta("bleed")
+	if mode == "x" or mode == "x_down":
+		n.position.x = -o.x
+		n.size.x = vp.x
+		if mode == "x_down":
+			n.size.y = vp.y - o.y - n.position.y
+	else:
+		n.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		n.position = -o
+		n.size = vp
 
 
 func panel(bg := C_PANEL, border := C_BORDER, margin := 8) -> PanelContainer:

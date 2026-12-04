@@ -3,6 +3,7 @@ extends Control
 ## bajas, votos), daño por arma y quién te tumbó. Otra vez / cambiar / menú.
 
 func _ready() -> void:
+	UI.design_frame(self)
 	add_child(UI.background("res://assets/backgrounds/menu.png", 0.86))
 	var db: GameData = Database.data
 	var r: Dictionary = Session.last_result

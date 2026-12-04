@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="es">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
+		<title>$GODOT_PROJECT_NAME</title>
+		<!--
+		Plantilla del export Web de Anotop (export_presets.cfg: html/custom_html_shell).
+		Basada en la de Godot 4.7.2 (godot.html de las plantillas de export): el script
+		de arranque del final es el original, sin tocar (post_export.py busca en él
+		la línea que crea el Engine).
+
+		Maquetación: el lienzo (#game > #canvas) ocupa todo lo que dejan libre los
+		huecos de anuncio, que están vacíos y colapsados (atributo hidden) hasta
+		que se integre una red de anuncios. Ver "Huecos para anuncios" en el README.
+		  #ad-left, #ad-right  bandas laterales de 160 px (rascacielos 160x600);
+		                       solo en ventanas apaisadas de 1280 px o más.
+		  #ad-bottom           banner inferior: 90 px (728x90) en escritorio,
+		                       50 px (320x50) en pantallas estrechas o bajas.
+		Para enseñar uno: quitarle `hidden` (o anotopAds.show('bottom')).
+		El lienzo se redimensiona solo y Godot recalcula la escala.
+
+		html/canvas_resize_policy = 0 (None): Godot no toca el tamaño del lienzo; lo
+		pone fitCanvas() en píxeles físicos (CSS x devicePixelRatio) para que el
+		pixel art se escale nítido (ver game/scripts/core/pixel_scale.gd).
+		-->
+		<style>
+html, body {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	height: 100%;
+}
+
+body {
+	color: white;
+	background-color: #1a1420;
+	overflow: hidden;
+	touch-action: none;
+	/* lienzo en el centro, bandas a los lados, banner debajo */
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	grid-template-rows: minmax(0, 1fr) auto;
+	grid-template-areas:
+		"ad-left game ad-right"
+		"ad-bottom ad-bottom ad-bottom";
+	height: 100vh;
+	height: 100dvh;
+}
+
+#game {
+	grid-area: game;
+	position: relative;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+}
+
+#canvas {
+	display: block;
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+/* Huecos para anuncios: vacíos, sin script, colapsados con [hidden]. */
+.ad-slot {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	background-color: #0e0a12;
+}
+
+.ad-slot[hidden] {
+	display: none;
+}
+
+#ad-left {
+	grid-area: ad-left;
+	width: 160px;
+}
+
+#ad-right {
+	grid-area: ad-right;
+	width: 160px;
+}
+
+#ad-bottom {
+	grid-area: ad-bottom;
+	height: 90px;
+	padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Bandas laterales solo si sobra ancho: apaisado y >= 1280 px (con las dos
+   quedan 960 px para el juego). */
+@media (max-width: 1279px), (orientation: portrait) {
+	#ad-left, #ad-right {
+		display: none !important;
+	}
+}
+
+/* Banner pequeño (320x50) en móviles y ventanas bajas. */
+@media (max-width: 767px), (max-height: 500px) {
+	#ad-bottom {
+		height: 50px;
+	}
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: $GODOT_SPLASH_COLOR;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+#status-splash.fullsize--true {
+	height: 100%;
+	width: 100%;
+	object-fit: contain;
+}
+
+#status-splash.use-filter--false {
+	image-rendering: pixelated;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	bottom: 10%;
+	width: 50%;
+	margin: 0 auto;
+}
+
+#status-notice {
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+		</style>
+		$GODOT_HEAD_INCLUDE
+	</head>
+	<body>
+		<aside id="ad-left" class="ad-slot" aria-label="Publicidad" hidden></aside>
+
+		<main id="game">
+			<canvas id="canvas">
+				Tu navegador no admite el elemento canvas.
+			</canvas>
+
+			<noscript>
+				Tu navegador no tiene JavaScript activado.
+			</noscript>
+
+			<div id="status">
+				<img id="status-splash" class="$GODOT_SPLASH_CLASSES" src="$GODOT_SPLASH" alt="">
+				<progress id="status-progress"></progress>
+				<div id="status-notice"></div>
+			</div>
+		</main>
+
+		<aside id="ad-right" class="ad-slot" aria-label="Publicidad" hidden></aside>
+		<aside id="ad-bottom" class="ad-slot" aria-label="Publicidad" hidden></aside>
+
+		<script>
+// El lienzo mide lo que mide #game, en píxeles físicos (nítido en hidpi).
+// Godot lee canvas.width/height en cada fotograma y reescala el juego.
+(function () {
+	const canvas = document.getElementById('canvas');
+	const box = document.getElementById('game');
+	function fitCanvas() {
+		const r = box.getBoundingClientRect();
+		const dpr = window.devicePixelRatio || 1;
+		const w = Math.max(1, Math.round(r.width * dpr));
+		const h = Math.max(1, Math.round(r.height * dpr));
+		if (canvas.width !== w || canvas.height !== h) {
+			canvas.width = w;
+			canvas.height = h;
+		}
+	}
+	if ('ResizeObserver' in window) {
+		new ResizeObserver(fitCanvas).observe(box);
+	}
+	window.addEventListener('resize', fitCanvas);
+	fitCanvas();
+
+	// Huecos para anuncios (sin red de anuncios todavía): show/hide abren o
+	// colapsan el hueco y el lienzo ocupa el resto.
+	const ids = { left: 'ad-left', right: 'ad-right', bottom: 'ad-bottom' };
+	function slot(name) {
+		return document.getElementById(ids[name] || name);
+	}
+	window.anotopAds = {
+		slot: slot,
+		show: function (name) { slot(name).hidden = false; fitCanvas(); },
+		hide: function (name) { slot(name).hidden = true; fitCanvas(); },
+	};
+}());
+		</script>
+		<script src="$GODOT_URL"></script>
+		<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>

@@ -96,7 +96,7 @@ func _process(delta: float) -> void:
 		_show(item)
 
 
-## Lo que se ve en la pantalla de 640x360 -> coordenadas del mundo (cámara).
+## Lo que se ve en el lienzo -> coordenadas del mundo (cámara).
 func _to_world(p: Vector2) -> Vector2:
 	return w.get_viewport().get_canvas_transform().affine_inverse() * p
 
@@ -114,8 +114,8 @@ func _show(item: Dictionary) -> void:
 	var pos := sp + Vector2(-sz.x * 0.5, -sz.y - 14)
 	if pos.y < 26:
 		pos.y = sp.y + 14
-	pos.x = clampf(pos.x, 4, 640 - sz.x - 4)
-	pos.y = clampf(pos.y, 4, 360 - sz.y - 4)
+	pos.x = clampf(pos.x, 4, size.x - sz.x - 4)
+	pos.y = clampf(pos.y, 4, size.y - sz.y - 4)
 	_panel.position = pos.floor()
 	_panel.show()
 

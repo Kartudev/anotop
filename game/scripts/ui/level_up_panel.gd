@@ -33,10 +33,10 @@ var _ctx := {}
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	UI.design_frame(self)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(UI.rect(Vector2.ZERO, Vector2(640, 360), Color(UI.C_BG, 0.72)))
+	add_child(UI.bleed(UI.rect(Vector2.ZERO, UI.DESIGN, Color(UI.C_BG, 0.72))))
 	_title = UI.styled("¡Subes de nivel!", "TitleLabel")
 	_title.position = Vector2(0, 40)
 	_title.size = Vector2(640, 24)

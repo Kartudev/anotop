@@ -24,6 +24,7 @@ var _build_sig := ""
 var _last := {}
 var _effects: Array = []  # [[efecto, HBoxContainer, Label]]
 var _comm: Label
+var _xp_back: ColorRect
 var _comm_row: HBoxContainer
 var _comm_n := -1
 var _comm_t := 0.0
@@ -33,9 +34,11 @@ func setup(world: World) -> Hud:
 	w = world
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# barra de votos
-	add_child(UI.rect(Vector2(0, 0), Vector2(640, 8), UI.C_BORDER))
-	add_child(UI.rect(Vector2(1, 1), Vector2(638, 6), Color("2a2236")))
+	# barra de votos (todo el ancho del lienzo, que puede pasar de 640: ver
+	# PixelScale; el resto va anclado a su esquina o centrado)
+	add_child(_wide(UI.rect(Vector2(0, 0), Vector2(640, 8), UI.C_BORDER)))
+	_xp_back = _wide(UI.rect(Vector2(1, 1), Vector2(638, 6), Color("2a2236")), 1)
+	add_child(_xp_back)
 	_xp_fill = UI.rect(Vector2(1, 1), Vector2(0, 6), Color("4a8ae0"))
 	add_child(_xp_fill)
 	_lvl = UI.shadow_label("Nv 1", false, UI.C_GOLD)
@@ -44,7 +47,7 @@ func setup(world: World) -> Hud:
 	_clock.position = Vector2(0, 10)
 	_clock.size = Vector2(640, 24)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(_clock)
+	add_child(_wide(_clock))
 	_kills = UI.shadow_label("", false, UI.C_TEXT)
 	add_child(_chip(_kills, Vector2(-32, 9), true))
 	# comisiones recogidas en la partida (se guardan al acabar)
@@ -62,7 +65,7 @@ func setup(world: World) -> Hud:
 	comm_chip.visible = w.boss_commissions > 0
 	add_child(comm_chip)
 	var pause := UI.button("II", func(): pause_pressed.emit(), 24, "GhostButton")
-	pause.position = Vector2(640 - 28, 10)
+	_right(pause, 28, 10)
 	pause.focus_mode = Control.FOCUS_NONE
 	pause.tooltip_text = "Pausa (Esc / P / Start)"
 	add_child(pause)
@@ -76,7 +79,7 @@ func setup(world: World) -> Hud:
 	add_child(_passive_row)
 	# efectos con duración: un icono y los segundos que quedan, solo mientras duran
 	var fx := VBoxContainer.new()
-	fx.position = Vector2(640 - 64, 40)
+	_right(fx, 64, 40)
 	fx.add_theme_constant_override("separation", 2)
 	add_child(fx)
 	# (uno por efecto en reflexión y aforamiento; uno por objeto en los "buff" y el cordón)
@@ -103,17 +106,41 @@ func setup(world: World) -> Hud:
 	_announce.size = Vector2(640, 24)
 	_announce.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_announce.modulate.a = 0.0
-	add_child(_announce)
+	add_child(_wide(_announce))
 	_hint = UI.shadow_label("Muévete con WASD, flechas, mando o arrastrando el dedo. Tus armas disparan solas. Esc: pausa.", false, UI.C_TEXT)
 	_hint_chip = _chip(_hint, Vector2(0, 334))
 	_hint_chip.anchor_left = 0.5
 	_hint_chip.anchor_right = 0.5
 	_hint_chip.offset_left = 0
 	_hint_chip.offset_right = 0
-	_hint_chip.offset_top = 334
+	_hint_chip.anchor_top = 1.0
+	_hint_chip.anchor_bottom = 1.0
+	_hint_chip.offset_top = 334 - 360
+	_hint_chip.offset_bottom = 334 - 360
 	_hint_chip.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	add_child(_hint_chip)
 	return self
+
+
+## Estira `c` a todo el ancho, con `margin` a cada lado (conserva y y alto).
+func _wide(c: Control, margin := 0) -> Control:
+	var h := c.size.y
+	c.anchor_left = 0.0
+	c.anchor_right = 1.0
+	c.offset_left = margin
+	c.offset_right = -margin
+	c.offset_bottom = c.offset_top + h
+	return c
+
+
+## Coloca `c` a `from_right` píxeles del borde derecho (su esquina izquierda).
+func _right(c: Control, from_right: float, y: float) -> void:
+	c.anchor_left = 1.0
+	c.anchor_right = 1.0
+	c.offset_left = -from_right
+	c.offset_top = y
+	c.offset_right = c.offset_left + c.size.x
+	c.offset_bottom = y + c.size.y
 
 
 ## Pastilla oscura semitransparente detrás de un texto del marcador, para que se
@@ -149,7 +176,7 @@ func announce(text: String) -> void:
 func _process(delta: float) -> void:
 	if w == null:
 		return
-	_xp_fill.size.x = 638.0 * clampf(w.xp / float(maxi(1, w.xp_next)), 0.0, 1.0)
+	_xp_fill.size.x = _xp_back.size.x * clampf(w.xp / float(maxi(1, w.xp_next)), 0.0, 1.0)
 	_set_text(_lvl, "Nv %d" % w.level)
 	var t := int(w.time)
 	_set_text(_clock, "%02d:%02d" % [t / 60, t % 60])
