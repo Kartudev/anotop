@@ -46,6 +46,7 @@ func _initialize() -> void:
 	test_density_hordes_swarms()
 	test_enemy_cap_and_recycling()
 	test_gem_merge_nearest()
+	test_gem_drops_after_cap()
 	test_pickup_data()
 	test_pickup_effects()
 	test_nuke()
@@ -1257,6 +1258,51 @@ func test_gem_merge_nearest() -> void:
 		if w.g_pos[i].x > 4000 and w.g_val[i] == 8:
 			at += 1
 	check(w.g_count == maxg and at == 1, "pasado el tope, la papeleta se suma a la más cercana")
+
+
+## Regresión: con el suelo lleno de papeletas olvidadas lejos (tope alcanzado),
+## cada baja junto al jugador seguía sumando sus votos a otra papeleta en vez de
+## soltar una nueva: a partir de cierto minuto los enemigos "dejaban de soltar
+## XP". Ahora la papeleta más lejana fuera de pantalla se recicla y aparece donde
+## cae el enemigo, con sus votos y los nuevos (no se pierde ninguno).
+func test_gem_drops_after_cap() -> void:
+	var w := new_world()
+	quiet(w)
+	w.weapons.clear()
+	var maxg := int(db.progression["max_gems"])
+	for i in maxg:
+		w.drop_gem(Vector2(3000 + (i % 20) * 30, 3000 + (i / 20) * 30), 1, 0)
+	var xp_type := ""
+	for id in db.enemies:
+		if int(db.enemies[id]["xp"]) > 0 and not db.enemies[id].get("boss", false) and not db.enemies[id].get("breakable", false):
+			xp_type = id
+			break
+	var ok := 0
+	var kills := 60
+	for k in kills:
+		var at := Vector2(60, 0).rotated(k * 0.7) * (1.0 + (k % 3) * 0.5)
+		w.damage_enemy(w.spawn_enemy(xp_type, at), 1e9, "")
+		for g in w.g_count:
+			if w.g_kind[g] == 0 and w.g_pos[g].distance_to(at) < 4.0:
+				ok += 1
+				break
+		w.e_count = 0
+	var total := 0
+	var votes := 0
+	for g in w.g_count:
+		if w.g_kind[g] == 0:
+			total += w.g_val[g]
+			votes += 1
+	check(ok == kills, "con el tope lleno de papeletas lejanas, cada baja suelta su papeleta (%d/%d)" % [ok, kills])
+	check(votes == maxg and total == maxg + kills * int(db.enemies[xp_type]["xp"]),
+		"reciclar papeletas lejanas no pierde ni crea votos")
+	# todas en pantalla (cerca del jugador): se sigue fusionando con la más cercana
+	var w2 := new_world()
+	quiet(w2)
+	for i in maxg:
+		w2.drop_gem(Vector2((i % 20) * 8 - 80, (i / 20) * 8 - 60), 1, 0)
+	w2.drop_gem(Vector2(-80, -60), 5, 0)
+	check(w2.g_count == maxg, "si todas las papeletas están en pantalla, no se crea ninguna más")
 
 
 ## Partida simulada de 3 minutos con un "bot" sencillo (huye si le rodean,

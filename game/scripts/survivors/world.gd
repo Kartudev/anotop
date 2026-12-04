@@ -32,6 +32,9 @@ const MAX_NUMBERS := 48
 ## Vecinos que mira cada enemigo para no amontonarse (la mitad de ellos por tick).
 const SEPARATION_CHECKS := 4
 const GEM_SPEED := 240.0
+## Pasado el tope de papeletas, las que estén a más de esto del jugador (fuera de
+## la pantalla de 640x360) se reciclan donde cae el enemigo.
+const GEM_RECYCLE_DIST := 400.0
 ## Indignación (estadística "fury"): contundencia que suma cada baja, segundos que
 ## se mantiene sin tumbar a nadie y lo que se apaga por segundo pasado ese rato.
 const FURY_PER_KILL := 0.02
@@ -2158,7 +2161,22 @@ func _owned_upgrades() -> Array:
 
 func drop_gem(pos: Vector2, value: int, kind: int) -> void:
 	if kind == 0 and g_count >= int(db.progression.get("max_gems", 300)):
-		# demasiadas en el suelo: se suman a la papeleta más cercana
+		# demasiadas en el suelo. Si hay papeletas olvidadas fuera de pantalla, la
+		# más lejana se recicla: aparece aquí con sus votos y los nuevos (si no, el
+		# suelo lleno de papeletas lejanas hacía que las bajas no soltaran nada).
+		var far := -1
+		var far_d := GEM_RECYCLE_DIST * GEM_RECYCLE_DIST
+		for j in g_count:
+			if g_kind[j] == 0 and g_mag[j] == 0:
+				var d := ppos.distance_squared_to(g_pos[j])
+				if d > far_d:
+					far_d = d
+					far = j
+		if far >= 0:
+			g_pos[far] = pos
+			g_val[far] += value
+			return
+		# todas en pantalla: se suma a la papeleta más cercana
 		var k := -1
 		var best := INF
 		for j in g_count:
