@@ -5,10 +5,40 @@
   "title": "El Registrador",
   "description": "Lo tiene todo apuntado. Lento, pero no hay quien lo tumbe.",
   "quote": "¡Anotop At!",
-  "perk": "Blindaje 1 y más vida, a cambio de ir despacio.",
+  "perk": "Blindaje 3 y querella: daña a quien le toca. Lento.",
   "portrait": "res://assets/sprites/characters/almendro_trunez_frijol.png",
   "sprite": "res://assets/sprites/field/almendro_trunez_frijol.png",
   "color": "#24448a",
   "start_weapon": "yate_de_un_amigo",
-  "stats": {"max_hp": 125, "move_speed": 62, "armor": 1}
+  "stats": {
+    "max_hp": 170,
+    "move_speed": 60,
+    "armor": 3,
+    "thorns": 6,
+    "might": 1.1,
+    "area": 1.1,
+    "cooldown": 1.1,
+    "pickup": 40,
+    "regen": 0.3
+  },
+  "role": "Tanque · cuerpo a cuerpo",
+  "affinity": {
+    "weapons": {
+      "derogar": 3,
+      "no_me_consta": 3
+    },
+    "passives": {
+      "escolta": 3,
+      "cafe_para_todos": 3,
+      "querella": 3,
+      "argumentario": 2,
+      "megafono": 1.5,
+      "coche_oficial": 0.6,
+      "crispacion": 0.5
+    },
+    "pickups": {
+      "coche_blindado": 3,
+      "tortilla": 2
+    }
+  }
 }

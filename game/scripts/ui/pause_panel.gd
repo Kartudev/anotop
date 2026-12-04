@@ -119,7 +119,11 @@ func open() -> void:
 	grid.add_theme_constant_override("h_separation", UI.S2)
 	grid.add_theme_constant_override("v_separation", 0)
 	_content.add_child(grid)
+	# las básicas siempre; las de los rasgos (suerte, querella...) si no están en su valor por defecto
+	const ALWAYS := ["max_hp", "move_speed", "might", "cooldown", "area", "armor", "regen", "pickup"]
 	for k in db.stats:
+		if not k in ALWAYS and is_equal_approx(float(w.stats[k]), float(db.stats[k].get("default", 0))):
+			continue
 		var sd: Dictionary = db.stats[k]
 		var iv := UI.icon_value(str(sd["icon"]), str(sd["name"]), UI.C_DIM, str(sd["description"]), str(sd["name"]))
 		iv.custom_minimum_size.x = 106

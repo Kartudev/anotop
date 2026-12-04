@@ -5,10 +5,37 @@
   "title": "El Superviviente",
   "description": "Presidente en funciones de sí mismo. Cae siempre de pie.",
   "quote": "Me he reunido conmigo mismo y estoy de acuerdo.",
-  "perk": "Se recupera solo: regenera vida desde el principio.",
+  "perk": "Cae de pie: revive una vez. Recarga -15 % y suerte.",
   "portrait": "res://assets/sprites/characters/perro_farsez.png",
   "sprite": "res://assets/sprites/field/perro_farsez.png",
   "color": "#c8283a",
   "start_weapon": "carta_a_la_ciudadania",
-  "stats": {"max_hp": 100, "move_speed": 72, "regen": 0.4}
+  "stats": {
+    "max_hp": 100,
+    "move_speed": 72,
+    "cooldown": 0.85,
+    "regen": 0.5,
+    "luck": 1.3,
+    "revival": 1
+  },
+  "role": "Superviviente · cadencia",
+  "affinity": {
+    "weapons": {
+      "zasca": 3,
+      "tasa_turistica": 3,
+      "puertas_giratorias": 3
+    },
+    "passives": {
+      "agenda_apretada": 3,
+      "asesores": 2.5,
+      "tila": 2,
+      "baraka": 3,
+      "querella": 0.5,
+      "acampada": 0.5
+    },
+    "pickups": {
+      "decretazo": 3,
+      "decimo": 2
+    }
+  }
 }

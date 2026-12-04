@@ -5,10 +5,38 @@
   "title": "La Activista",
   "description": "Pasó de la camiseta verde y el disfraz de abeja al despacho de la plaza. Pinta superillas, siembra macetones y declara la guerra a los pisos turísticos y a los cruceros. ¿Y el procés? Ni sí ni no, sino todo lo contrario.",
   "quote": "¡Más macetones y menos cruceros!",
-  "perk": "Área +20 % y atrae los votos desde más lejos.",
+  "perk": "Acampada: lo que deja en la calle dura +30 %.",
   "portrait": "res://assets/sprites/characters/fumada_colgau.png",
   "sprite": "res://assets/sprites/field/fumada_colgau.png",
   "color": "#6a2a7a",
   "start_weapon": "stop_desahucios",
-  "stats": {"max_hp": 95, "move_speed": 68, "area": 1.2, "pickup": 72}
+  "stats": {
+    "max_hp": 90,
+    "move_speed": 68,
+    "might": 0.9,
+    "area": 1.25,
+    "duration": 1.3,
+    "pickup": 72,
+    "growth": 1.1
+  },
+  "role": "Zonas · invocaciones",
+  "affinity": {
+    "weapons": {
+      "cortina_de_humo": 3,
+      "escrache": 3
+    },
+    "passives": {
+      "megafono": 3,
+      "acampada": 3,
+      "puerta_a_puerta": 2,
+      "encuestas_cocinadas": 2,
+      "argumentario": 0.8,
+      "crispacion": 0.5,
+      "querella": 0.5
+    },
+    "pickups": {
+      "cordon_sanitario": 3,
+      "fondos_europeos": 2
+    }
+  }
 }

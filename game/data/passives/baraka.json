@@ -1,0 +1,10 @@
+{
+  "id": "baraka",
+  "name": "Baraka",
+  "description": "+10 % de suerte por nivel: caen más objetos y la urna da más.",
+  "icon": "res://assets/icons/luck.png",
+  "max_level": 5,
+  "per_level": {
+    "luck": 0.1
+  }
+}
