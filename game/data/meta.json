@@ -21,8 +21,8 @@
   ],
   "max_level": 8,
   "boss_spike": {
-    "hp": 1.45,
-    "damage": 1.2,
+    "hp": 1.5,
+    "damage": 1.25,
     "density": 1.2,
     "speed": 1.03,
     "announce": ["¡Se tensa la legislatura!", "¡La oposición se crece!", "¡Todos contra ti!"]

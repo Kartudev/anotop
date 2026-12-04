@@ -16,11 +16,12 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
 | `passives/` | Mejoras pasivas. |
 | `enemies/` | Enemigos. |
 | `stages/` | Fases (mapas): suelo, decorado, rompibles, oleadas, eventos, hordas, enjambres y escalado. |
-| `pickups/` | Objetos del mapa: café, tortilla, folleto, moción, urna... |
+| `pickups/` | Objetos del mapa: café, tortilla, folleto, moción, urna, comisión... |
+| `meta.json` | Meta-progresión: moneda (comisiones), mejoras permanentes de la tienda y subida de dificultad tras cada jefe. |
 
 ## Estadísticas (`stats.json`)
 
-`max_hp`, `move_speed` (px/s), `might` (multiplica el daño), `cooldown` (multiplica la recarga; menos es mejor, mínimo 0,2), `area` (multiplica tamaño y radios), `amount` (proyectiles extra), `armor` (resta a cada golpe, mínimo 1 de daño), `regen` (vida/s), `pickup` (radio de atracción de papeletas, px), `growth` (multiplica los votos). Cada una tiene `name`, `icon`, `default`, `format` (`int`, `dec` o `pct`) y `description`. Añadir una estadística nueva requiere usarla en el motor.
+`max_hp`, `move_speed` (px/s), `might` (multiplica el daño), `cooldown` (multiplica la recarga; menos es mejor, mínimo 0,2), `area` (multiplica tamaño y radios), `amount` (proyectiles extra), `armor` (resta a cada golpe, mínimo 1 de daño), `regen` (vida/s), `pickup` (radio de atracción de papeletas, px), `growth` (multiplica los votos), `luck` (multiplica la probabilidad de que los enemigos suelten objetos: `progression.kill_drops`, los `drops` de cada enemigo y los de élite; las seguras, 1 o más, no cambian), `recovery` (multiplica toda la vida que recuperas: objetos, regeneración, armas que curan). Cada una tiene `name`, `icon`, `default`, `format` (`int`, `dec` o `pct`) y `description`. Añadir una estadística nueva requiere usarla en el motor.
 
 ## Personaje (`characters/<id>.json`)
 
@@ -189,6 +190,9 @@ Claves opcionales:
   "subtitle": "Acto I",
   "description": "Texto corto.",
   "duration": 600,
+  "unlock": "",
+  "enemy_hp_mult": 1,
+  "boss_commissions": 1,
   "ground": "res://assets/stage/calles/suelo.png",
   "props": [{"sprite": "res://assets/stage/calles/farola.png", "weight": 3}],
   "props_per_chunk": 1.6,
@@ -206,13 +210,18 @@ Claves opcionales:
 }
 ```
 
-- Sobrevivir `duration` segundos = victoria.
+- **Ganar un mapa = sobrevivir `duration` segundos** (10 min en los tres). No hace falta tumbar a los jefes, pero son los que dan comisiones; al ganar, las comisiones que queden en el suelo se recogen solas.
+- Mapas y meta-progresión (ver [Meta-progresión](#meta-progresión-metajson)):
+  - `unlock`: id de la fase que hay que **ganar** para poder jugar esta (vacío o sin la clave = abierta desde el principio). Las fases se ordenan por `order`; la validación pide al menos una abierta y que no haya ciclos.
+  - `enemy_hp_mult`: multiplica la vida de todo lo que sale en la fase (jefes incluidos, rompibles no). Mapa 1: 1, mapa 2: 2, mapa 3: 4.
+  - `boss_commissions`: comisiones que suelta **cada jefe** (`"boss": true`) al caer, en una sola saca (objeto con `effect` `commission`). Mapa 1: 1, mapa 2: 4, mapa 3: 16.
+  - `boss_spike` (opcional): la subida de dificultad tras cada jefe en esta fase; si no está, la de `meta.json`.
 - `ground` es un mosaico que encaja consigo mismo (64x64). `props` se reparten al azar (por peso) en trozos de 256 px, siempre igual para el mismo trozo.
 - `waves`: mientras `from <= t < to`, cada `interval` s aparecen `count` enemigos elegidos por peso de `enemies`, si hay menos de `max_alive` vivos en total. Pueden solaparse. `count` y `max_alive` se multiplican por la curva `scaling.density`.
 - `events`: en `time` aparecen `count` enemigos de golpe, en corro alrededor del jugador (`ring`) o en grupo por un borde (`edge`); `announce` se muestra en pantalla. Con `"elite": true` salen como **élites** (ver `progression.elite`): más vida, más grandes, aro dorado y una urna seguro.
 - `breakables` (opcional): mantiene hasta `max` rompibles (`enemy`, que debe tener `"breakable": true`) a entre `min_dist` y `max_dist` px del jugador, fuera de pantalla y por delante si te mueves. Pone uno cada `interval` s mientras falten.
 - Escalado, hordas y enjambres: ver abajo. (Sin `scaling.hp`, la vida se multiplica como antes por `1 + hp_growth_per_minute × minutos`.)
-- Ahora solo se juega la primera fase (por `order`). Las de los actos 2 y 3 (*Campaña*, *La Moncloa*) pueden añadirse aquí; falta una pantalla para elegir fase.
+- Hay tres: **Las calles** (Acto I, abierta), **Campaña** (Acto II: pabellón de mitin; influencers, asesores y el Gurú demoscópico; se abre ganando Las calles) y **La Moncloa** (Acto III: jardines de palacio; asesores, fontaneros, el Gurú y El Inquilino; se abre ganando Campaña). Se eligen en la pantalla *Elige mapa* (menú → Jugar).
 
 ### Escalado, hordas y enjambres
 
@@ -283,7 +292,33 @@ Se recogen como las papeletas (radio `pickup`). Los sueltan las bajas (`progress
 | `freeze` | Enemigos quietos y sin hacer daño; tus armas siguen pegando | `duration` (s) |
 | `invuln` | No recibes daño | `duration` (s) |
 | `chest` | Urna: pausa y abre el escrutinio (`World.open_chest`) | — |
+| `commission` | Suma comisiones a la partida (se guardan al acabar). Las sueltan los jefes con el valor de `stage.boss_commissions` en la saca; si no lleva valor, `amount` | `amount` |
 
 Los efectos con duración salen arriba a la derecha con los segundos que quedan. Un efecto nuevo se añade en `World.collect_pickup()` y en `GameData.PICKUP_EFFECTS`.
 
 **Ganchos de la urna:** `World.chest_hooks` es una lista de `Callable(world)`. Cada una devuelve `{}` o una recompensa que ya ha aplicado (`{"type", "id", "name", "desc", "icon"}`). La primera que da algo va la primera en la urna y cuenta como una de sus mejoras (pensado para fusiones de armas).
+
+## Meta-progresión (`meta.json`)
+
+Lo que se conserva entre partidas (lo guarda el autoload `Meta` en `user://progreso.cfg`; en el navegador, IndexedDB): las **comisiones**, las **mejoras permanentes** compradas y los **mapas ganados**.
+
+```json
+{
+  "currency": {"name": "Comisiones", "singular": "comisión", "icon": "res://assets/sprites/pickups/comision.png"},
+  "price_base": 1,
+  "price_factor": 2,
+  "bonus": 0.25,
+  "max_level": 8,
+  "upgrades": [
+    {"id": "vida", "stat": "max_hp", "name": "Escaño blindado", "description": "+25 % de vida máxima por compra."},
+    {"id": "cadencia", "stat": "cooldown", "name": "Agenda exprés", "description": "...", "invert": true}
+  ],
+  "boss_spike": {"hp": 1.45, "damage": 1.2, "density": 1.2, "speed": 1.03, "announce": ["¡Se tensa la legislatura!"]}
+}
+```
+
+- **Comisiones**: cada jefe suelta una saca con `stage.boss_commissions` (1, 4, 16 según el mapa). Hay que recogerla; al acabar la partida (ganes, pierdas o abandones) lo recogido se suma a la cartera. Al ganar, lo que quede en el suelo se recoge solo.
+- **Mejoras permanentes** (`upgrades`, tienda del menú): cada compra suma `bonus` (0,25 = +25 %) a su estadística `stat`, multiplicando el valor del personaje ya con sus pasivas: con `n` compras, `valor × (1 + 0,25·n)`; con `"invert": true` divide (la recarga: `÷ (1 + 0,25·n)`, dispara un 25 % más a menudo por compra). La compra `n` (desde 0) cuesta `price_base × price_factor^n` = 1, 2, 4, 8...; como mucho `max_level` compras (la mejora puede llevar su propio `max_level`). Se puede **reembolsar todo** (devuelve lo gastado). Hay 9: vida, daño, recarga, área, velocidad, alcance de votos, votos (experiencia), suerte y recuperación.
+- **Subida tras jefe** (`boss_spike`): cada jefe tumbado multiplica la vida (`hp`), el daño (`damage`), la densidad (`density`: cuántos salen y caben) y la velocidad (`speed`) de lo que sale **después**; se acumula (con 3 jefes, `hp^3`). Se anuncia con `announce` (en rueda). Una fase puede llevar su propio `boss_spike`.
+- **Mapas**: el 2 se abre ganando el 1 y el 3 ganando el 2 (`stage.unlock`); cada uno empieza con el doble de vida de enemigos que el anterior (`enemy_hp_mult`) y sus jefes sueltan 4 veces más comisiones (`boss_commissions`).
+

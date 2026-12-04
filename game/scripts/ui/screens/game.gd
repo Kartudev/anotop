@@ -92,6 +92,11 @@ func _ready() -> void:
 		Audio.music("")
 		_finish(1.0))
 	world.announced.connect(hud.announce)
+	# trazas en la consola (también en el navegador) para seguir la meta-progresión
+	world.announced.connect(func(t): print("[anuncio] %s (jefes tumbados: %d)" % [t, world.boss_kills]))
+	world.picked.connect(func(id):
+		if str(world.ptypes[int(world.ptype_kind[id]) - 1]["effect"]) == "commission":
+			print("[meta] comisión cobrada: %d en la partida" % world.commissions))
 	world.announced.connect(func(_t): Audio.sfx("anuncio"))
 	Audio.stage_music(str(world.stage.get("id", "")))
 	var st: Dictionary = world.stage
@@ -221,6 +226,8 @@ func _finish(delay: float) -> void:
 	# comisiones y victoria a la meta-progresión (también si pierdes o abandonas)
 	Session.last_result["unlocked"] = Meta.record_run(Session.last_result)
 	Session.last_result["commissions_total"] = Meta.commissions
+	print("[meta] fin de partida en %s: victoria=%s, +%d comisiones (cartera %d), desbloqueados %s" % [world.stage["id"],
+		world.victory, world.commissions, Meta.commissions, str(Session.last_result["unlocked"])])
 	get_tree().paused = false
 	if delay > 0.0:
 		await get_tree().create_timer(delay).timeout

@@ -1,6 +1,6 @@
 # Anotop (juego)
 
-Survivors-like (estilo *Vampire Survivors*) satírico sobre la política española: **sin nombres reales**, solo arquetipos y apodos. Eliges candidato, te mueves por la calle y tus armas disparan solas contra oleadas de trolls, tertulianos y caciques; recoges papeletas (votos = experiencia) y al subir de nivel eliges 1 de 3 mejoras. Por el mapa hay objetos: rompe las sacas del voto por correo y coge cafés, folletos de propaganda (imán), mociones de censura (limpian la pantalla), jornadas de reflexión (congelan), aforamientos (invencible), sobres en B, puertas giratorias y las urnas doradas que sueltan jefes y élites (escrutinio: 1, 3 o 5 mejoras). Aguanta los 10 minutos de la fase para ganar.
+Survivors-like (estilo *Vampire Survivors*) satírico sobre la política española: **sin nombres reales**, solo arquetipos y apodos. Eliges candidato, te mueves por la calle y tus armas disparan solas contra oleadas de trolls, tertulianos y caciques; recoges papeletas (votos = experiencia) y al subir de nivel eliges 1 de 3 mejoras. Por el mapa hay objetos: rompe las sacas del voto por correo y coge cafés, folletos de propaganda (imán), mociones de censura (limpian la pantalla), jornadas de reflexión (congelan), aforamientos (invencible), sobres en B, puertas giratorias y las urnas doradas que sueltan jefes y élites (escrutinio: 1, 3 o 5 mejoras). Aguanta los 10 minutos de la fase para ganar. Los jefes sueltan **comisiones**, que se guardan entre partidas para comprar mejoras permanentes en la **tienda de favores**; ganar un mapa abre el siguiente (Las calles → Campaña → La Moncloa).
 
 > El deckbuilder anterior (v0.3.1) sigue en el historial de git (`main` hasta el commit 65f524e). En local hay una copia en `A:\Otros\Anotop-deckbuilder-archivo\` y la etiqueta local `archivo-deckbuilder`.
 
@@ -31,7 +31,17 @@ Las acciones se registran por código en `scripts/core/controls.gd` (no en el ed
 | `assets/` | Arte generado por `tools/art/` (retratos, sprites de campo, armas, papeletas, decorado de fases, iconos, fuente). |
 | `tests/` | Tests headless (no se exportan). |
 
-Flujo: menú → selección de candidato → partida (pausa, urnas, subidas de nivel) → fin de partida (estadísticas) → otra vez / cambiar / menú.
+Flujo: menú → elegir mapa → selección de candidato → partida (pausa, urnas, subidas de nivel) → fin de partida (estadísticas, comisiones, mapa desbloqueado) → otra vez / cambiar / tienda / menú. Desde el menú, también la **tienda de favores** (mejoras permanentes).
+
+## Meta-progresión
+
+Datos en `data/meta.json` y en cada `data/stages/<mapa>.json` (formato en [`data/README.md`](data/README.md#meta-progresión-metajson)); estado del jugador en el autoload `Meta` (`scripts/core/meta.gd`, `user://progreso.cfg`).
+
+- **Comisiones**: las sueltan los jefes al caer (1 en Las calles, 4 en Campaña, 16 en La Moncloa; hay 3 jefes por mapa) en una saca que hay que recoger. Se guardan al acabar la partida, ganes, pierdas o abandones; al ganar, las que queden en el suelo se recogen solas. Se ven en el HUD (bajo las bajas), en el fin de partida y en el menú.
+- **Tienda de favores** (menú, `scenes/shop.tscn`): 9 mejoras permanentes; cada compra da **+25 %** a su estadística (vida máxima, daño, recarga, área, velocidad, alcance de votos, votos, suerte y recuperación) y cuesta el **doble** que la anterior (1, 2, 4, 8... hasta 8 compras). «Reembolsar todo» devuelve lo gastado. Las mejoras se aplican en `World._recompute_stats` (tras las pasivas) y se ven en la selección de candidato (en dorado, con el valor sin mejoras en el tooltip) y en la pausa.
+- **Subida tras jefe**: cada jefe tumbado multiplica la vida (×1,45), el daño (×1,2), la densidad (×1,2) y la velocidad (×1,03) de lo que sale después, y se acumula. Sin mejoras, el tramo final se vuelve muy duro: es lo que empuja a comprar.
+- **Mapas** (`scenes/map_select.tscn`, menú → Jugar): Las calles (abierto), Campaña (se abre ganando Las calles; vida de enemigos ×2) y La Moncloa (se abre ganando Campaña; ×4). Cada uno con su suelo, decorado, enemigos y jefes (`tools/art/mapas.py`). **Ganar un mapa = aguantar sus 10 minutos.**
+- Atajos de desarrollo: `--unlock` abre todos los mapas (sin guardarlo) y `--comisiones=<n>` suma comisiones a la cartera (sí se guarda); en el export Web, `?unlock&comisiones=20` (solo en local). Para desbloquear de verdad el mapa 2: `?start=perro_farsez&time=595&god` y aguantar 5 s.
 
 ## Motor y rendimiento
 
@@ -232,7 +242,7 @@ Atajos de desarrollo (argumentos tras `--`, solo escritorio):
 godot --path game -- --start=perro_farsez --time=240 --autopick --god
 ```
 
-`--start=<personaje>` empieza la partida directamente (`--stage=<fase>` opcional); `--time=<s>` empieza en ese segundo (oleadas más duras); `--autopick` elige sola la primera mejora; `--god` no recibes daño; `--weapons=<id[:nivel],...>` y `--passives=...` cambian lo que llevas; `--drop=<id,...>` suelta esos objetos del mapa alrededor del jugador al empezar; `--perf` muestra el medidor de rendimiento (también **F3** en partida: FPS, enemigos, papeletas, reciclados, coste del tick y del dibujo; con él visible escribe una línea `[perf]` por segundo en la consola); `--lowend` usa el tope de enemigos de móvil; `--scene=res://scenes/<x>.tscn` abre otra escena; `--shot=<png>` guarda una captura tras `--frames=N` (60) y sale.
+`--start=<personaje>` empieza la partida directamente (`--stage=<fase>` opcional); `--time=<s>` empieza en ese segundo (oleadas más duras); `--autopick` elige sola la primera mejora; `--god` no recibes daño; `--weapons=<id[:nivel],...>` y `--passives=...` cambian lo que llevas; `--drop=<id,...>` suelta esos objetos del mapa alrededor del jugador al empezar; `--perf` muestra el medidor de rendimiento (también **F3** en partida: FPS, enemigos, papeletas, reciclados, coste del tick y del dibujo; con él visible escribe una línea `[perf]` por segundo en la consola); `--lowend` usa el tope de enemigos de móvil; `--unlock` abre todos los mapas; `--comisiones=<n>` suma comisiones; `--scene=res://scenes/<x>.tscn` abre otra escena; `--shot=<png>` guarda una captura tras `--frames=N` (60) y sale.
 
 En el export Web los mismos atajos van en la URL, **solo si se sirve desde `localhost` o `127.0.0.1`** (en jugar.anotop.app se ignoran): `http://localhost:8000/?start=perro_farsez&time=300&god&autopick&perf`.
 
@@ -242,7 +252,7 @@ En el export Web los mismos atajos van en la URL, **solo si se sirve desde `loca
 godot --headless --path game --script res://tests/run_tests.gd
 ```
 
-Validan los datos (y que la validación detecta datos rotos), la curva de nivel, los niveles de las armas, que cada tipo de arma mata, los arsenales (7 armas específicas de formas distintas, 3 fusiones y 1 ultra por personaje; a cada uno solo le salen las suyas y las comunes en subidas y urnas), la pool común (sus fusiones con cualquier personaje, que sale menos que lo específico y que no cuenta para la ultra), los trenes (vías que caen antes, vagones por nivel, un golpe por coche, choques que descarrilan, vagones que saltan, rebotan y estallan), la muralla de caballería, el avión con bombas, el golpe a toda la pantalla, la ultra fusión (cuándo se desbloquea con 4 específicas, urna, hueco extra), las elecciones al subir de nivel (sin repetir, topes de armas/pasivas, consolación), las pasivas, papeletas y su fusión, daño por contacto, invulnerabilidad y muerte, oleadas y eventos, el escalado (curvas, vida por nivel, más daño con el tiempo, densidad a mitad de partida, hordas, enjambres que rodean, tope de enemigos con reciclado y móvil, papeletas que se suman a la más cercana), los objetos del mapa (cada efecto, topes en el suelo, moción con jefes y fuera de pantalla, congelación, aforamiento, sacas y sus proporciones, élites, urnas con sus pesos 1/3/5, ganchos y consolación), una partida simulada de 3 minutos con cada personaje (un bot sencillo) y el rendimiento con 500 enemigos, con el tope lleno y con todas las fusiones y ultras. Salen con código 1 si algo falla.
+Validan los datos (y que la validación detecta datos rotos), la curva de nivel, los niveles de las armas, que cada tipo de arma mata, los arsenales (7 armas específicas de formas distintas, 3 fusiones y 1 ultra por personaje; a cada uno solo le salen las suyas y las comunes en subidas y urnas), la pool común (sus fusiones con cualquier personaje, que sale menos que lo específico y que no cuenta para la ultra), los trenes (vías que caen antes, vagones por nivel, un golpe por coche, choques que descarrilan, vagones que saltan, rebotan y estallan), la muralla de caballería, el avión con bombas, el golpe a toda la pantalla, la ultra fusión (cuándo se desbloquea con 4 específicas, urna, hueco extra), las elecciones al subir de nivel (sin repetir, topes de armas/pasivas, consolación), las pasivas, papeletas y su fusión, daño por contacto, invulnerabilidad y muerte, oleadas y eventos, el escalado (curvas, vida por nivel, más daño con el tiempo, densidad a mitad de partida, hordas, enjambres que rodean, tope de enemigos con reciclado y móvil, papeletas que se suman a la más cercana), los objetos del mapa (cada efecto, topes en el suelo, moción con jefes y fuera de pantalla, congelación, aforamiento, sacas y sus proporciones, élites, urnas con sus pesos 1/3/5, ganchos y consolación), la meta-progresión (precio que se duplica, +25 % por compra, guardado, reembolso, desbloqueo de mapas, vida ×2/×4 y comisiones ×4 por mapa, subida tras jefe y que se acumula, recogida al ganar), una partida simulada de 3 minutos con cada personaje (un bot sencillo) y el rendimiento con 500 enemigos, con el tope lleno y con todas las fusiones y ultras. Salen con código 1 si algo falla.
 
 ## Arte
 
@@ -252,7 +262,7 @@ Todo el arte es pixel art generado por script (Pillow):
 python tools/art/generate.py
 ```
 
-`generate.py` escribe retratos (48x48), fondos de menú (320x180), iconos (9x9), el título y la fuente; al final llama a `survivors.py`, que genera los sprites de campo (tira de 2 fotogramas de 16x24 mirando a la derecha), proyectiles, papeletas, iconos de pasivas y el suelo y decorado de la fase, y a `objetos.py` (objetos del mapa, urna dorada y la saca rompible).
+`generate.py` escribe retratos (48x48), fondos de menú (320x180), iconos (9x9), el título y la fuente; al final llama a `survivors.py`, que genera los sprites de campo (tira de 2 fotogramas de 16x24 mirando a la derecha), proyectiles, papeletas, iconos de pasivas y el suelo y decorado de la fase, a `objetos.py` (objetos del mapa, urna dorada y la saca rompible) y a `mapas.py` (suelo y decorado de Campaña y La Moncloa, sprites de campo de sus enemigos, la comisión e iconos de suerte y recuperación).
 
 ## Sonido
 
@@ -290,5 +300,5 @@ Todo se lee de los datos, sin listas escritas a mano: si cambian las armas, las 
 - **Objetos del suelo** (`GroundInspector`): nombre y efecto de cualquier objeto del mapa o saca rompible al pasar el ratón (si se ha movido en los últimos 3 s) o manteniendo el dedo quieto 0,35 s; no se come eventos, así que el joystick flotante funciona igual.
 - **Selección de candidato**: las armas que le pueden salir, separadas en propias y comunes (común = arma sin `owner`, o con `"common": true` o `"pool": "common"`), con recuadro de detalle y tooltip con la ficha completa.
 - **Opciones** (`OptionsPanel`, menú y pausa): números de daño apagados, discretos, normales o grandes (con muestra) y transiciones normales, rápidas o sin animar. El juego no tiene sonido todavía, así que no hay volumen.
-- **Guardado**: `user://ajustes.cfg` (en el navegador, IndexedDB): opciones y fusiones conseguidas.
+- **Guardado**: `user://ajustes.cfg` (en el navegador, IndexedDB): opciones y fusiones conseguidas. La meta-progresión (comisiones, mejoras, mapas ganados) va aparte, en `user://progreso.cfg`.
 - Capturas de estas pantallas: `godot --path game --script res://tests/ui_shots.gd -- --out=<carpeta>` (necesita ventana).

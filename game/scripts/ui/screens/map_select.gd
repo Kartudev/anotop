@@ -110,8 +110,8 @@ func _card(db: GameData, st: Dictionary) -> Button:
 	b.add_child(sub)
 	if Meta.has_won(id):
 		var ok := UI.label("Ganado x%d" % int(Meta.won[id]), false, UI.C_BUFF)
-		ok.position = Vector2(CARD_W - 8 - 70, y)
-		ok.size = Vector2(70, 12)
+		ok.position = Vector2(CARD_W - 8 - 100, y)
+		ok.size = Vector2(100, 12)
 		ok.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		ok.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(ok)

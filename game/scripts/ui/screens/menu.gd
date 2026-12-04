@@ -3,6 +3,14 @@ extends Control
 ## el aviso de "ficción" como nota de prensa sobre papel a la derecha. Abre la
 ## guía de fusiones y las opciones como ventanas encima.
 
+var _shop: Button
+
+
+## Rótulo de la tienda con las comisiones de la cartera (cambia con los atajos).
+func _shop_text() -> void:
+	var cur: Dictionary = Database.data.meta.get("currency", {})
+	_shop.text = "Tienda de favores (%d %s)" % [Meta.commissions, str(cur.get("name", "Comisiones")).to_lower()]
+
 
 func _ready() -> void:
 	Audio.screen("menu")
@@ -27,9 +35,11 @@ func _ready() -> void:
 	add_child(col)
 	var first := UI.button("Jugar", func(): Session.goto(Session.SCENE_MAPS), 180, "PrimaryButton")
 	col.add_child(first)
-	var cur: Dictionary = Database.data.meta.get("currency", {})
-	col.add_child(UI.button("Tienda de favores (%d %s)" % [Meta.commissions, str(cur.get("name", "Comisiones")).to_lower()],
-		func(): Session.goto(Session.SCENE_SHOP), 180))
+	_shop = UI.button("", func(): Session.goto(Session.SCENE_SHOP), 180)
+	_shop_text()
+	# método (no lambda): al cerrarse el menú la conexión se suelta sola
+	Meta.changed.connect(_shop_text)
+	col.add_child(_shop)
 	var guide := FusionGuide.new()
 	var options := OptionsPanel.new()
 	col.add_child(UI.button("Guía de fusiones", func(): guide.open(), 180))

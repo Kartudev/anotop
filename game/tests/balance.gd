@@ -1,6 +1,9 @@
 extends SceneTree
 ## Informe de equilibrio (no es un test, no falla):
 ##   godot --headless --path game --script res://tests/balance.gd [-- --secs=600 --seeds=2 --char=perro_farsez]
+##     --stage=<fase>            juega ese mapa (por defecto el primero)
+##     --meta=<compras>          con todas las mejoras permanentes compradas n veces
+##     --meta=vida:2,dano:1...   o con esas compras concretas
 ## Juega partidas enteras con el bot de los tests (elige siempre la primera
 ## mejora) y saca, minuto a minuto, enemigos vivos, nivel, vida, bajas y coste
 ## del tick. Sirve para ajustar las curvas de data/stages/<fase>.json.
@@ -16,7 +19,17 @@ func _initialize() -> void:
 	var secs := int(args.get("secs", 600))
 	var seeds := int(args.get("seeds", 1))
 	var db := GameData.new().load_all()
-	var stage := str(db.stage_list()[0]["id"])
+	var stage := str(args.get("stage", db.stage_list()[0]["id"]))
+	var meta := {}
+	var spec := str(args.get("meta", ""))
+	if spec.is_valid_int():
+		for u in db.meta_upgrades():
+			meta[str(u["id"])] = int(spec)
+	else:
+		for part in spec.split(",", false):
+			var kv := part.split(":")
+			meta[kv[0]] = int(kv[1]) if kv.size() > 1 else 1
+	print("Mapa %s · mejoras permanentes %s" % [stage, str(meta)])
 	var bot = Tests.new()
 	var survived := 0
 	var runs := 0
@@ -25,7 +38,7 @@ func _initialize() -> void:
 			continue
 		for s in seeds:
 			var w := World.new()
-			w.setup(db, str(ch["id"]), stage, 100 + s)
+			w.setup(db, str(ch["id"]), stage, 100 + s, meta)
 			print("%s (semilla %d)" % [ch["id"], 100 + s])
 			print("   min  vivos  máx  nivel  vida  bajas  papeletas  recicl.  ms/tick  ms máx")
 			var peak := 0
@@ -60,8 +73,8 @@ func _initialize() -> void:
 			if w.victory or not w.over:
 				survived += 1
 			var how := "GANA" if w.victory else ("MUERE" if w.over else "SIGUE VIVO")
-			print("  => %s a los %d s (le tumba: %s); ultra: %s" % [how, int(w.time), w.killer,
-				("a los %d s" % ultra_at) if ultra_at >= 0 else "no"])
+			print("  => %s a los %d s (le tumba: %s); ultra: %s; jefes %d, comisiones %d" % [how, int(w.time), w.killer,
+				("a los %d s" % ultra_at) if ultra_at >= 0 else "no", w.boss_kills, w.commissions])
 			var names: Array = []
 			for wp in w.weapons:
 				names.append("%s%s:%d" % ["*" if GameData.is_common(wp.def) else "", wp.id, wp.level])
