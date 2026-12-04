@@ -20,6 +20,7 @@ var _armed := false
 
 
 func _ready() -> void:
+	UI.design_frame(self)
 	Audio.screen("select")
 	add_child(UI.background("res://assets/backgrounds/menu.png", 0.78))
 	UI.header(self, "Elige candidato", LIST_X)

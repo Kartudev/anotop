@@ -32,7 +32,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var pos := _to_local(event.position)
 		if event.pressed and _finger < 0:
-			if pos.x > 640 - 48 and pos.y < 40:
+			if pos.x > size.x - 48 and pos.y < 40:
 				return  # zona del botón de pausa
 			_finger = event.index
 			_origin = pos
@@ -57,7 +57,7 @@ func _release() -> void:
 		queue_redraw()
 
 
-## Viewport.push_input ya pasa los eventos al lienzo de 640x360 (stretch "viewport").
+## Viewport.push_input ya pasa los eventos al lienzo lógico (stretch "viewport").
 func _to_local(p: Vector2) -> Vector2:
 	return p
 

@@ -19,6 +19,7 @@ var _msg_t := 0.0
 
 
 func _ready() -> void:
+	UI.design_frame(self)
 	Audio.screen("menu")
 	add_child(UI.background("res://assets/backgrounds/menu.png", 0.82))
 	UI.header(self, "Tienda de favores")

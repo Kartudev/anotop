@@ -12,7 +12,7 @@ var _return_focus: Control
 
 
 func _init() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	UI.design_frame(self)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	hide()
@@ -20,7 +20,7 @@ func _init() -> void:
 
 ## Monta el marco. `title`: texto grande arriba a la izquierda.
 func frame(title: String) -> void:
-	add_child(UI.rect(Vector2.ZERO, Vector2(640, 360), UI.C_BG))
+	add_child(UI.bleed(UI.rect(Vector2.ZERO, UI.DESIGN, UI.C_BG)))
 	# filete dorado bajo el título, como las cabeceras de prensa
 	var t := UI.styled(title, "TitleLabel")
 	t.position = Vector2(UI.S4 + UI.S2, UI.S3)

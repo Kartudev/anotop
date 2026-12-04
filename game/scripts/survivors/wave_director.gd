@@ -202,7 +202,7 @@ func _update_hordes(dt: float) -> void:
 ## Corro de enemigos alrededor del jugador, fuera de la pantalla, que se cierra.
 func _swarm() -> void:
 	var n := int(round(eval_curve(swarms.get("count", []), w.time, 12.0)))
-	var r := float(swarms.get("radius", 360))
+	var r: float = float(swarms.get("radius", 360)) + w.view_extra  # fuera del lienzo real
 	var a0: float = w.rng.randf() * TAU
 	var weights: Dictionary = swarms.get("enemies", {"troll": 1})
 	var hm := hp_mult()

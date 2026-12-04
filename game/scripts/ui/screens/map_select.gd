@@ -15,6 +15,7 @@ var go_btn: Button
 
 
 func _ready() -> void:
+	UI.design_frame(self)
 	Audio.screen("select")
 	add_child(UI.background("res://assets/backgrounds/menu.png", 0.8))
 	UI.header(self, "Elige mapa")

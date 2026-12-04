@@ -13,6 +13,7 @@ func _shop_text() -> void:
 
 
 func _ready() -> void:
+	UI.design_frame(self)
 	Audio.screen("menu")
 	add_child(UI.background("res://assets/backgrounds/menu.png", 0.0))
 	var logo := UI.image("res://assets/ui/title.png", 2)
@@ -20,10 +21,10 @@ func _ready() -> void:
 	add_child(logo)
 
 	# franja inferior con filete rojo-gualda (guiño al logo)
-	add_child(UI.rect(Vector2(0, 164), Vector2(640, 196), Color(UI.C_BG, 0.96)))
-	add_child(UI.rect(Vector2(0, 164), Vector2(640, 2), Color("c8283a")))
-	add_child(UI.rect(Vector2(0, 166), Vector2(640, 3), UI.C_GOLD))
-	add_child(UI.rect(Vector2(0, 169), Vector2(640, 2), Color("c8283a")))
+	add_child(UI.bleed(UI.rect(Vector2(0, 164), Vector2(640, 196), Color(UI.C_BG, 0.96)), "x_down"))
+	add_child(UI.bleed(UI.rect(Vector2(0, 164), Vector2(640, 2), Color("c8283a")), "x"))
+	add_child(UI.bleed(UI.rect(Vector2(0, 166), Vector2(640, 3), UI.C_GOLD), "x"))
+	add_child(UI.bleed(UI.rect(Vector2(0, 169), Vector2(640, 2), Color("c8283a")), "x"))
 
 	var sub := UI.label("Un survivors sobre una política muy, muy ficticia", false, UI.C_DIM)
 	sub.position = Vector2(UI.S4 + UI.S2, 180)

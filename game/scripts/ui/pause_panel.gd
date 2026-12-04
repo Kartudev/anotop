@@ -27,10 +27,10 @@ var _rows: Array[InfoChip] = []
 
 func setup(world: World) -> PausePanel:
 	w = world
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	UI.design_frame(self)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(UI.rect(Vector2.ZERO, Vector2(640, 360), Color(UI.C_BG, 0.93)))
+	add_child(UI.bleed(UI.rect(Vector2.ZERO, UI.DESIGN, Color(UI.C_BG, 0.93))))
 	var t := UI.styled("Pausa", "TitleLabel")
 	t.position = Vector2(LIST_X, UI.S3)
 	add_child(t)

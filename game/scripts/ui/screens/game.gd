@@ -54,6 +54,10 @@ func _ready() -> void:
 	cam = Camera2D.new()
 	world.add_child(cam)
 	cam.make_current()
+	# el lienzo puede ser mayor que 640x360 (PixelScale): aparición y reciclado
+	# de enemigos se alejan lo justo para seguir fuera de la pantalla
+	get_viewport().size_changed.connect(_fit_view)
+	_fit_view()
 
 	var layer := CanvasLayer.new()
 	layer.layer = 10
@@ -105,6 +109,10 @@ func _ready() -> void:
 	hud.announce("%s · %s" % [st.get("subtitle", ""), st.get("name", "")])
 	for i in Session.dev_levels:
 		world.add_xp(world.xp_next)
+
+
+func _fit_view() -> void:
+	world.set_view(get_viewport().get_visible_rect().size)
 
 
 func _process(delta: float) -> void:

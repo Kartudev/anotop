@@ -44,6 +44,13 @@ const FURY_DECAY := 0.1
 const THORNS_TICK := 0.5
 ## Media pantalla (640x360) + margen: lo que alcanza la moción de censura.
 const SCREEN_HALF := Vector2(330, 190)
+## Lo mismo, pero del lienzo real (más grande en 21:9, 4:3 o móvil en vertical:
+## ver PixelScale). Lo fija set_view(); por defecto, la pantalla base.
+var screen_half := SCREEN_HALF
+## Lo que pasa la media diagonal del lienzo real de la base (0 en 640x360): se
+## suma a las distancias de aparición y reciclado para que sigan fuera de la
+## pantalla.
+var view_extra := 0.0
 ## Zonas en el suelo (charcos, minas, golpes del cielo, anillos), en total.
 const MAX_ZONES := 96
 const MAX_WRECKS := 48
@@ -931,20 +938,30 @@ func _recycle_slot() -> int:
 	if _recycle_frame != _frame:
 		_recycle_frame = _frame
 		_recycle.clear()
-		var lim := RECYCLE_DIST * RECYCLE_DIST
+		var lim := (RECYCLE_DIST + view_extra) * (RECYCLE_DIST + view_extra)
 		for i in e_count:
 			if e_hp[i] > 0.0 and e_elite[i] == 0 and type_recyclable[e_type[i]] == 1 					and ppos.distance_squared_to(e_pos[i]) > lim:
 				_recycle.append(i)
 	while not _recycle.is_empty():
 		var i := _recycle[_recycle.size() - 1]
 		_recycle.resize(_recycle.size() - 1)
-		if i < e_count and e_hp[i] > 0.0 and ppos.distance_squared_to(e_pos[i]) > RECYCLE_DIST * RECYCLE_DIST:
+		if i < e_count and e_hp[i] > 0.0 and ppos.distance_squared_to(e_pos[i]) > (RECYCLE_DIST + view_extra) * (RECYCLE_DIST + view_extra):
 			return i
 	return -1
 
 
-## Punto aleatorio en el anillo de aparición (fuera de la pantalla).
+## Tamaño del lienzo lógico que ve el jugador (la cámara lo centra en él).
+func set_view(view_size: Vector2) -> void:
+	var half := view_size * 0.5
+	screen_half = half + (SCREEN_HALF - Vector2(320, 180))
+	view_extra = maxf(0.0, half.length() - Vector2(320, 180).length())
+
+
+## Punto aleatorio en el anillo de aparición (fuera de la pantalla). Los radios
+## son los de la pantalla base: se les suma view_extra.
 func spawn_point(min_r := SPAWN_MIN, max_r := SPAWN_MAX, dir_bias := Vector2.ZERO) -> Vector2:
+	min_r += view_extra
+	max_r += view_extra
 	var a := rng.randf() * TAU
 	if dir_bias != Vector2.ZERO:
 		a = dir_bias.angle() + rng.randf_range(-PI * 0.5, PI * 0.5)
@@ -1203,7 +1220,7 @@ func _update_enemies(dt: float) -> void:
 	var contact_type := -1
 	var contact_i := -1
 	var parity := _frame & 1
-	var despawn2 := DESPAWN_DIST * DESPAWN_DIST
+	var despawn2 := (DESPAWN_DIST + view_extra) * (DESPAWN_DIST + view_extra)
 	var frozen := freeze_t > 0.0
 	var kb_decay := 500.0 * dt
 	var gx0 := _grid_origin.x
@@ -1578,7 +1595,7 @@ func enemies_on_screen() -> PackedInt32Array:
 		if e_hp[i] <= 0.0 or type_breakable[e_type[i]] == 1:
 			continue
 		var d := (e_pos[i] - ppos).abs()
-		if d.x <= SCREEN_HALF.x and d.y <= SCREEN_HALF.y:
+		if d.x <= screen_half.x and d.y <= screen_half.y:
 			out.append(i)
 	return out
 
@@ -1649,10 +1666,10 @@ func _update_shots(dt: float) -> void:
 		if s.walls:
 			# rebota en los bordes de la pantalla
 			var rel := s.pos - ppos
-			if absf(rel.x) > SCREEN_HALF.x - 8.0 and signf(rel.x) == signf(s.vel.x):
+			if absf(rel.x) > screen_half.x - 8.0 and signf(rel.x) == signf(s.vel.x):
 				s.vel.x = -s.vel.x
 				s.hits.clear()
-			if absf(rel.y) > SCREEN_HALF.y - 8.0 and signf(rel.y) == signf(s.vel.y):
+			if absf(rel.y) > screen_half.y - 8.0 and signf(rel.y) == signf(s.vel.y):
 				s.vel.y = -s.vel.y
 				s.hits.clear()
 		s.life -= dt
@@ -2204,7 +2221,7 @@ func _update_wakes(dt: float) -> void:
 	var tick := _wake_t <= 0.0
 	if tick:
 		_wake_t = WAKE_TICK
-	var near := Rect2(ppos - SCREEN_HALF - Vector2(80, 80), (SCREEN_HALF + Vector2(80, 80)) * 2.0)
+	var near := Rect2(ppos - screen_half - Vector2(80, 80), (screen_half + Vector2(80, 80)) * 2.0)
 	var i := 0
 	while i < wakes.size():
 		var wk := wakes[i]
@@ -2417,7 +2434,7 @@ func nuke(boss_pct: float) -> void:
 		if e_hp[i] <= 0.0 or type_breakable[e_type[i]] == 1:
 			continue
 		var d := (e_pos[i] - ppos).abs()
-		if d.x > SCREEN_HALF.x or d.y > SCREEN_HALF.y:
+		if d.x > screen_half.x or d.y > screen_half.y:
 			continue
 		if etypes[e_type[i]]["boss"]:
 			damage_enemy(i, e_maxhp[i] * boss_pct, "")
@@ -2512,7 +2529,7 @@ func drop_gem(pos: Vector2, value: int, kind: int) -> void:
 		# más lejana se recicla: aparece aquí con sus votos y los nuevos (si no, el
 		# suelo lleno de papeletas lejanas hacía que las bajas no soltaran nada).
 		var far := -1
-		var far_d := GEM_RECYCLE_DIST * GEM_RECYCLE_DIST
+		var far_d := (GEM_RECYCLE_DIST + view_extra) * (GEM_RECYCLE_DIST + view_extra)
 		for j in g_count:
 			if g_kind[j] == 0 and g_mag[j] == 0:
 				var d := ppos.distance_squared_to(g_pos[j])

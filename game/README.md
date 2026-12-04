@@ -7,7 +7,7 @@ Cada candidato juega distinto: estadísticas propias, un rasgo (Perro cae de pie
 > El deckbuilder anterior (v0.3.1) sigue en el historial de git (`main` hasta el commit 65f524e). En local hay una copia en `A:\Otros\Anotop-deckbuilder-archivo\` y la etiqueta local `archivo-deckbuilder`.
 
 - Motor: Godot 4.7.2, renderer Compatibility (GL), export Web **single-thread**.
-- **Pixel art**: viewport base **640x360**, stretch `viewport` + aspecto `keep` + escalado **entero**, filtro `Nearest`, snap 2D. Fuente bitmap propia (CC0).
+- **Pixel art**: viewport base **640x360**, stretch `viewport` + aspecto `expand`, filtro `Nearest`, snap 2D. El juego llena toda la ventana sin bandas: ver [Pantalla y escalado](#pantalla-y-escalado). Fuente bitmap propia (CC0).
 - **Interfaz**: un solo tema en el autoload `UI` (`scripts/ui/ui_kit.gd`). Botones y fichas usan marcos 9-slice de `assets/ui/` (generados por `tools/art/ui.py`: esquinas recortadas, contorno de tinta, luz y sombra); cabecera común de pantalla (`UI.header`), sellos (`UI.stamp`) y entrada escalonada (`UI.enter`, respeta las opciones de animación). Capturas de todas las pantallas, mapas y candidatos: `godot --path game --script res://tests/tour_shots.gd -- --out=<carpeta>`.
 - Física a 60 ticks/s (`max_physics_steps_per_frame=4`).
 
@@ -289,6 +289,33 @@ godot --headless --path game --export-release Web
 ```
 
 No cambies `variant/thread_support` ni `extensions_support`: así no hacen falta cabeceras COOP/COEP (necesario para poder poner anuncios).
+
+## Pantalla y escalado
+
+El juego llena todo el lienzo del navegador, sin bandas negras, en cualquier proporción (16:9, 21:9, 4:3, móvil en vertical u horizontal).
+
+- **Lienzo lógico**: `project.godot` usa stretch `viewport` + aspect `expand`. El lienzo mide como mínimo 640x360 y crece por el lado que sobra: en 21:9 se ve más mundo a los lados; en 4:3 y en vertical, más arriba y abajo.
+- **Escala** (`scripts/core/pixel_scale.gd`, autoload `PixelScale`): cada vez que cambia la ventana elige cuántos píxeles físicos mide un píxel del juego.
+  - **Entero** (x2, x3...) si así el lado corto enseña como mucho un 20 % más que la base. Todos los píxeles miden igual y no "bailan" al mover la cámara. Es lo normal en móviles con devicePixelRatio 2-3 y en 1080p/1440p a pantalla completa.
+  - **Fraccional con filtro `Nearest`** en el resto. Con un entero la vista crecería demasiado: una ventana de 1920x969 (1080p con las barras del navegador) a x2 enseñaría 960x484, más del doble de mundo, y la UI quedaría diminuta. Con `Nearest` no se emborrona; los píxeles miden n o n+1 píxeles físicos, algo que casi no se nota a partir de x2,5.
+  - El navegador da el lienzo en píxeles físicos (CSS x devicePixelRatio), así que en pantallas hidpi también se ve nítido.
+- **Mundo**: `World.set_view()` recibe el tamaño del lienzo (lo llama `game.gd` al cambiar la ventana). La aparición, el reciclado y la desaparición de enemigos y papeletas se alejan lo justo para seguir fuera de pantalla; con 640x360 todo queda como antes (tests y balance no cambian).
+- **UI**: las pantallas y ventanas siguen diseñadas a 640x360. `UI.design_frame()` las centra en el lienzo y `UI.bleed()` estira a todo el lienzo los fondos, los velos de las ventanas y las franjas. El fondo usa el múltiplo entero que cubre el lienzo. El HUD (barra de votos, reloj, pausa, efectos, aviso inferior) va anclado a los bordes del lienzo.
+
+### Huecos para anuncios
+
+La plantilla del export (`game/web_shell.html`, `html/custom_html_shell` en `export_presets.cfg`) reserva tres contenedores HTML fuera del lienzo. Están vacíos, sin ningún script, y colapsados (`hidden`) hasta que se integre una red de anuncios:
+
+| id | Dónde | Tamaño |
+| --- | --- | --- |
+| `#ad-left`, `#ad-right` | Bandas laterales | 160 px de ancho (rascacielos 160x600). Solo en ventanas apaisadas de 1280 px o más; en las demás se ocultan aunque estén activadas. |
+| `#ad-bottom` | Banner inferior | 90 px de alto (728x90). 50 px (320x50) si la ventana mide menos de 768 px de ancho o menos de 500 de alto. |
+
+- El lienzo (`#game`) ocupa todo lo que dejan libre los huecos visibles (CSS grid). Godot reescala solo al cambiar su tamaño.
+- Para enseñar o colapsar un hueco: `anotopAds.show('bottom')` / `anotopAds.hide('bottom')` (también `left` y `right`), o quitar o poner el atributo `hidden`. `anotopAds.slot('bottom')` devuelve el elemento donde la red de anuncios pinta el anuncio.
+- Al integrar la red: el script del proveedor va en la plantilla (o en `html/head_include`), y la CSP de `web/_headers` (si la hay) debe permitir sus dominios. Lo recomendable es mostrar el hueco solo cuando haya anuncio (para no dejar bandas vacías) y no mostrar anuncios durante la partida en móvil, donde el banner quita mucho alto.
+- `html/canvas_resize_policy` es `0` (None): el tamaño del lienzo lo pone la plantilla (`fitCanvas`), no Godot. No lo cambies a `2` (Adaptive): Godot estiraría el lienzo a toda la ventana, por encima de los huecos.
+- La plantilla parte de la de Godot 4.7.2. El script de arranque del final es el original, y `tools/post_export.py` busca en él la línea que crea el `Engine`. Al actualizar Godot, compara ese script con el `godot.html` de las plantillas nuevas.
 
 ### Despliegue (.wasm en R2)
 

@@ -9,6 +9,11 @@ extends Node2D
 const CHUNK := 256.0
 const VIEW_HALF := Vector2(336, 196)  # media pantalla (640x360) + margen
 
+
+## Media pantalla del lienzo real + margen (crece con World.set_view).
+func _view_half() -> Vector2:
+	return w.screen_half + (VIEW_HALF - World.SCREEN_HALF)
+
 var w: World
 var _ground: Texture2D
 var _props: Array = []  # [{tex, weight}]
@@ -71,7 +76,8 @@ func _draw() -> void:
 	if w == null:
 		return
 	var t0 := Time.get_ticks_usec()
-	var view := Rect2(w.ppos - VIEW_HALF, VIEW_HALF * 2.0)
+	var vh := _view_half()
+	var view := Rect2(w.ppos - vh, vh * 2.0)
 	_draw_ground(view)
 	_draw_props(view)
 	_draw_wakes(view)
@@ -232,7 +238,7 @@ func _draw_barrier(wp: Weapon) -> void:
 ## lunares que se encienden por turnos (urbanismo táctico); "flash" deja el
 ## marco de una foto.
 func _draw_screen_weapon(wp: Weapon) -> void:
-	var half := Vector2(320, 180)
+	var half := w.screen_half - (World.SCREEN_HALF - Vector2(320, 180))  # medio lienzo
 	match str(wp.def.get("style", "")):
 		"superilla":
 			var cols := [Color("f2c230"), Color("4a8ae0"), Color("50c050"), Color("e05a8a")]
@@ -878,7 +884,8 @@ func _ztex(wp: Weapon) -> Texture2D:
 
 
 func _draw_shots() -> void:
-	var view := Rect2(w.ppos - VIEW_HALF, VIEW_HALF * 2.0).grow(48)
+	var vh := _view_half()
+	var view := Rect2(w.ppos - vh, vh * 2.0).grow(48)
 	for s in w.shots:
 		if not view.has_point(s.pos):
 			continue
@@ -1073,7 +1080,7 @@ func _draw_notes() -> void:
 
 ## Flecha en el borde de la pantalla hacia los objetos con "pointer" que no se ven.
 func _draw_pointers() -> void:
-	var half := Vector2(320, 180)
+	var half := w.screen_half - (World.SCREEN_HALF - Vector2(320, 180))  # medio lienzo
 	var inner := Rect2(w.ppos - half + Vector2(14, 14), half * 2.0 - Vector2(28, 28))
 	for i in w.g_count:
 		var k := w.g_kind[i]

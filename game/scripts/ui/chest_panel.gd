@@ -22,10 +22,10 @@ var _total := 0
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	UI.design_frame(self)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(UI.rect(Vector2.ZERO, Vector2(640, 360), Color(UI.C_BG, 0.78)))
+	add_child(UI.bleed(UI.rect(Vector2.ZERO, UI.DESIGN, Color(UI.C_BG, 0.78))))
 	var urn := UI.image("res://assets/sprites/pickups/urna_dorada.png", 3)
 	urn.position = Vector2(320 - urn.size.x * 0.5, 14)
 	add_child(urn)

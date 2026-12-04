@@ -62,6 +62,8 @@ func _initialize() -> void:
 	test_choice_info()
 	test_info_after_merge()
 	test_settings_file()
+	test_pixel_scale()
+	test_world_view_size()
 	test_meta_data()
 	test_meta_store()
 	test_meta_applies_to_world()
@@ -2883,3 +2885,47 @@ func test_performance_synergies() -> void:
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / n
 	print("  rendimiento sinergias: %.2f ms por tick con %d enemigos" % [ms, w.e_count])
 	check(ms < 8.0, "querella y cordón con el tope lleno: menos de 8 ms (%.2f)" % ms)
+
+
+## Escalado de la ventana (PixelScale): entero si enseña poco más que la base,
+## fraccional si no; el lienzo lógico nunca baja de 640x360 (salvo redondeo).
+func test_pixel_scale() -> void:
+	var PS: GDScript = load("res://scripts/core/pixel_scale.gd")
+	var r: Dictionary = PS.compute(Vector2i(1920, 1080))
+	check(r["integer"] and r["factor"] == 3.0 and r["size"] == Vector2i(640, 360), "escala: 1080p es x3 exacto")
+	r = PS.compute(Vector2i(1366, 768))
+	check(r["integer"] and r["factor"] == 2.0 and r["size"] == Vector2i(683, 384), "escala: 1366x768 es x2 y ve un poco más")
+	r = PS.compute(Vector2i(1920, 969))
+	check(not r["integer"] and r["size"].y == 360 and r["size"].x >= 712, "escala: 1080p con barras del navegador, fraccional")
+	r = PS.compute(Vector2i(2560, 1080))
+	check(r["integer"] and r["factor"] == 3.0 and r["size"].x == 853, "escala: 21:9 ve más a los lados")
+	r = PS.compute(Vector2i(1024, 768))
+	check(r["size"].x == 640 and r["size"].y == 480, "escala: 4:3 ve más arriba y abajo")
+	r = PS.compute(Vector2i(1170, 2532))
+	check(r["size"].x == 640 and r["size"].y > 1300, "escala: móvil en vertical")
+	r = PS.compute(Vector2i(2532, 1170))
+	check(r["integer"] and r["factor"] == 3.0 and r["size"] == Vector2i(844, 390), "escala: móvil en horizontal, x3")
+	for win in [Vector2i(800, 600), Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(3440, 1440), Vector2i(1179, 2556)]:
+		r = PS.compute(win)
+		var s: Vector2i = r["size"]
+		check(s.x >= 639 and s.y >= 359, "escala: %s no recorta la base (%s)" % [win, s])
+		check(absf(s.x * r["factor"] - win.x) < r["factor"] + 1.0 and absf(s.y * r["factor"] - win.y) < r["factor"] + 1.0,
+			"escala: %s llena la ventana" % win)
+
+
+## Con un lienzo mayor, los enemigos siguen apareciendo fuera de la pantalla.
+func test_world_view_size() -> void:
+	var w := new_world()
+	check(w.view_extra == 0.0 and w.screen_half == World.SCREEN_HALF, "vista: la base no cambia nada")
+	w.set_view(Vector2(853, 360))
+	var half := Vector2(853, 360) * 0.5
+	var ok := true
+	for i in 200:
+		var p := w.spawn_point() - w.ppos
+		if absf(p.x) < half.x and absf(p.y) < half.y:
+			ok = false
+	check(ok, "vista: en 21:9 aparecen fuera del lienzo")
+	check(w.screen_half.x > World.SCREEN_HALF.x and w.screen_half.y == World.SCREEN_HALF.y, "vista: media pantalla de 21:9")
+	w.set_view(Vector2(640, 360))
+	check(w.view_extra == 0.0, "vista: volver a 16:9")
+	w.free()
