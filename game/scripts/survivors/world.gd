@@ -32,6 +32,13 @@ const MAX_NUMBERS := 48
 ## Vecinos que mira cada enemigo para no amontonarse (la mitad de ellos por tick).
 const SEPARATION_CHECKS := 4
 const GEM_SPEED := 240.0
+## Indignación (estadística "fury"): contundencia que suma cada baja, segundos que
+## se mantiene sin tumbar a nadie y lo que se apaga por segundo pasado ese rato.
+const FURY_PER_KILL := 0.02
+const FURY_HOLD := 3.0
+const FURY_DECAY := 0.1
+## Querella (estadística "thorns"): cada cuánto devuelve el daño a los que te tocan.
+const THORNS_TICK := 0.5
 ## Media pantalla (640x360) + margen: lo que alcanza la moción de censura.
 const SCREEN_HALF := Vector2(330, 190)
 ## Zonas en el suelo (charcos, minas, golpes del cielo, anillos), en total.
@@ -80,6 +87,21 @@ var freeze_t := 0.0  # jornada de reflexión: enemigos quietos y sin daño
 var shield_t := 0.0  # aforamiento: el jugador no recibe daño
 var flash_t := 0.0  # destello de pantalla (moción), solo visual
 var pending_chests := 0
+## Efectos temporales de objetos sobre una estadística ("effect": "buff"):
+## [{"id", "stat", "mult", "add", "t"}]. Coger otro igual renueva el tiempo.
+var buffs: Array = []
+## Estadísticas ganadas para toda la partida ("effect": "stat"): id -> suma.
+var bonus_stats: Dictionary = {}
+## Cordón sanitario ("effect": "repel"): segundos que quedan y radio (px).
+var repel_t := 0.0
+var repel_r := 0.0
+## Indignación acumulada ahora (fracción de contundencia extra) y tiempo sin bajas.
+var fury_now := 0.0
+var _fury_hold := 0.0
+## Resurrecciones gastadas (estadística "revival").
+var revivals_used := 0
+var _thorn_t := 0.0
+var _thorns := PackedInt32Array()
 var pickups_taken: Dictionary = {}  # id -> veces recogido
 ## Ganchos de la urna (p. ej., fusiones de armas): cada Callable recibe el
 ## mundo y devuelve {} o una recompensa ya aplicada ({"type", "id", "name",
@@ -370,6 +392,8 @@ func step(dt: float, move: Vector2) -> void:
 	freeze_t = maxf(0.0, freeze_t - dt)
 	shield_t = maxf(0.0, shield_t - dt)
 	flash_t = maxf(0.0, flash_t - dt)
+	repel_t = maxf(0.0, repel_t - dt)
+	_update_buffs(dt)
 	_update_player(dt, move)
 	dmg_mult = director.damage_mult()
 	speed_mult = director.speed_mult()
@@ -392,6 +416,8 @@ func step(dt: float, move: Vector2) -> void:
 		if n_t[i] > 0.0:
 			n_t[i] -= dt
 			n_pos[i].y -= 18.0 * dt
+	if hp <= 0.0 and not god and revivals_used < int(stats.get("revival", 0)):
+		revive()
 	if hp <= 0.0 and not god:
 		hp = 0.0
 		over = true
@@ -436,8 +462,71 @@ func _recompute_stats() -> void:
 		var per: Dictionary = db.passives[pid].get("per_level", {})
 		for k in per:
 			stats[k] = float(stats.get(k, 0.0)) + float(per[k]) * int(passives[pid])
-	stats["cooldown"] = maxf(0.2, float(stats["cooldown"]))
+	for k in bonus_stats:
+		stats[k] = float(stats.get(k, 0.0)) + float(bonus_stats[k])
+	for b in buffs:
+		var k := str(b["stat"])
+		stats[k] = float(stats.get(k, 0.0)) * float(b["mult"]) + float(b["add"])
+	stats["cooldown"] = maxf(0.2, float(stats["cooldown"])) if buffs.is_empty() else maxf(0.1, float(stats["cooldown"]))
 	stats["max_hp"] = maxf(1.0, float(stats["max_hp"]))
+	stats["luck"] = maxf(0.1, float(stats.get("luck", 1.0)))
+	stats["duration"] = maxf(0.1, float(stats.get("duration", 1.0)))
+
+
+## Contundencia con la que pegan ahora las armas: la de las estadísticas más la
+## indignación acumulada (estadística "fury").
+func might_now() -> float:
+	return float(stats["might"]) * (1.0 + fury_now)
+
+
+## Temporizadores de los objetos con efecto "buff" y de la indignación.
+func _update_buffs(dt: float) -> void:
+	if not buffs.is_empty():
+		var gone := false
+		for b in buffs:
+			b["t"] = float(b["t"]) - dt
+			gone = gone or float(b["t"]) <= 0.0
+		if gone:
+			buffs = buffs.filter(func(b): return float(b["t"]) > 0.0)
+			_recompute_stats()
+			hp = minf(hp, float(stats["max_hp"]))
+	if fury_now > 0.0:
+		_fury_hold -= dt
+		if _fury_hold <= 0.0:
+			fury_now = maxf(0.0, fury_now - FURY_DECAY * dt)
+
+
+## Segundos que le quedan al efecto de un objeto del mapa (0 = no está activo).
+func pickup_time_left(id: String) -> float:
+	var p: Dictionary = ptypes[int(ptype_kind[id]) - 1] if ptype_kind.has(id) else {}
+	match str(p.get("effect", "")):
+		"freeze":
+			return freeze_t
+		"invuln":
+			return shield_t
+		"repel":
+			return repel_t
+		"buff":
+			for b in buffs:
+				if str(b["id"]) == id:
+					return float(b["t"])
+	return 0.0
+
+
+## Resurrección (estadística "revival"): te levantas con media vida, un rato
+## intocable y apartando de golpe a los que tienes encima.
+func revive() -> void:
+	revivals_used += 1
+	hp = float(stats["max_hp"]) * 0.5
+	shield_t = maxf(shield_t, 2.0)
+	flash_t = 0.3
+	for e in enemies_in_circle(ppos, 90.0):
+		if type_breakable[e_type[e]] == 0:
+			var away := e_pos[e] - ppos
+			var dir := away.normalized() if away.length_squared() > 0.01 else Vector2.RIGHT
+			e_pos[e] = ppos + dir * maxf(away.length(), 90.0)
+			e_kb[e] += dir * 200.0 * type_kb_keep[e_type[e]]
+	announced.emit("¡Cae de pie! Se levanta con media vida")
 
 
 ## Cura `amount` sin pasar de la vida máxima.
@@ -488,6 +577,8 @@ func add_xp(amount: int) -> void:
 ## Hasta `progression.choices` mejoras distintas al azar: armas nuevas (si queda
 ## hueco), subir de nivel armas/pasivas que ya tienes o pasivas nuevas. Si no
 ## queda nada, recompensas de consolación (progression.fallback_rewards).
+## Pesos: owned_weight, weapon_weight, common_weight y la afinidad del personaje
+## (character.affinity.weapons/passives: sinergias con su estilo de juego).
 func build_choices() -> Array:
 	var pool: Array = []
 	var maxw := int(db.progression.get("max_weapons", 4))
@@ -503,17 +594,19 @@ func build_choices() -> Array:
 		if w:
 			if w.level < w.max_level():
 				pool.append({"type": "weapon", "id": id, "level": w.level + 1, "new": false, "name": str(d["name"]),
-					"desc": str(d["levels"][w.level - 1].get("desc", "Mejora")), "icon": str(d.get("icon", "")), "w": owned_w * weap_w})
+					"desc": str(d["levels"][w.level - 1].get("desc", "Mejora")), "icon": str(d.get("icon", "")),
+					"w": owned_w * weap_w * affinity("weapons", id)})
 		elif not has_line(id) and slots_used() < maxw:
 			pool.append({"type": "weapon", "id": id, "level": 1, "new": true, "name": str(d["name"]),
 				"desc": str(d["description"]), "icon": str(d.get("icon", "")),
-				"w": weap_w * (common_w if GameData.is_common(d) else 1.0)})
+				"w": weap_w * (common_w if GameData.is_common(d) else 1.0) * affinity("weapons", id)})
 	for id in db.passives:
 		var d: Dictionary = db.passives[id]
 		var lv := int(passives.get(id, 0))
 		if (lv > 0 and lv < db.passive_max_level(id)) or (lv == 0 and passives.size() < maxp):
 			pool.append({"type": "passive", "id": id, "level": lv + 1, "new": lv == 0, "name": str(d["name"]),
-				"desc": str(d["description"]), "icon": str(d.get("icon", "")), "w": owned_w if lv > 0 else 1.0})
+				"desc": str(d["description"]), "icon": str(d.get("icon", "")),
+				"w": (owned_w if lv > 0 else 1.0) * affinity("passives", id)})
 	# sorteo con pesos (lo que ya tienes sale más): clave u^(1/peso), de mayor a menor
 	for c in pool:
 		c["k"] = pow(rng.randf(), 1.0 / maxf(0.01, float(c["w"])))
@@ -810,36 +903,62 @@ func _on_death(i: int) -> void:
 		snd_kills += 1
 		if t["boss"]:
 			bosses_alive -= 1
+		var fury_cap := float(stats["fury"])
+		if fury_cap > 0.0:
+			fury_now = minf(fury_cap, fury_now + FURY_PER_KILL)
+			_fury_hold = FURY_HOLD
 		for d in db.progression.get("kill_drops", []):
-			if rng.randf() < float(d.get("chance", 0.0)):
+			if rng.randf() < drop_chance(str(d["pickup"]), float(d.get("chance", 0.0))):
 				drop_pickup(str(d["pickup"]), p + Vector2(6, 0))
 	var n := 0
 	for id in t["drops"]:
-		if rng.randf() < float(t["drops"][id]):
+		if rng.randf() < drop_chance(id, float(t["drops"][id])):
 			n += 1
 			drop_pickup(id, p + Vector2(-6 * n, 4))
 	if e_elite[i] == 1:
 		var el: Dictionary = db.progression.get("elite", {}).get("drops", {})
 		for id in el:
-			if rng.randf() < float(el[id]):
+			if rng.randf() < drop_chance(id, float(el[id])):
 				n += 1
 				drop_pickup(id, p + Vector2(-6 * n, 4))
 
 
+## Probabilidad de que caiga el objeto `id`: la de los datos x suerte x la
+## afinidad del personaje con ese objeto ("affinity.pickups"). Nunca pasa de 1.
+func drop_chance(id: String, base: float) -> float:
+	if base >= 1.0:
+		return base
+	return minf(1.0, base * float(stats["luck"]) * affinity("pickups", id))
+
+
+## Multiplicador de afinidad del personaje con un arma, pasiva u objeto
+## ("affinity": {"weapons"|"passives"|"pickups": {id: x}}; 1 si no lo nombra).
+func affinity(group: String, id: String) -> float:
+	return float(character.get("affinity", {}).get(group, {}).get(id, 1.0))
+
+
 ## Una tirada por peso: [{"pickup": id, "weight": w} | {"votes": n, "weight": w}].
+## Los objetos pesan más con la suerte y la afinidad del personaje.
 func _drop_from_table(p: Vector2, table: Array) -> void:
 	var total := 0.0
 	for d in table:
-		total += float(d.get("weight", 1))
+		total += _table_weight(d)
 	var r := rng.randf() * total
 	for d in table:
-		r -= float(d.get("weight", 1))
+		r -= _table_weight(d)
 		if r <= 0.0:
 			if d.has("pickup"):
 				drop_pickup(str(d["pickup"]), p)
 			else:
 				drop_gem(p, int(d.get("votes", 1)), 0)
 			return
+
+
+func _table_weight(d: Dictionary) -> float:
+	var wt := float(d.get("weight", 1))
+	if d.has("pickup"):
+		wt *= float(stats["luck"]) * affinity("pickups", str(d["pickup"]))
+	return wt
 
 
 ## Ralentiza al enemigo `i` (0..1) durante `secs` s (se queda el más fuerte).
@@ -904,6 +1023,15 @@ func _update_enemies(dt: float) -> void:
 	var inv := 1.0 / CELL
 	var lures := _lures.size()
 	var marks := marks_active > 0
+	# querella: cada THORNS_TICK s, daño a todos los que te tocan (se aplica al final)
+	var thorn_now := false
+	if float(stats["thorns"]) > 0.0:
+		_thorn_t -= dt
+		if _thorn_t <= 0.0:
+			_thorn_t = THORNS_TICK
+			thorn_now = true
+	# cordón sanitario: nadie entra en repel_px
+	var repel_px := repel_r * float(stats["area"]) if repel_t > 0.0 else 0.0
 	for i in e_count:
 		if e_hp[i] <= 0.0:
 			continue
@@ -969,6 +1097,13 @@ func _update_enemies(dt: float) -> void:
 					j = _cell_next[j]
 		if e_flash[i] > 0.0:
 			e_flash[i] = maxf(0.0, e_flash[i] - dt)
+		if repel_px > 0.0:
+			var rd := p - ppos
+			var rl := rd.length()
+			if rl < repel_px:
+				var out := rd / rl if rl > 0.01 else Vector2.RIGHT
+				p = ppos + out * repel_px
+				e_kb[i] += out * 60.0 * type_kb_keep[et]
 		# no se meten dentro del jugador: se quedan pegados a su borde (y le pegan).
 		# En un tick nadie se mueve más de ~24 px: los lejanos se saltan esto.
 		var r := e_rad[i] + player_radius
@@ -978,6 +1113,8 @@ func _update_enemies(dt: float) -> void:
 			if pl < r:
 				p = ppos + (pd / pl if pl > 0.01 else Vector2.RIGHT) * r
 			if pl < r + 1.0:
+				if thorn_now and type_breakable[et] == 0:
+					_thorns.append(i)
 				var hurt := type_damage[et] * dmg_mult
 				if e_mute_until[i] > time:
 					hurt *= 1.0 - e_mute[i]
@@ -986,6 +1123,11 @@ func _update_enemies(dt: float) -> void:
 					contact_type = et
 					contact_i = i
 		e_pos[i] = p
+	if _thorns.size() > 0:
+		var td := float(stats["thorns"]) * might_now()
+		for e in _thorns:
+			damage_enemy(e, td, "", (e_pos[e] - ppos).normalized() * 30.0)
+		_thorns.clear()
 	if contact > 0.0 and invuln <= 0.0 and shield_t <= 0.0 and _barrier_blocks(contact_i):
 		invuln = float(db.progression.get("invulnerability", 0.4))
 		contact = 0.0
@@ -1545,6 +1687,10 @@ func spawn_zone(w: Weapon, mode: int, pos: Vector2, radius: float, life: float) 
 	z.r_now = radius
 	z.damage = w.damage(self)
 	z.kb = w.g("knockback")
+	# estadística "duration": lo que se queda en el suelo dura más (no los
+	# golpes del cielo ni los anillos, que son instantes; ni los aliados, fijos)
+	if mode != Z_STRIKE and mode != Z_NOVA and mode != Z_PET:
+		life *= float(stats["duration"])
 	z.life = life
 	z.life0 = maxf(0.01, life)
 	z.t = 0.0
@@ -1821,6 +1967,39 @@ func collect_pickup(id: String) -> void:
 		"chest":
 			pending_chests += 1
 			chest_opened.emit()
+		"buff":
+			var found := false
+			for b in buffs:
+				if str(b["id"]) == id:
+					b["t"] = float(p.get("duration", 10))
+					found = true
+			if not found:
+				buffs.append({"id": id, "stat": str(p["stat"]), "mult": float(p.get("mult", 1.0)),
+					"add": float(p.get("add", 0.0)), "t": float(p.get("duration", 10))})
+				_recompute_stats()
+		"stat":
+			var k := str(p["stat"])
+			var before := float(stats["max_hp"])
+			bonus_stats[k] = float(bonus_stats.get(k, 0.0)) + float(p.get("add", 0.0))
+			_recompute_stats()
+			hp = minf(float(stats["max_hp"]), hp + maxf(0.0, float(stats["max_hp"]) - before))
+		"blast":
+			var r := float(p.get("radius", 120)) * float(stats["area"])
+			var dmg := float(p.get("damage", 100)) * might_now()
+			for e in enemies_in_circle(ppos, r):
+				if type_breakable[e_type[e]] == 0:
+					damage_enemy(e, dmg, "", (e_pos[e] - ppos).normalized() * 220.0)
+			add_fx(FX_BOOM, PackedVector2Array([ppos, Vector2(r, 0)]), 0.4)
+			flash_t = maxf(flash_t, 0.15)
+		"repel":
+			repel_t = maxf(repel_t, float(p.get("duration", 8)))
+			repel_r = float(p.get("radius", 64))
+		"rain":
+			var n := int(p.get("count", 20))
+			var rad := float(p.get("radius", 150))
+			for k in n:
+				var a := TAU * k / maxf(1.0, n) + rng.randf_range(-0.2, 0.2)
+				drop_gem(ppos + Vector2.RIGHT.rotated(a) * rng.randf_range(rad * 0.35, rad), int(p.get("value", 1)), 0)
 	if p.has("announce"):
 		announced.emit(str(p["announce"]))
 	picked.emit(id)
@@ -1855,10 +2034,10 @@ func open_chest() -> Dictionary:
 	var rolls: Array = cfg.get("rolls", [])
 	var total := 0.0
 	for r in rolls:
-		total += float(r.get("weight", 1))
+		total += _roll_weight(r)
 	var pick := rng.randf() * total
 	for r in rolls:
-		pick -= float(r.get("weight", 1))
+		pick -= _roll_weight(r)
 		if pick <= 0.0:
 			n = int(r.get("count", 1))
 			break
@@ -1872,7 +2051,7 @@ func open_chest() -> Dictionary:
 		var pool := _owned_upgrades()
 		if pool.is_empty():
 			break
-		var c: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+		var c: Dictionary = _weighted_pick(pool)
 		if c["type"] == "weapon":
 			add_weapon(str(c["id"]))
 		else:
@@ -1887,6 +2066,24 @@ func open_chest() -> Dictionary:
 					"icon": str(p["sprite"]), "level": 0})
 	check_ultra()
 	return {"count": n, "items": items}
+
+
+## Con suerte, las urnas de 3 y 5 mejoras salen más (su peso x suerte).
+func _roll_weight(r: Dictionary) -> float:
+	return float(r.get("weight", 1)) * (float(stats["luck"]) if int(r.get("count", 1)) > 1 else 1.0)
+
+
+## Una mejora de la lista, con más peso lo que encaja con el personaje (afinidad).
+func _weighted_pick(pool: Array) -> Dictionary:
+	var total := 0.0
+	for c in pool:
+		total += affinity("weapons" if c["type"] == "weapon" else "passives", str(c["id"]))
+	var r := rng.randf() * total
+	for c in pool:
+		r -= affinity("weapons" if c["type"] == "weapon" else "passives", str(c["id"]))
+		if r <= 0.0:
+			return c
+	return pool[pool.size() - 1]
 
 
 ## Mejoras posibles de armas y pasivas que ya llevas (sin las que están al máximo).

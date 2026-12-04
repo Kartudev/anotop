@@ -501,6 +501,19 @@ func _draw_player() -> void:
 			mod = Color(1.5, 1.3, 0.6)
 	elif w.invuln > 0.0 and int(w.time * 20.0) % 2 == 0:
 		mod = Color(1, 1, 1, 0.5)
+	elif w.fury_now > 0.0:
+		# indignación: se pone rojo según lo acumulado
+		var f := clampf(w.fury_now / maxf(0.01, float(w.stats["fury"])), 0.0, 1.0)
+		mod = Color(1.0 + 0.4 * f, 1.0 - 0.35 * f, 1.0 - 0.35 * f)
+	if w.repel_t > 0.0:
+		# cordón sanitario: cinta a rayas rojas y blancas girando (parpadea al final)
+		if w.repel_t > 1.5 or int(w.time * 8.0) % 2 == 0:
+			var rr := w.repel_r * float(w.stats["area"])
+			var segs := 24
+			var rot := w.time * 0.8
+			for k in segs:
+				var a0 := rot + TAU * k / segs
+				draw_arc(p, rr, a0, a0 + TAU / segs, 3, Color("d03040") if k % 2 == 0 else Color("f0f0e8"), 2.0)
 	draw_texture_rect_region(_player_tex, dst, Rect2(frame * fw, 0, fw, fh), mod)
 	# barra de vida bajo los pies
 	var ratio := clampf(w.hp / float(w.stats["max_hp"]), 0.0, 1.0)

@@ -61,7 +61,10 @@ const MECHANIC_FLAGS := {
 const ANY_FLAGS := ["kill_bonus"]
 
 ## Efectos de los objetos del mapa (data/pickups). Ver data/README.md.
-const PICKUP_EFFECTS := ["heal", "votes", "level", "magnet", "nuke", "freeze", "invuln", "chest"]
+const PICKUP_EFFECTS := ["heal", "votes", "level", "magnet", "nuke", "freeze", "invuln", "chest",
+	"buff", "stat", "blast", "repel", "rain"]
+## Grupos de "affinity" de un personaje (sinergias: pesos de aparición).
+const AFFINITY_GROUPS := ["weapons", "passives", "pickups"]
 
 var stats: Dictionary = {}
 var progression: Dictionary = {}
@@ -274,6 +277,7 @@ func _validate() -> void:
 		for s in c.get("stats", {}):
 			if not stats.has(s):
 				errors.append("%s: estadística desconocida '%s'" % [where, s])
+		_validate_affinity(id, c)
 		_check_res(where, str(c.get("portrait", "")))
 		_check_res(where, str(c.get("sprite", "")))
 	for id in weapons:
@@ -441,6 +445,32 @@ func _check_curve(c, where: String) -> void:
 		last = float(p[0])
 
 
+## "affinity": {"weapons"|"passives"|"pickups": {id: multiplicador > 0}}. Las
+## armas nombradas deben poder salirle (comunes o suyas, no fusiones ni ultras).
+func _validate_affinity(id: String, c: Dictionary) -> void:
+	var where := "personaje %s affinity" % id
+	var aff = c.get("affinity", {})
+	if not aff is Dictionary:
+		errors.append("%s: debe ser un objeto" % where)
+		return
+	for g in aff:
+		if not g in AFFINITY_GROUPS:
+			errors.append("%s: grupo desconocido '%s' (vale %s)" % [where, g, AFFINITY_GROUPS])
+			continue
+		var src: Dictionary = {"weapons": weapons, "passives": passives, "pickups": pickups}[g]
+		for k in aff[g]:
+			if not src.has(k):
+				errors.append("%s.%s: '%s' no existe" % [where, g, k])
+			elif float(aff[g][k]) <= 0.0:
+				errors.append("%s.%s: el multiplicador de '%s' debe ser > 0" % [where, g, k])
+			elif g == "weapons":
+				var w: Dictionary = weapons[k]
+				if w.get("evolved", false) or w.get("ultra", false):
+					errors.append("%s.weapons: '%s' es una fusión o ultra (nunca sale como arma nueva)" % [where, k])
+				elif str(w.get("owner", "")) not in ["", id]:
+					errors.append("%s.weapons: '%s' es de otro personaje" % [where, k])
+
+
 func _validate_pickups() -> void:
 	for id in pickups:
 		var p: Dictionary = pickups[id]
@@ -456,6 +486,21 @@ func _validate_pickups() -> void:
 			errors.append("%s: '%s' necesita 'duration' > 0" % [where, eff])
 		if eff == "votes" and float(p.get("amount", 0)) <= 0 and float(p.get("pct_next", 0)) <= 0:
 			errors.append("%s: 'votes' necesita 'amount' o 'pct_next'" % where)
+		if eff in ["buff", "repel"] and float(p.get("duration", 0)) <= 0:
+			errors.append("%s: '%s' necesita 'duration' > 0" % [where, eff])
+		if eff in ["buff", "stat"]:
+			if not stats.has(str(p.get("stat", ""))):
+				errors.append("%s: '%s' necesita 'stat' (una de stats.json)" % [where, eff])
+			if not p.has("mult") and not p.has("add"):
+				errors.append("%s: '%s' necesita 'mult' o 'add'" % [where, eff])
+			if eff == "stat" and p.has("mult"):
+				errors.append("%s: 'stat' solo admite 'add'" % where)
+		if eff in ["blast", "repel", "rain"] and float(p.get("radius", 0)) <= 0:
+			errors.append("%s: '%s' necesita 'radius' > 0" % [where, eff])
+		if eff == "blast" and float(p.get("damage", 0)) <= 0:
+			errors.append("%s: 'blast' necesita 'damage' > 0" % where)
+		if eff == "rain" and (int(p.get("count", 0)) <= 0 or int(p.get("value", 0)) <= 0):
+			errors.append("%s: 'rain' necesita 'count' y 'value' > 0" % where)
 	for d in progression.get("kill_drops", []):
 		_check_pickup("progression.json kill_drops", str(d.get("pickup", "")))
 	for id in progression.get("elite", {}).get("drops", {}):
