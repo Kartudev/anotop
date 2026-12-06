@@ -34,6 +34,7 @@ ruido). Propiedad del proyecto.
 | `anuncio.ogg` | Anuncio en pantalla (hordas, ultra fusión…) |
 | `jefe.ogg` | Aparece un jefe |
 | `derrota.ogg` | El candidato cae |
+| `reroll.ogg` | Re-roll en la subida de nivel o el arma inicial |
 
 ## Efectos de interfaz: Kenney «Interface Sounds» (`sfx/ui_*.ogg`)
 

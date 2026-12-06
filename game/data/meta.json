@@ -1,5 +1,5 @@
 {
-  "_doc": "Meta-progresión (fuera de partida). Ver data/README.md, «Meta-progresión». currency: la moneda (comisiones) que sueltan los jefes. Mejoras permanentes (tienda del menú): cada compra suma 'bonus' (fracción) a su estadística, multiplicando el valor del personaje con sus pasivas (invert: true divide, para la recarga); el precio de la compra n (desde 0) es price_base * price_factor^n; max_level = compras como mucho. boss_spike: subida de dificultad por cada jefe tumbado (multiplica hp, damage, density y speed de lo que sale después; una fase puede llevar su propio boss_spike). modes: modos de partida que se desbloquean ganando mapas (unlock = id de la fase) y se eligen antes de jugar (ver data/README.md, «Modos de partida»).",
+  "_doc": "Meta-progresión (fuera de partida). Ver data/README.md, «Meta-progresión». currency: la moneda (comisiones) que sueltan los jefes. Mejoras permanentes (tienda del menú, agrupadas por 'group' de 'groups'): cada compra suma 'bonus' (fracción) a su estadística, multiplicando el valor del personaje con sus pasivas (invert: true divide, para la recarga); con 'add', cada compra suma esa cantidad fija (estadísticas que no son porcentaje: blindaje, regeneración, proyectiles...); 'effect': 'rerolls' (sin 'stat') da 'add' re-rolls por partida más (base en progression.rerolls); 'icon' opcional (si no, el de la estadística); el precio de la compra n (desde 0) es price_base * price_factor^n; max_level = compras como mucho. boss_spike: subida de dificultad por cada jefe tumbado (multiplica hp, damage, density y speed de lo que sale después; una fase puede llevar su propio boss_spike). modes: modos de partida que se desbloquean ganando mapas (unlock = id de la fase) y se eligen antes de jugar (ver data/README.md, «Modos de partida»).",
   "currency": {
     "name": "Comisiones",
     "singular": "comisión",
@@ -8,16 +8,29 @@
   "price_base": 1,
   "price_factor": 2,
   "bonus": 0.05,
+  "groups": [
+    {"id": "aguante",  "name": "Aguante",   "description": "Vida, curación y blindaje: para seguir en el escaño."},
+    {"id": "ofensiva", "name": "Ofensiva",  "description": "Todo lo que hace que tus armas peguen más, antes y más lejos."},
+    {"id": "campana",  "name": "Campaña",   "description": "Moverse, recoger votos, la suerte y el recuento."}
+  ],
   "upgrades": [
-    {"id": "vida",        "stat": "max_hp",     "name": "Escaño blindado",      "description": "+5 % de vida máxima por compra."},
-    {"id": "dano",        "stat": "might",      "name": "Argumentario afilado", "description": "+5 % de daño de todas tus armas por compra."},
-    {"id": "cadencia",    "stat": "cooldown",   "name": "Agenda exprés",        "description": "Las armas recargan un 5 % más rápido por compra.", "invert": true},
-    {"id": "area",        "stat": "area",       "name": "Mitin multitudinario", "description": "+5 % de área (proyectiles, auras, órbitas) por compra."},
-    {"id": "velocidad",   "stat": "move_speed", "name": "Coche oficial",        "description": "+5 % de velocidad de movimiento por compra."},
-    {"id": "recogida",    "stat": "pickup",     "name": "Red clientelar",       "description": "+5 % de radio para atraer papeletas por compra."},
-    {"id": "votos",       "stat": "growth",     "name": "Cocina demoscópica",   "description": "+5 % de votos (experiencia) por compra."},
-    {"id": "suerte",      "stat": "luck",       "name": "Enchufe",              "description": "+5 % de suerte por compra: caen más objetos y las urnas dan más mejoras."},
-    {"id": "regeneracion", "stat": "recovery",  "name": "Tila institucional",   "description": "+5 % a toda curación (cafés, tortillas, regeneración) por compra."}
+    {"id": "vida",        "group": "aguante",  "stat": "max_hp",     "name": "Escaño blindado",      "description": "+5 % de vida máxima por compra."},
+    {"id": "regeneracion", "group": "aguante", "stat": "recovery",   "name": "Tila institucional",   "description": "+5 % a toda curación (cafés, tortillas, regeneración) por compra."},
+    {"id": "dietas",      "group": "aguante",  "stat": "regen",      "name": "Dietas de desplazamiento", "add": 0.1, "max_level": 5, "description": "+0,1 de vida por segundo por compra."},
+    {"id": "blindaje",    "group": "aguante",  "stat": "armor",      "name": "Seguridad privada",    "add": 1, "max_level": 2, "description": "+1 de blindaje por compra: resta 1 al daño de cada golpe."},
+    {"id": "resurreccion", "group": "aguante", "stat": "revival",    "name": "Cementerio de elefantes", "add": 1, "max_level": 1, "description": "Te levantas una vez más al caer (una sola compra)."},
+    {"id": "dano",        "group": "ofensiva", "stat": "might",      "name": "Argumentario afilado", "description": "+5 % de daño de todas tus armas por compra."},
+    {"id": "cadencia",    "group": "ofensiva", "stat": "cooldown",   "name": "Agenda exprés",        "description": "Las armas recargan un 5 % más rápido por compra.", "invert": true},
+    {"id": "area",        "group": "ofensiva", "stat": "area",       "name": "Mitin multitudinario", "description": "+5 % de área (proyectiles, auras, órbitas) por compra."},
+    {"id": "duracion",    "group": "ofensiva", "stat": "duration",   "name": "Prórroga presupuestaria", "description": "+5 % de duración (charcos, minas, órbitas, láseres…) por compra."},
+    {"id": "cantidad",    "group": "ofensiva", "stat": "amount",     "name": "Cargos de confianza",  "add": 1, "max_level": 1, "description": "+1 proyectil en cada disparo de todas tus armas (una sola compra)."},
+    {"id": "querella",    "group": "ofensiva", "stat": "thorns",     "name": "Bufete de cabecera",   "add": 2, "max_level": 4, "description": "+2 de querella por compra: daño que devuelves a quien te toca."},
+    {"id": "indignacion", "group": "ofensiva", "stat": "fury",       "name": "Tertulia de sobremesa", "add": 0.05, "description": "+5 % de indignación máxima por compra (contundencia que se acumula tumbando rivales)."},
+    {"id": "velocidad",   "group": "campana",  "stat": "move_speed", "name": "Coche oficial",        "description": "+5 % de velocidad de movimiento por compra."},
+    {"id": "recogida",    "group": "campana",  "stat": "pickup",     "name": "Red clientelar",       "description": "+5 % de radio para atraer papeletas por compra."},
+    {"id": "votos",       "group": "campana",  "stat": "growth",     "name": "Cocina demoscópica",   "description": "+5 % de votos (experiencia) por compra."},
+    {"id": "suerte",      "group": "campana",  "stat": "luck",       "name": "Enchufe",              "description": "+5 % de suerte por compra: caen más objetos y las urnas dan más mejoras."},
+    {"id": "recuento",    "group": "campana",  "effect": "rerolls",  "name": "Recuento de votos",    "add": 1, "max_level": 5, "icon": "res://assets/icons/reroll.png", "description": "+1 re-roll por partida por compra: vuelve a sortear las mejoras al subir de nivel o el arma inicial."}
   ],
   "max_level": 8,
   "modes": {

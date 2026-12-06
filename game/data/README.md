@@ -10,14 +10,14 @@ Todo el contenido vive aquí, en JSON. **Para añadir contenido no hace falta to
 | Archivo / carpeta | Qué es |
 |---|---|
 | `stats.json` | Estadísticas del jugador: nombre, icono, valor por defecto, formato. |
-| `progression.json` | Curva de nivel, número de mejoras ofrecidas, huecos de armas/pasivas, papeletas, café. |
+| `progression.json` | Curva de nivel, número de mejoras ofrecidas, re-rolls por partida, huecos de armas/pasivas, papeletas, café. |
 | `characters/` | Personajes jugables. |
 | `weapons/` | Armas. |
 | `passives/` | Mejoras pasivas. |
 | `enemies/` | Enemigos. |
 | `stages/` | Fases (mapas): suelo, decorado, rompibles, oleadas, eventos, hordas, enjambres y escalado. |
 | `pickups/` | Objetos del mapa: café, tortilla, folleto, moción, urna, comisión... |
-| `meta.json` | Meta-progresión: moneda (comisiones), mejoras permanentes de la tienda y subida de dificultad tras cada jefe. |
+| `meta.json` | Meta-progresión: moneda (comisiones), mejoras permanentes de la tienda (por grupos, una por estadística y los re-rolls) y subida de dificultad tras cada jefe. |
 | `achievements.json` | Logros: categorías, plantillas (uno por arma, candidato y mapa) y lista; cada uno da 1 comisión una vez. El de cada arma abre su limit break. |
 | `changelog.json` | Notas de parche del menú principal y **versión del juego** (no es contenido: no lo valida `GameData`, sino `Changelog`). |
 | `contributors.json` | Contribuidores del repositorio para *Menú → Contribuir* (lo regenera el CI; lo lee `Contributors`). |
@@ -327,7 +327,7 @@ Los eventos (`events`) siguen saliendo aparte, a su hora. Para ver el efecto de 
 
 ## Progresión (`progression.json`)
 
-Votos para pasar del nivel L al siguiente: `xp_first + xp_step·(L−1) + xp_quad·(L−1)²`. `choices` = mejoras ofrecidas; `start_choices` = arma inicial a elegir al empezar la partida: `own` armas específicas del candidato (2) y `common` comunes (1), **al azar en cada partida** (con la semilla de la partida: misma semilla, mismas opciones), sin fusiones ni ultra; se elige en la misma ventana que la subida de nivel, con su ficha (nombre, descripción, stats y fusiones); `owned_weight` = cuánto más probable es que te ofrezca mejorar algo que ya tienes frente a algo nuevo (1 = igual); `weapon_weight` = cuánto más salen las armas que las pasivas (se multiplica con el anterior; 2 para que dé tiempo a completar el arsenal y llegar a la ultra); `common_weight` = multiplica el peso de un arma común cuando se ofrece nueva (menos de 1: salen menos que las específicas; subir de nivel una común que ya llevas pesa igual que cualquier otra); `max_weapons`/`max_passives` = huecos; `max_gems` = papeletas en el suelo; pasado el tope, la papeleta más lejana fuera de pantalla (más de 400 px) se recicla donde cae el enemigo sumando los votos nuevos, y si todas están en pantalla se suman a la más cercana; `gem_tiers` = sprite según valor; `fallback_rewards` = qué se ofrece cuando ya no queda nada por mejorar (`heal` o `votes`).
+Votos para pasar del nivel L al siguiente: `xp_first + xp_step·(L−1) + xp_quad·(L−1)²`. `choices` = mejoras ofrecidas; `rerolls` = re-rolls con los que empieza cada partida (3; la tienda suma más, ver [Meta-progresión](#meta-progresión-metajson)): el botón «Re-roll» de la subida de nivel (tecla R, botón Y del mando, clic o toque) gasta uno y vuelve a sortear las opciones con las mismas reglas de siempre (huecos, máximos, limit break con su logro, fusiones), dejando al final lo que ya se ofrecía (solo repite si no hay bastante nuevo; las fusiones y la ultra salen siempre que estén); también sirve en la elección del arma inicial (otras 2 propias + 1 común). Las urnas no tienen re-roll: aplican sus mejoras solas, no hay nada que elegir. Con solo recompensas de consolación el botón se apaga (no gasta). Los bots de balance no los usan; `start_choices` = arma inicial a elegir al empezar la partida: `own` armas específicas del candidato (2) y `common` comunes (1), **al azar en cada partida** (con la semilla de la partida: misma semilla, mismas opciones), sin fusiones ni ultra; se elige en la misma ventana que la subida de nivel, con su ficha (nombre, descripción, stats y fusiones); `owned_weight` = cuánto más probable es que te ofrezca mejorar algo que ya tienes frente a algo nuevo (1 = igual); `weapon_weight` = cuánto más salen las armas que las pasivas (se multiplica con el anterior; 2 para que dé tiempo a completar el arsenal y llegar a la ultra); `common_weight` = multiplica el peso de un arma común cuando se ofrece nueva (menos de 1: salen menos que las específicas; subir de nivel una común que ya llevas pesa igual que cualquier otra); `max_weapons`/`max_passives` = huecos; `max_gems` = papeletas en el suelo; pasado el tope, la papeleta más lejana fuera de pantalla (más de 400 px) se recicla donde cae el enemigo sumando los votos nuevos, y si todas están en pantalla se suman a la más cercana; `gem_tiers` = sprite según valor; `fallback_rewards` = qué se ofrece cuando ya no queda nada por mejorar (`heal` o `votes`).
 
 Objetos del mapa:
 
@@ -396,16 +396,45 @@ Lo que se conserva entre partidas (lo guarda el autoload `Meta` en `user://progr
   "price_factor": 2,
   "bonus": 0.05,
   "max_level": 8,
+  "groups": [{"id": "aguante", "name": "Aguante", "description": "..."}],
   "upgrades": [
-    {"id": "vida", "stat": "max_hp", "name": "Escaño blindado", "description": "+5 % de vida máxima por compra."},
-    {"id": "cadencia", "stat": "cooldown", "name": "Agenda exprés", "description": "...", "invert": true}
+    {"id": "vida", "group": "aguante", "stat": "max_hp", "name": "Escaño blindado", "description": "+5 % de vida máxima por compra."},
+    {"id": "cadencia", "group": "ofensiva", "stat": "cooldown", "name": "Agenda exprés", "description": "...", "invert": true},
+    {"id": "blindaje", "group": "aguante", "stat": "armor", "add": 1, "max_level": 2, "name": "Seguridad privada", "description": "..."},
+    {"id": "recuento", "group": "campana", "effect": "rerolls", "add": 1, "max_level": 5, "icon": "res://assets/icons/reroll.png", "name": "Recuento de votos", "description": "..."}
   ],
   "boss_spike": {"hp": 1.5, "damage": 1.25, "density": 1.2, "speed": 1.03, "announce": ["¡Se tensa la legislatura!"]}
 }
 ```
 
 - **Comisiones**: cada jefe suelta una saca con `stage.boss_commissions` (1, 4, 16 según el mapa). Hay que recogerla; al acabar la partida (ganes, pierdas o abandones) lo recogido se suma a la cartera. Al ganar, lo que quede en el suelo se recoge solo.
-- **Mejoras permanentes** (`upgrades`, tienda del menú): cada compra suma `bonus` (0,05 = +5 %) a su estadística `stat`, multiplicando el valor del personaje ya con sus pasivas: con `n` compras, `valor × (1 + 0,05·n)` (al máximo, 8 compras, +40 %); con `"invert": true` divide (la recarga: `÷ (1 + 0,05·n)`, dispara un 5 % más a menudo por compra). Las 9 son porcentajes: ninguna suma unidades sueltas (+1 disparo, +1 hueco...), así que todas bajan igual. Hasta la v0.11 daban +25 % por compra; se bajó a +5 % para que la tienda empuje poco y el progreso venga sobre todo de jugar mejor (y de los logros). La compra `n` (desde 0) cuesta `price_base × price_factor^n` = 1, 2, 4, 8...; como mucho `max_level` compras (la mejora puede llevar su propio `max_level`). Se puede **reembolsar todo** (devuelve lo gastado). Hay 9: vida, daño, recarga, área, velocidad, alcance de votos, votos (experiencia), suerte y recuperación.
+- **Mejoras permanentes** (`upgrades`, tienda del menú): hay una por cada estadística del candidato (`stats.json`) y una de re-rolls; 17 en total. Tres formas:
+  - **Porcentaje** (lo normal): cada compra suma `bonus` (0,05 = +5 %) a su estadística `stat`, multiplicando el valor del personaje ya con sus pasivas: con `n` compras, `valor × (1 + 0,05·n)` (al máximo, 8 compras, +40 %); con `"invert": true` divide (la recarga: `÷ (1 + 0,05·n)`, dispara un 5 % más a menudo por compra). Hasta la v0.11 daban +25 % por compra; se bajó a +5 % para que la tienda empuje poco y el progreso venga sobre todo de jugar mejor (y de los logros).
+  - **Suma** (`"add"`): para las estadísticas que no son un multiplicador (empiezan en 0 o cuentan unidades), cada compra suma esa cantidad fija, con un tope propio (`max_level`) para que no se dispare: es el «equivalente razonable» a +5 %, más o menos la mitad de lo que da un nivel de la pasiva que sube lo mismo.
+  - **Efecto** (`"effect": "rerolls"`, sin `stat`): no toca estadísticas; cada compra da `add` re-rolls por partida más (sobre `progression.rerolls`).
+  - Cada mejora va en un grupo (`group`, uno de `groups`: id, nombre y descripción), que la tienda enseña como sección con su título; `icon` opcional (si no, el de su estadística). La compra `n` (desde 0) cuesta `price_base × price_factor^n` = 1, 2, 4, 8...; como mucho `max_level` compras (la de la mejora o la general). Se puede **reembolsar todo** (devuelve lo gastado). Al leer las compras (`GameData.meta_level`), cada una se cuenta como mucho hasta su tope: un guardado viejo o de la nube con más compras de la cuenta no da más efecto ni hace que lo gastado (`meta_spent`) se dispare.
+
+  | Grupo | Mejora | Estadística | Por compra | Máx. |
+  |---|---|---|---|---|
+  | Aguante | Escaño blindado | Vida máxima | +5 % | 8 |
+  | Aguante | Tila institucional | Recuperación | +5 % | 8 |
+  | Aguante | Dietas de desplazamiento | Regeneración | +0,1 vida/s | 5 |
+  | Aguante | Seguridad privada | Blindaje | +1 | 2 |
+  | Aguante | Cementerio de elefantes | Resurrección | +1 | 1 |
+  | Ofensiva | Argumentario afilado | Contundencia | +5 % | 8 |
+  | Ofensiva | Agenda exprés | Recarga | ÷1,05 | 8 |
+  | Ofensiva | Mitin multitudinario | Área | +5 % | 8 |
+  | Ofensiva | Prórroga presupuestaria | Duración | +5 % | 8 |
+  | Ofensiva | Cargos de confianza | Cantidad (proyectiles) | +1 | 1 |
+  | Ofensiva | Bufete de cabecera | Querella | +2 | 4 |
+  | Ofensiva | Tertulia de sobremesa | Indignación | +5 % (suma: empieza en 0) | 8 |
+  | Campaña | Coche oficial | Velocidad | +5 % | 8 |
+  | Campaña | Red clientelar | Alcance de votos | +5 % | 8 |
+  | Campaña | Cocina demoscópica | Crecimiento (votos) | +5 % | 8 |
+  | Campaña | Enchufe | Suerte | +5 % | 8 |
+  | Campaña | Recuento de votos | Re-rolls por partida | +1 | 5 |
+
+  Por qué esas sumas: blindaje +1 (la pasiva da +1 por nivel y hay rivales que pegan 2-4: dos compras ya se notan mucho); regeneración +0,1/s (la pasiva da 0,25); cantidad y resurrección son saltos enteros que no se pueden partir, así que una sola compra (en *Vampire Survivors* son de las más caras; aquí cuestan 1 como todas, pero no se repiten); querella +2 (la pasiva da 4); indignación empieza en 0, así que +5 % se suma en vez de multiplicar. Estadísticas que el código no tiene (velocidad de proyectil, codicia de comisiones...) no llevan mejora: no hay nada que subir.
 - **Subida tras jefe** (`boss_spike`): cada jefe tumbado multiplica la vida (`hp`), el daño (`damage`), la densidad (`density`: cuántos salen y caben) y la velocidad (`speed`) de lo que sale **después**; se acumula (con 3 jefes, `hp^3`). Se anuncia con `announce` (en rueda). Una fase puede llevar su propio `boss_spike`.
 - **Mapas**: el 2 se abre ganando el 1 y el 3 ganando el 2 (`stage.unlock`); cada uno empieza con el doble de vida de enemigos que el anterior (`enemy_hp_mult`) y sus jefes sueltan 4 veces más comisiones (`boss_commissions`).
 

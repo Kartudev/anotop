@@ -1,9 +1,10 @@
 {
-  "_doc": "Curva de nivel: votos para pasar del nivel L al L+1 = xp_first + xp_step*(L-1) + xp_quad*(L-1)^2.",
+  "_doc": "Curva de nivel: votos para pasar del nivel L al L+1 = xp_first + xp_step*(L-1) + xp_quad*(L-1)^2. choices: opciones al subir de nivel. rerolls: re-rolls con los que empieza cada partida (vuelven a sortear la subida de nivel o el arma inicial; la tienda suma más).",
   "xp_first": 5,
   "xp_step": 7,
   "xp_quad": 0.6,
   "choices": 3,
+  "rerolls": 3,
   "start_choices": {"own": 2, "common": 1},
   "owned_weight": 4,
   "weapon_weight": 2,

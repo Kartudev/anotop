@@ -174,13 +174,10 @@ func reward() -> int:
 
 
 ## Comisiones gastadas en unas mejoras (mismo cálculo que Meta.spent()).
+## Cada mejora cuenta hasta su tope (GameData.meta_level): un guardado remoto
+## con compras disparatadas no hace bucles enormes ni desborda el precio.
 func spent(levels: Dictionary) -> int:
-	var db := _db()
-	var n := 0
-	for id in levels:
-		for l in int(levels[id]):
-			n += db.meta_price(l)
-	return n
+	return _db().meta_spent(levels)
 
 
 ## Escribe la fusión en local (y recarga Meta y Settings si ha cambiado algo).

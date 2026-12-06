@@ -8,14 +8,19 @@ extends Control
 ## foco de teclado o mando, o tocando.
 ## Ratón: clic elige · Teclado/mando: arriba/abajo y aceptar, o 1/2/3 ·
 ## Táctil: el primer toque solo enseña la ficha; tocar otra vez la misma, elige.
+## Debajo, el botón «Re-roll» (R o el botón Y del mando; un toque basta) vuelve a
+## sortear las opciones mientras queden re-rolls en la partida (World.rerolls).
 
 signal chosen(choice: Dictionary)
+## Han pulsado «Re-roll» (y quedan): la pantalla de juego sortea y llama a reroll().
+signal reroll_requested
 
 const OPT_X := 20
 const OPT_W := 316
 const DETAIL_X := 348
 const DETAIL_W := 272
 const TOP := 92
+const REROLL_Y := 290
 
 ## Mundo de la partida (para la ficha: lo que llevas). Sin él la ficha sale
 ## igual, pero sin progreso de fusiones ni valores efectivos.
@@ -33,6 +38,7 @@ var _touch := false  # la última pulsación fue con el dedo
 var _ctx := {}
 var _start := false  # eligiendo el arma inicial
 var _lb_note: Label  # limit break en espera por falta del logro del arma
+var _reroll: Button
 
 
 func _ready() -> void:
@@ -66,8 +72,14 @@ func _ready() -> void:
 	# barra que se vea: la ficha de una fusión puede no caber (rueda o arrastrar)
 	_detail.get_v_scroll_bar().custom_minimum_size.x = 4
 	frame.add_child(_detail)
+	_reroll = UI.button("", _on_reroll, 0)
+	_reroll.position = Vector2(OPT_X, REROLL_Y)
+	_reroll.custom_minimum_size = Vector2(OPT_W, 20)
+	_reroll.size = _reroll.custom_minimum_size
+	_reroll.mouse_entered.connect(func(): if not _touch and visible and not _reroll.disabled: _reroll.grab_focus())
+	add_child(_reroll)
 	_lb_note = UI.fit_label("", OPT_W, 3, InfoCards.C_LIMIT)
-	_lb_note.position = Vector2(OPT_X, 300)
+	_lb_note.position = Vector2(OPT_X, REROLL_Y + 24)
 	add_child(_lb_note)
 	hide()
 
@@ -85,6 +97,21 @@ func open_start(choices: Array) -> void:
 	_fill(choices)
 
 
+## Opciones que se ven ahora.
+func current_choices() -> Array:
+	return _choices
+
+
+## Nuevas opciones tras un re-roll (mismo título y modo). El foco se queda en
+## «Re-roll» si estaba ahí y aún quedan, para poder encadenar.
+func reroll(choices: Array) -> void:
+	var keep := _reroll.has_focus()
+	_fill(choices)
+	_ready_t = 0.2
+	if keep and not _reroll.disabled:
+		_reroll.grab_focus.call_deferred()
+
+
 func _fill(choices: Array) -> void:
 	_choices = choices
 	_ctx = InfoText.build_context(w) if w else {}
@@ -100,6 +127,12 @@ func _fill(choices: Array) -> void:
 		_buttons.append(b)
 	_hint()
 	_lb_note.text = InfoText.limit_locked_note(w)
+	_refresh_reroll()
+	if not _buttons.is_empty():
+		var last := _buttons[_buttons.size() - 1]
+		last.focus_neighbor_bottom = _reroll.get_path() if not _reroll.disabled else NodePath()
+		_reroll.focus_neighbor_top = last.get_path()
+		_reroll.focus_neighbor_bottom = _reroll.get_path()
 	show()
 	# medio segundo sin aceptar: evita elegir sin querer mientras te movías
 	_ready_t = 0.35
@@ -124,6 +157,24 @@ func _inspect(i: int) -> void:
 	var db: GameData = w.db if w else Database.data
 	_detail.add_child(InfoCards.choice(db, _choices[i], _ctx, DETAIL_W - 2 * UI.S2 - 8))
 	_detail.scroll_vertical = 0
+
+
+## Re-rolls que quedan en el botón; apagado sin re-rolls o sin nada que sortear.
+func _refresh_reroll() -> void:
+	var left := w.rerolls if w else 0
+	var ok := w != null and (left > 0 if _start else w.can_reroll(_choices))
+	_reroll.text = "Re-roll (%d) · R / Y" % left if left > 0 else "Sin re-rolls"
+	_reroll.tooltip_text = "Vuelve a sortear las opciones (gasta 1). Cada partida empieza con %d; la tienda de favores da más («Recuento de votos»)." % int(w.db.progression.get("rerolls", 3)) if w else ""
+	_reroll.disabled = not ok
+	_reroll.focus_mode = Control.FOCUS_ALL if ok else Control.FOCUS_NONE
+	_reroll.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if ok else Control.CURSOR_ARROW
+
+
+func _on_reroll() -> void:
+	if not visible or _ready_t > 0.0 or _reroll.disabled:
+		return
+	_armed = -1
+	reroll_requested.emit()
 
 
 func _hint() -> void:
@@ -246,6 +297,10 @@ func _press(i: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
+		return
+	if event.is_action_pressed("reroll") and not event.is_echo():
+		_on_reroll()
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k: int = event.physical_keycode - KEY_1

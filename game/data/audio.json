@@ -27,6 +27,7 @@
     "anuncio": {"file": "res://assets/audio/sfx/anuncio.ogg", "volume_db": -9,  "pitch": 0.0,  "voices": 1, "cooldown": 0.5},
     "jefe":    {"file": "res://assets/audio/sfx/jefe.ogg",    "volume_db": -4,  "pitch": 0.0,  "voices": 1, "cooldown": 2.0},
     "derrota": {"file": "res://assets/audio/sfx/derrota.ogg", "volume_db": -6,  "pitch": 0.0,  "voices": 1, "cooldown": 1.0},
+    "reroll":  {"file": "res://assets/audio/sfx/reroll.ogg",  "volume_db": -8,  "pitch": 0.03, "voices": 1, "cooldown": 0.12, "group": "ui", "priority": 2},
     "ui_pulsar":    {"file": "res://assets/audio/sfx/ui_pulsar.ogg",    "volume_db": -6,  "pitch": 0.05, "voices": 2, "cooldown": 0.04, "group": "ui", "priority": 1},
     "ui_foco":      {"file": "res://assets/audio/sfx/ui_foco.ogg",      "volume_db": -14, "pitch": 0.05, "voices": 2, "cooldown": 0.05, "group": "ui", "priority": 0},
     "ui_abrir":     {"file": "res://assets/audio/sfx/ui_abrir.ogg",     "volume_db": -8,  "pitch": 0.0,  "voices": 1, "cooldown": 0.1,  "group": "ui", "priority": 2},

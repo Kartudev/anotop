@@ -68,6 +68,8 @@ const PICKUP_EFFECTS := ["heal", "votes", "level", "magnet", "nuke", "freeze", "
 	"buff", "stat", "blast", "repel", "rain", "commission"]
 ## Grupos de "affinity" de un personaje (sinergias: pesos de aparición).
 const AFFINITY_GROUPS := ["weapons", "passives", "pickups"]
+## Efectos de la tienda que no son una estadística (meta.upgrades[].effect).
+const META_EFFECTS := ["rerolls"]
 ## Claves de la subida de dificultad tras cada jefe (meta.boss_spike o la de la fase).
 const SPIKE_KEYS := ["hp", "damage", "density", "speed"]
 
@@ -240,10 +242,30 @@ func meta_max_level(id: String) -> int:
 	return int(meta_upgrade(id).get("max_level", meta.get("max_level", 8)))
 
 
+## Compras que cuentan de la mejora `id` con `levels` (id -> compras): entre 0 y
+## su máximo. Un guardado viejo o manipulado (p. ej. de la nube) no puede pasar
+## del tope; una mejora que esta versión no conoce cuenta con meta.max_level.
+func meta_level(id: String, levels: Dictionary) -> int:
+	var v: Variant = levels.get(id, 0)
+	if not (v is int or v is float):
+		return 0
+	return clampi(int(v), 0, meta_max_level(id))
+
+
 ## Precio de la siguiente compra de una mejora que ya tiene `level` compras:
 ## price_base * price_factor^level (1, 2, 4, 8...).
 func meta_price(level: int) -> int:
 	return int(meta.get("price_base", 1)) * int(pow(float(meta.get("price_factor", 2)), level))
+
+
+## Comisiones gastadas en `levels` (id -> compras), cada mejora hasta su tope:
+## lo que devolvería reembolsarlo todo (Meta.spent, CloudSave.spent).
+func meta_spent(levels: Dictionary) -> int:
+	var n := 0
+	for id in levels:
+		for l in meta_level(str(id), levels):
+			n += meta_price(l)
+	return n
 
 
 ## Multiplicador de una mejora con `level` compras: 1 + bonus * level (+5 % por compra).
@@ -251,27 +273,79 @@ func meta_mult(level: int) -> float:
 	return 1.0 + float(meta.get("bonus", 0.05)) * maxi(0, level)
 
 
-## Factor total de la tienda sobre la estadística `stat` (1 sin compras; <1 en la recarga).
+## Lo que suma una mejora "add" con `level` compras (0 si es de porcentaje).
+func meta_add(u: Dictionary, level: int) -> float:
+	return float(u.get("add", 0.0)) * maxi(0, level)
+
+
+## Factor total de la tienda sobre la estadística `stat` (1 sin compras; <1 en la
+## recarga). Las mejoras "add" no multiplican: no cuentan aquí (ver meta_bonus).
 func meta_factor(stat: String, levels: Dictionary) -> float:
 	var f := 1.0
 	for u in meta_upgrades():
-		var lv := int(levels.get(str(u["id"]), 0))
-		if lv > 0 and str(u["stat"]) == stat:
+		var lv := meta_level(str(u["id"]), levels)
+		if lv > 0 and str(u.get("stat", "")) == stat and not u.has("add"):
 			f = f / meta_mult(lv) if u.get("invert", false) else f * meta_mult(lv)
 	return f
 
 
 ## Aplica a `stats` las mejoras permanentes compradas (`levels`: id -> compras).
-## Multiplica la estadística (o la divide si "invert", p. ej. la recarga).
+## Multiplica la estadística (o la divide si "invert", p. ej. la recarga); las
+## de "add" le suman una cantidad fija por compra (blindaje +1, regeneración
+## +0,1...). Las de "effect" (re-rolls) no tocan estadísticas.
 func apply_meta(stats_in: Dictionary, levels: Dictionary) -> Dictionary:
 	for u in meta_upgrades():
-		var lv := int(levels.get(str(u["id"]), 0))
-		var k := str(u["stat"])
+		var lv := meta_level(str(u["id"]), levels)
+		var k := str(u.get("stat", ""))
 		if lv <= 0 or not stats_in.has(k):
+			continue
+		if u.has("add"):
+			stats_in[k] = float(stats_in[k]) + meta_add(u, lv)
 			continue
 		var m := meta_mult(lv)
 		stats_in[k] = float(stats_in[k]) / m if u.get("invert", false) else float(stats_in[k]) * m
 	return stats_in
+
+
+## Re-rolls con los que empieza una partida: progression.rerolls más lo que
+## den las mejoras de "effect": "rerolls" compradas.
+func meta_rerolls(levels: Dictionary) -> int:
+	var n := int(progression.get("rerolls", 3))
+	for u in meta_upgrades():
+		if str(u.get("effect", "")) == "rerolls":
+			n += int(meta_add(u, meta_level(str(u["id"]), levels)))
+	return maxi(0, n)
+
+
+## Grupos de la tienda (meta.groups), en orden: [{id, name, description}].
+func meta_groups() -> Array:
+	return meta.get("groups", [])
+
+
+## Mejoras del grupo `group_id`, en el orden de meta.upgrades.
+func meta_upgrades_in(group_id: String) -> Array:
+	return meta_upgrades().filter(func(u): return str(u.get("group", "")) == group_id)
+
+
+## Icono de una mejora: el suyo ("icon") o el de su estadística.
+func meta_icon(u: Dictionary) -> String:
+	if u.has("icon"):
+		return str(u["icon"])
+	return str(stats.get(str(u.get("stat", "")), {}).get("icon", ""))
+
+
+## Texto de lo que da una mejora con `lv` compras: "+20 %", "x1,25 más
+## rápido" (invert), "+2" (add, con el formato de su estadística) o "+2 re-rolls".
+func meta_effect_text(u: Dictionary, lv: int) -> String:
+	if str(u.get("effect", "")) == "rerolls":
+		var n := int(meta_add(u, lv))
+		return "+%d %s" % [n, "re-roll" if n == 1 else "re-rolls"]
+	if u.has("add"):
+		return format_stat(str(u["stat"]), meta_add(u, lv), true)
+	var m := meta_mult(lv)
+	if u.get("invert", false):
+		return "x%s más rápido" % ("%.2f" % m).rstrip("0").rstrip(".").replace(".", ",")
+	return "+%d %%" % int(round((m - 1.0) * 100.0))
 
 
 ## ¿Se puede jugar la fase? Sí si no pide nada ("unlock" vacío) o si ya se ha
@@ -684,12 +758,28 @@ func _validate_meta() -> void:
 	var seen := {}
 	for u in meta_upgrades():
 		var where := "meta.json mejora %s" % u.get("id", "?")
-		_need(u, ["id", "stat", "name", "description"], where)
+		_need(u, ["id", "name", "description"], where)
 		if seen.has(str(u.get("id", ""))):
 			errors.append("%s: id repetido" % where)
 		seen[str(u.get("id", ""))] = true
-		if not stats.has(str(u.get("stat", ""))):
+		if u.has("effect"):
+			if not str(u["effect"]) in META_EFFECTS:
+				errors.append("%s: effect desconocido '%s' (%s)" % [where, u["effect"], ", ".join(META_EFFECTS)])
+			if u.has("stat"):
+				errors.append("%s: lleva 'effect' y 'stat' a la vez" % where)
+			if float(u.get("add", 0)) <= 0.0:
+				errors.append("%s: un 'effect' necesita 'add' positivo" % where)
+		elif not stats.has(str(u.get("stat", ""))):
 			errors.append("%s: estadística desconocida '%s'" % [where, u.get("stat", "")])
+		if u.has("add") and float(u["add"]) <= 0.0:
+			errors.append("%s: 'add' debe ser positivo" % where)
+		if u.has("add") and u.get("invert", false):
+			errors.append("%s: 'add' e 'invert' no van juntos" % where)
+		var groups := meta_groups()
+		if not groups.is_empty() and not groups.any(func(g): return str(g.get("id", "")) == str(u.get("group", ""))):
+			errors.append("%s: grupo desconocido '%s'" % [where, u.get("group", "")])
+		if meta_icon(u) != "":
+			_check_res(where + " icon", meta_icon(u))
 		if meta_max_level(str(u.get("id", ""))) < 1:
 			errors.append("%s: max_level debe ser 1 o más" % where)
 	_check_spike(meta.get("boss_spike", {}), "meta.json boss_spike")

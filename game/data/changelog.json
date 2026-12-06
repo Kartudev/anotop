@@ -2,6 +2,19 @@
   "_comment": "Notas de parche del menú principal. La primera entrada sin \"pending\" es la versión del juego (única fuente de verdad). Más reciente arriba. Ver README.md, sección «Notas de parche».",
   "entries": [
     {
+      "version": "0.13.0",
+      "date": "2026-12-06",
+      "title": "Recuento de votos",
+      "notes": [
+        "¿No te gustan las mejoras que te ofrecen al subir de nivel? Pide un recuento: el botón «Re-roll» (tecla R o el botón Y del mando) las vuelve a sortear. Cada partida empiezas con 3, y también sirven para el arma inicial.",
+        "Nueva mejora en la tienda, «Recuento de votos»: +1 re-roll por partida en cada compra (hasta 5).",
+        "La tienda de favores ya tiene una mejora para cada estadística del candidato: regeneración, blindaje, resurrección, duración, proyectiles, querella e indignación se suman a las de siempre. 17 en total.",
+        "Las que no son porcentaje suben a saltos más pequeños y con tope: +1 de blindaje (hasta 2), +0,1 de vida por segundo, +1 proyectil o una resurrección (una sola compra cada una). Aquí no se regala nada.",
+        "La tienda se ordena en tres grupos (Aguante, Ofensiva y Campaña) y se desplaza con la rueda, arrastrando el dedo o con el teclado y el mando.",
+        "El guardado en la nube junta también las mejoras nuevas, y un guardado con compras imposibles ya no se cuela por encima del tope."
+      ]
+    },
+    {
       "version": "0.12.2",
       "date": "2026-12-04",
       "title": "Taquígrafos",

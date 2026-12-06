@@ -116,6 +116,11 @@ var pending_levels := 0
 ## las opciones de start_choices() hasta que se llame a pick_start().
 var choose_start := false
 var start_options: Array = []
+## Re-rolls que quedan en la partida (progression.rerolls + tienda, ver
+## GameData.meta_rerolls) y gastados. Vuelven a sortear las opciones de la
+## subida de nivel (reroll_choices) o del arma inicial (reroll_start).
+var rerolls := 0
+var rerolls_used := 0
 var weapons: Array[Weapon] = []
 var passives: Dictionary = {}  # id -> nivel
 var kills := 0
@@ -439,6 +444,7 @@ class Fx:
 func setup(data: GameData, character_id: String, stage_id: String, seed_value := -1, meta := {}, modes := {}) -> void:
 	db = data
 	meta_levels = meta.duplicate()
+	rerolls = db.meta_rerolls(meta_levels)
 	limit_break = bool(modes.get("limit_break", false))
 	if limit_break:
 		var lb := db.mode("limit_break")
@@ -723,7 +729,11 @@ func add_xp(amount: int) -> void:
 ## queda nada, recompensas de consolación (progression.fallback_rewards).
 ## Pesos: owned_weight, weapon_weight, common_weight y la afinidad del personaje
 ## (character.affinity.weapons/passives: sinergias con su estilo de juego).
-func build_choices() -> Array:
+##
+## `avoid` (re-roll): claves (choice_key) de lo ofrecido antes; se sortean
+## detrás de todo lo demás, así que solo repiten si no hay bastante nuevo. Las
+## fusiones y la ultra no se esquivan: si están disponibles salen siempre.
+func build_choices(avoid: Array = []) -> Array:
 	var pool: Array = []
 	var maxw := weapon_slots()
 	var maxp := int(db.progression.get("max_passives", 4))
@@ -760,6 +770,8 @@ func build_choices() -> Array:
 	# sorteo con pesos (lo que ya tienes sale más): clave u^(1/peso), de mayor a menor
 	for c in pool:
 		c["k"] = pow(rng.randf(), 1.0 / maxf(0.01, float(c["w"])))
+		if not avoid.is_empty() and choice_key(c) in avoid:
+			c["k"] = float(c["k"]) - 2.0  # re-roll: lo de antes, al final
 	pool.sort_custom(func(a, b): return a["k"] > b["k"])
 	for c in pool:
 		c.erase("k")
@@ -780,15 +792,53 @@ func build_choices() -> Array:
 	return out
 
 
+## Clave de una opción para comparar sorteos: tipo, id y opción de limit break.
+static func choice_key(c: Dictionary) -> String:
+	return "%s:%s:%s" % [c.get("type", ""), c.get("id", ""), c.get("opt", "")]
+
+
+## ¿Hay algo que volver a sortear? Hace falta que queden re-rolls y que las
+## opciones no sean solo fusiones, la ultra o recompensas de consolación (esas
+## salen igual en cualquier sorteo).
+func can_reroll(choices: Array) -> bool:
+	if rerolls <= 0:
+		return false
+	return choices.any(func(c): return str(c.get("type", "")) in ["weapon", "passive", "limit"])
+
+
+## Re-roll de la subida de nivel: gasta uno y devuelve otras opciones (mismas
+## reglas que build_choices; lo ofrecido en `current` sale solo si no hay
+## bastante más). Sin re-rolls (o sin nada que sortear) devuelve `current`.
+func reroll_choices(current: Array) -> Array:
+	if not can_reroll(current):
+		return current
+	rerolls -= 1
+	rerolls_used += 1
+	return build_choices(current.map(func(c): return choice_key(c)))
+
+
+## Re-roll del arma inicial: gasta uno y vuelve a sortear start_options
+## (2 propias + 1 común), con otras armas mientras las haya.
+func reroll_start() -> Array:
+	if start_options.is_empty() or rerolls <= 0:
+		return start_options
+	rerolls -= 1
+	rerolls_used += 1
+	start_options = start_choices(start_options.map(func(c): return str(c["id"])))
+	return start_options
+
+
 ## Opciones de arma inicial, al azar en cada partida (con la semilla del mundo):
 ## progression.start_choices.own armas específicas del personaje (2) y .common
 ## comunes (1), en ese orden. Mismo formato que build_choices ("type": "weapon",
 ## nivel 1, nueva) más "start": true.
-func start_choices() -> Array:
+##
+## `avoid` (re-roll): ids ofrecidos antes; solo vuelven si no quedan otras.
+func start_choices(avoid: Array = []) -> Array:
 	var cfg: Dictionary = db.progression.get("start_choices", {})
 	var own: Array = own_weapons()
 	var common: Array = db.common_weapons()
-	var picks: Array = _pick_some(own, int(cfg.get("own", 2))) + _pick_some(common, int(cfg.get("common", 1)))
+	var picks: Array = _pick_avoiding(own, int(cfg.get("own", 2)), avoid) + _pick_avoiding(common, int(cfg.get("common", 1)), avoid)
 	var out: Array = []
 	for id in picks:
 		var d: Dictionary = db.weapons[id]
@@ -803,6 +853,17 @@ func _pick_some(pool: Array, n: int) -> Array:
 	var out: Array = []
 	while out.size() < n and not rest.is_empty():
 		out.append(rest.pop_at(rng.randi_range(0, rest.size() - 1)))
+	return out
+
+
+## Como _pick_some, pero lo de `avoid` solo si no queda bastante de lo demás.
+func _pick_avoiding(pool: Array, n: int, avoid: Array) -> Array:
+	if avoid.is_empty():
+		return _pick_some(pool, n)
+	var fresh := pool.filter(func(x): return not x in avoid)
+	var out := _pick_some(fresh, n)
+	if out.size() < n:
+		out.append_array(_pick_some(pool.filter(func(x): return x in avoid), n - out.size()))
 	return out
 
 
@@ -2830,5 +2891,5 @@ func result() -> Dictionary:
 		"endless": endless, "limit_break": limit_break, "slots_removed": slots_removed,
 		"limit": weapons.filter(func(w): return w.lb_total() > 0).map(func(w): return [w.id, w.lb_total()]),
 		"kills_by": kills_by.duplicate(), "fusions": fusions_made, "ultras": ultras_made,
-		"revivals": revivals_used,
+		"revivals": revivals_used, "rerolls_used": rerolls_used,
 	}

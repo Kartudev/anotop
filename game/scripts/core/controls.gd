@@ -4,6 +4,7 @@ extends RefCounted
 ## no depender del editor:
 ##   move_left/right/up/down: WASD, flechas, cruceta y stick izquierdo del mando
 ##   pause: Esc, P o Start
+##   reroll: R o el botón Y (Xbox) / triángulo: re-roll en la subida de nivel
 ## Los menús usan las acciones ui_* de Godot (flechas, Intro/Espacio, mando).
 
 const KEYS := {
@@ -12,6 +13,7 @@ const KEYS := {
 	"move_up": [KEY_W, KEY_UP],
 	"move_down": [KEY_S, KEY_DOWN],
 	"pause": [KEY_ESCAPE, KEY_P],
+	"reroll": [KEY_R],
 }
 const PAD_BUTTONS := {
 	"move_left": [JOY_BUTTON_DPAD_LEFT],
@@ -19,6 +21,7 @@ const PAD_BUTTONS := {
 	"move_up": [JOY_BUTTON_DPAD_UP],
 	"move_down": [JOY_BUTTON_DPAD_DOWN],
 	"pause": [JOY_BUTTON_START],
+	"reroll": [JOY_BUTTON_Y],
 }
 const PAD_AXES := {
 	"move_left": [JOY_AXIS_LEFT_X, -1.0],

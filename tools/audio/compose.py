@@ -4,6 +4,7 @@
 Uso (desde la raíz del repo):
     python tools/audio/compose.py                      # música + efectos propios
     python tools/audio/compose.py --kenney DIR         # además convierte los de Kenney
+    python tools/audio/compose.py --only reroll        # solo esos efectos propios
 
 - Música chiptune compuesta aquí: «himno» (arreglo propio de la melodía de la
   Marcha Real, anónima del s. XVIII y de dominio público; bajo, armonía y percusión
@@ -424,6 +425,18 @@ def sfx_announce():
     return x * env(len(x), 0.002, 0.3, 0.0, 0.01) * 0.45
 
 
+def sfx_reroll():
+    """Re-roll: barajado rápido (cuatro chasquidos que suben) y un «ding» de recuento."""
+    parts = []
+    for name in ("D5", "F5", "A5", "D6"):
+        n = int(0.035 * SR)
+        parts.append((pulse(hz(midi(name)), n, 0.25) * 0.5 + noise(n, 2) * 0.25) * env(n, 0.001, 0.03, 0.0, 0.003))
+    n = int(0.22 * SR)
+    ding = pulse(hz(midi("A6")), n, 0.125) * np.linspace(1, 0, n) ** 2
+    x = np.concatenate(parts + [ding])
+    return x * 0.55
+
+
 def sfx_death():
     s1, n = sweep(400, 40, 0.7, "sq", 0.5, 0.5)
     return (s1 * 0.5 + noise(n, 8) * 0.3) * env(n, 0.002, 0.68, 0.0, 0.02)
@@ -453,7 +466,8 @@ def convert(src, dst, quality=2):
 
 MUSIC = {"himno": himno, "verbena": verbena, "jefe": jefe, "victoria": victoria, "derrota": derrota}
 SFX = {"golpe": sfx_hit, "baja": sfx_kill, "voto": sfx_vote, "nivel": sfx_levelup, "urna": sfx_chest,
-       "dano": sfx_hurt, "objeto": sfx_pickup, "jefe": sfx_boss, "anuncio": sfx_announce, "derrota": sfx_death}
+       "dano": sfx_hurt, "objeto": sfx_pickup, "jefe": sfx_boss, "anuncio": sfx_announce, "derrota": sfx_death,
+       "reroll": sfx_reroll}
 # Interface Sounds de Kenney (CC0): nombre en el juego -> archivo del paquete.
 KENNEY = {"ui_pulsar": "click_002.wav", "ui_foco": "tick_002.wav", "ui_abrir": "open_002.wav",
           "ui_cerrar": "close_002.wav", "ui_elegir": "confirmation_002.wav", "ui_bocadillo": "pluck_001.wav"}
@@ -462,7 +476,12 @@ KENNEY = {"ui_pulsar": "click_002.wav", "ui_foco": "tick_002.wav", "ui_abrir": "
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--kenney", help="carpeta con los .wav de Kenney Interface Sounds")
+    ap.add_argument("--only", help="genera solo estos efectos propios (nombres separados por comas)")
     args = ap.parse_args()
+    if args.only:
+        for name in args.only.split(","):
+            write_ogg(SFX[name](), os.path.join(OUT, "sfx", name + ".ogg"), quality=3, peak=0.8)
+        return
     for name, fn in MUSIC.items():
         write_ogg(fn(), os.path.join(OUT, "music", name + ".ogg"), quality=2)
     for name, fn in SFX.items():

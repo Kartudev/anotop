@@ -36,6 +36,7 @@ func _initialize() -> void:
 	test_common_pool()
 	test_owner_choices()
 	test_start_choices()
+	test_rerolls()
 	test_line_and_crash()
 	test_trains()
 	test_performance_trains()
@@ -96,6 +97,7 @@ func _initialize() -> void:
 	test_cloud_merge_unknown_fields()
 	test_cloud_merge_achievements()
 	test_cloud_sanitize()
+	test_cloud_merge_new_upgrades()
 	test_achievements_data()
 	test_weapon_kill_count()
 	test_achievement_reward_once()
@@ -114,6 +116,9 @@ func _initialize() -> void:
 ## menú) va en los primeros fotogramas; luego se sale.
 var _frame := 0
 var _menu: Node
+var _shop: Node
+var _lvl: Node
+var _lvl_world: World
 
 
 func _process(_delta: float) -> bool:
@@ -125,9 +130,35 @@ func _process(_delta: float) -> bool:
 		return false
 	if _frame < 4:  # que los contenedores se coloquen
 		return false
-	test_contribute_menu(_menu)
-	test_changelog_menu(_menu)
-	print("\n%d comprobaciones, %d fallos" % [checks, fails])
+	if _frame == 4:
+		test_contribute_menu(_menu)
+		test_changelog_menu(_menu)
+		_menu.queue_free()
+		# tienda y subida de nivel con un progreso de prueba (no el del jugador)
+		var meta: Node = get_root().get_node("Meta")
+		meta.path = "user://progreso_ui_test.cfg"
+		DirAccess.remove_absolute(meta.path)
+		meta.achievements_on = false
+		meta.load_file()
+		meta.add_commissions(40)
+		_shop = load("res://scenes/shop.tscn").instantiate()
+		get_root().add_child(_shop)
+		_lvl_world = new_world()
+		_lvl = load("res://scripts/ui/level_up_panel.gd").new()
+		_lvl.w = _lvl_world
+		get_root().add_child(_lvl)
+		return false
+	if _frame < 7:
+		return false
+	test_shop_ui(_shop)
+	test_level_panel_reroll(_lvl, _lvl_world)
+	var m: Node = get_root().get_node("Meta")
+	DirAccess.remove_absolute(m.path)
+	m.path = m.PATH
+	m.achievements_on = true
+	m.load_file()
+	print("
+%d comprobaciones, %d fallos" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 	return true
 
@@ -175,6 +206,30 @@ func test_data() -> void:
 		kinds[str(w["kind"])] = true
 	check(kinds.size() == GameData.WEAPON_KINDS.size(), "hay un arma de cada tipo de disparo")
 	# un dato roto se detecta
+	# las de "add" suman una cantidad fija por compra (estadísticas que no son %)
+	var st2 := db.base_stats("perro_farsez")
+	var armor0 := float(st2["armor"])
+	var regen0 := float(st2["regen"])
+	var amount0 := float(st2["amount"])
+	var rev0 := float(st2["revival"])
+	var fury0 := float(st2["fury"])
+	var dur0 := float(st2["duration"])
+	db.apply_meta(st2, {"blindaje": 2, "dietas": 3, "cantidad": 1, "resurreccion": 1, "indignacion": 2, "duracion": 2})
+	check(is_equal_approx(st2["armor"], armor0 + 2) and is_equal_approx(st2["regen"], regen0 + 0.3) and is_equal_approx(st2["amount"], amount0 + 1)
+		and is_equal_approx(st2["revival"], rev0 + 1) and is_equal_approx(st2["fury"], fury0 + 0.1) and is_equal_approx(st2["duration"], dur0 * 1.1),
+		"meta: blindaje +1, regeneración +0,1, proyectiles +1, resurrección +1 e indignación +5 % por compra; duración x1,05 (%s)" % str(st2))
+	check(is_equal_approx(db.meta_factor("armor", {"blindaje": 2}), 1.0) and is_equal_approx(db.meta_factor("max_hp", {"vida": 2}), 1.1),
+		"meta: las mejoras de suma no multiplican (meta_factor)")
+	# compras por encima del tope (guardado viejo o de la nube manipulado) no cuentan
+	var st3 := {"max_hp": 100.0, "armor": 0.0}
+	db.apply_meta(st3, {"vida": 1000000, "blindaje": 50})
+	check(is_equal_approx(st3["max_hp"], 100.0 * db.meta_mult(db.meta_max_level("vida"))) and is_equal_approx(st3["armor"], db.meta_max_level("blindaje")),
+		"meta: las compras se cuentan hasta el tope (%s)" % str(st3))
+	check(db.meta_spent({"vida": 1000000, "no_existe": 1.0e9, "dano": "x"}) == db.meta_spent({"vida": db.meta_max_level("vida"), "no_existe": db.meta_max_level("no_existe")}),
+		"meta: lo gastado se cuenta hasta el tope, sin bucles enormes (%d)" % db.meta_spent({"vida": 1000000}))
+	check(db.meta_effect_text(db.meta_upgrade("blindaje"), 2) == "+2" and db.meta_effect_text(db.meta_upgrade("vida"), 2) == "+10 %"
+		and db.meta_effect_text(db.meta_upgrade("recuento"), 1) == "+1 re-roll" and db.meta_effect_text(db.meta_upgrade("recuento"), 3) == "+3 re-rolls",
+		"meta: textos de efecto de la tienda")
 	var bad := GameData.new()
 	bad.stats = db.stats
 	bad.progression = db.progression
@@ -310,6 +365,30 @@ func test_unique_mechanics() -> void:
 	check(GameData.mechanic_signature({"kind": "cone", "base": {"angle": 360}}) == "cone+full", "angle 360 es el abanico en redondo")
 	check(GameData.mechanic_signature({"kind": "orbit", "base": {"rings": 1}}) == "orbit", "rings 1 no es doble anillo")
 	# la validación rechaza un re-skin
+	# las de "add" suman una cantidad fija por compra (estadísticas que no son %)
+	var st2 := db.base_stats("perro_farsez")
+	var armor0 := float(st2["armor"])
+	var regen0 := float(st2["regen"])
+	var amount0 := float(st2["amount"])
+	var rev0 := float(st2["revival"])
+	var fury0 := float(st2["fury"])
+	var dur0 := float(st2["duration"])
+	db.apply_meta(st2, {"blindaje": 2, "dietas": 3, "cantidad": 1, "resurreccion": 1, "indignacion": 2, "duracion": 2})
+	check(is_equal_approx(st2["armor"], armor0 + 2) and is_equal_approx(st2["regen"], regen0 + 0.3) and is_equal_approx(st2["amount"], amount0 + 1)
+		and is_equal_approx(st2["revival"], rev0 + 1) and is_equal_approx(st2["fury"], fury0 + 0.1) and is_equal_approx(st2["duration"], dur0 * 1.1),
+		"meta: blindaje +1, regeneración +0,1, proyectiles +1, resurrección +1 e indignación +5 % por compra; duración x1,05 (%s)" % str(st2))
+	check(is_equal_approx(db.meta_factor("armor", {"blindaje": 2}), 1.0) and is_equal_approx(db.meta_factor("max_hp", {"vida": 2}), 1.1),
+		"meta: las mejoras de suma no multiplican (meta_factor)")
+	# compras por encima del tope (guardado viejo o de la nube manipulado) no cuentan
+	var st3 := {"max_hp": 100.0, "armor": 0.0}
+	db.apply_meta(st3, {"vida": 1000000, "blindaje": 50})
+	check(is_equal_approx(st3["max_hp"], 100.0 * db.meta_mult(db.meta_max_level("vida"))) and is_equal_approx(st3["armor"], db.meta_max_level("blindaje")),
+		"meta: las compras se cuentan hasta el tope (%s)" % str(st3))
+	check(db.meta_spent({"vida": 1000000, "no_existe": 1.0e9, "dano": "x"}) == db.meta_spent({"vida": db.meta_max_level("vida"), "no_existe": db.meta_max_level("no_existe")}),
+		"meta: lo gastado se cuenta hasta el tope, sin bucles enormes (%d)" % db.meta_spent({"vida": 1000000}))
+	check(db.meta_effect_text(db.meta_upgrade("blindaje"), 2) == "+2" and db.meta_effect_text(db.meta_upgrade("vida"), 2) == "+10 %"
+		and db.meta_effect_text(db.meta_upgrade("recuento"), 1) == "+1 re-roll" and db.meta_effect_text(db.meta_upgrade("recuento"), 3) == "+3 re-rolls",
+		"meta: textos de efecto de la tienda")
 	var bad := GameData.new()
 	bad.stats = db.stats
 	bad.passives = db.passives
@@ -969,6 +1048,30 @@ func test_evolutions() -> void:
 	w2.weapons.append(Weapon.new(db.weapons["caja_b"]))
 	check(w2.has_line("sobres_en_b") and not w2.has_line("alijo"), "un arma ya fusionada cuenta como llevada")
 	# las pasivas siguen valiendo como requisito si un arma las pide
+	# las de "add" suman una cantidad fija por compra (estadísticas que no son %)
+	var st2 := db.base_stats("perro_farsez")
+	var armor0 := float(st2["armor"])
+	var regen0 := float(st2["regen"])
+	var amount0 := float(st2["amount"])
+	var rev0 := float(st2["revival"])
+	var fury0 := float(st2["fury"])
+	var dur0 := float(st2["duration"])
+	db.apply_meta(st2, {"blindaje": 2, "dietas": 3, "cantidad": 1, "resurreccion": 1, "indignacion": 2, "duracion": 2})
+	check(is_equal_approx(st2["armor"], armor0 + 2) and is_equal_approx(st2["regen"], regen0 + 0.3) and is_equal_approx(st2["amount"], amount0 + 1)
+		and is_equal_approx(st2["revival"], rev0 + 1) and is_equal_approx(st2["fury"], fury0 + 0.1) and is_equal_approx(st2["duration"], dur0 * 1.1),
+		"meta: blindaje +1, regeneración +0,1, proyectiles +1, resurrección +1 e indignación +5 % por compra; duración x1,05 (%s)" % str(st2))
+	check(is_equal_approx(db.meta_factor("armor", {"blindaje": 2}), 1.0) and is_equal_approx(db.meta_factor("max_hp", {"vida": 2}), 1.1),
+		"meta: las mejoras de suma no multiplican (meta_factor)")
+	# compras por encima del tope (guardado viejo o de la nube manipulado) no cuentan
+	var st3 := {"max_hp": 100.0, "armor": 0.0}
+	db.apply_meta(st3, {"vida": 1000000, "blindaje": 50})
+	check(is_equal_approx(st3["max_hp"], 100.0 * db.meta_mult(db.meta_max_level("vida"))) and is_equal_approx(st3["armor"], db.meta_max_level("blindaje")),
+		"meta: las compras se cuentan hasta el tope (%s)" % str(st3))
+	check(db.meta_spent({"vida": 1000000, "no_existe": 1.0e9, "dano": "x"}) == db.meta_spent({"vida": db.meta_max_level("vida"), "no_existe": db.meta_max_level("no_existe")}),
+		"meta: lo gastado se cuenta hasta el tope, sin bucles enormes (%d)" % db.meta_spent({"vida": 1000000}))
+	check(db.meta_effect_text(db.meta_upgrade("blindaje"), 2) == "+2" and db.meta_effect_text(db.meta_upgrade("vida"), 2) == "+10 %"
+		and db.meta_effect_text(db.meta_upgrade("recuento"), 1) == "+1 re-roll" and db.meta_effect_text(db.meta_upgrade("recuento"), 3) == "+3 re-rolls",
+		"meta: textos de efecto de la tienda")
 	var bad := GameData.new()
 	bad.stats = db.stats
 	bad.passives = db.passives
@@ -1076,6 +1179,30 @@ func test_common_pool() -> void:
 	var per_com := float(com) / commons.size()
 	check(per_com < per_own * 0.85, "cada común nueva sale menos que cada específica nueva (%.0f frente a %.0f)" % [per_com, per_own])
 	# validación: 'requires' fuera de una ultra y una ultra que no cabe
+	# las de "add" suman una cantidad fija por compra (estadísticas que no son %)
+	var st2 := db.base_stats("perro_farsez")
+	var armor0 := float(st2["armor"])
+	var regen0 := float(st2["regen"])
+	var amount0 := float(st2["amount"])
+	var rev0 := float(st2["revival"])
+	var fury0 := float(st2["fury"])
+	var dur0 := float(st2["duration"])
+	db.apply_meta(st2, {"blindaje": 2, "dietas": 3, "cantidad": 1, "resurreccion": 1, "indignacion": 2, "duracion": 2})
+	check(is_equal_approx(st2["armor"], armor0 + 2) and is_equal_approx(st2["regen"], regen0 + 0.3) and is_equal_approx(st2["amount"], amount0 + 1)
+		and is_equal_approx(st2["revival"], rev0 + 1) and is_equal_approx(st2["fury"], fury0 + 0.1) and is_equal_approx(st2["duration"], dur0 * 1.1),
+		"meta: blindaje +1, regeneración +0,1, proyectiles +1, resurrección +1 e indignación +5 % por compra; duración x1,05 (%s)" % str(st2))
+	check(is_equal_approx(db.meta_factor("armor", {"blindaje": 2}), 1.0) and is_equal_approx(db.meta_factor("max_hp", {"vida": 2}), 1.1),
+		"meta: las mejoras de suma no multiplican (meta_factor)")
+	# compras por encima del tope (guardado viejo o de la nube manipulado) no cuentan
+	var st3 := {"max_hp": 100.0, "armor": 0.0}
+	db.apply_meta(st3, {"vida": 1000000, "blindaje": 50})
+	check(is_equal_approx(st3["max_hp"], 100.0 * db.meta_mult(db.meta_max_level("vida"))) and is_equal_approx(st3["armor"], db.meta_max_level("blindaje")),
+		"meta: las compras se cuentan hasta el tope (%s)" % str(st3))
+	check(db.meta_spent({"vida": 1000000, "no_existe": 1.0e9, "dano": "x"}) == db.meta_spent({"vida": db.meta_max_level("vida"), "no_existe": db.meta_max_level("no_existe")}),
+		"meta: lo gastado se cuenta hasta el tope, sin bucles enormes (%d)" % db.meta_spent({"vida": 1000000}))
+	check(db.meta_effect_text(db.meta_upgrade("blindaje"), 2) == "+2" and db.meta_effect_text(db.meta_upgrade("vida"), 2) == "+10 %"
+		and db.meta_effect_text(db.meta_upgrade("recuento"), 1) == "+1 re-roll" and db.meta_effect_text(db.meta_upgrade("recuento"), 3) == "+3 re-rolls",
+		"meta: textos de efecto de la tienda")
 	var bad := GameData.new()
 	bad.stats = db.stats
 	bad.passives = db.passives
@@ -1125,6 +1252,147 @@ func test_owner_choices() -> void:
 
 ## Al empezar se elige el arma: 2 específicas del candidato + 1 común, distintas,
 ## al azar según la semilla; hasta elegir no lleva armas; luego, solo la elegida.
+## ¿Es válida la opción `c` de subida de nivel en el mundo `w`? (las reglas de
+## build_choices: huecos, máximos, limit break restringido, fusiones, dueño).
+func _choice_valid(w: World, c: Dictionary) -> String:
+	var id := str(c.get("id", ""))
+	match str(c.get("type", "")):
+		"weapon":
+			var d: Dictionary = db.weapons.get(id, {})
+			if d.is_empty() or d.get("evolved", false) or d.get("ultra", false) or not w.owns(d):
+				return "arma que no toca %s" % id
+			var wp := w.get_weapon(id)
+			if wp:
+				if wp.level >= wp.max_level() or int(c["level"]) != wp.level + 1:
+					return "arma al máximo o nivel erróneo %s" % id
+			elif w.has_line(id) or w.slots_used() >= w.weapon_slots():
+				return "arma nueva sin hueco %s" % id
+		"passive":
+			var lv := int(w.passives.get(id, 0))
+			if lv >= db.passive_max_level(id) or (lv == 0 and w.passives.size() >= int(db.progression.get("max_passives", 4))):
+				return "pasiva al máximo o sin hueco %s" % id
+		"limit":
+			var wp := w.get_weapon(id)
+			if not w.limit_break or wp == null or wp.level < wp.max_level() or not w.limit_allowed(id):
+				return "limit break no permitido %s" % id
+			if not w.limit_choices(wp).any(func(x): return str(x["opt"]) == str(c["opt"])):
+				return "opción de limit break agotada %s/%s" % [id, c["opt"]]
+		"evolution":
+			if not w.evolution_choices().any(func(x): return str(x["id"]) == id):
+				return "fusión no disponible %s" % id
+		"ultra":
+			if not w.ultra_choices().any(func(x): return str(x["id"]) == id):
+				return "ultra no disponible %s" % id
+		"heal", "votes":
+			pass
+		_:
+			return "tipo desconocido %s" % c.get("type", "")
+	return ""
+
+
+func test_rerolls() -> void:
+	var stage := str(db.stage_list()[0]["id"])
+	var base := int(db.progression.get("rerolls", 3))
+	check(base == 3, "re-roll: cada partida empieza con 3 (%d)" % base)
+	# contador: 3 de base, +1 por compra de «Recuento de votos», con tope
+	var w := new_world()
+	check(w.rerolls == 3 and w.rerolls_used == 0, "re-roll: 3 al empezar sin compras (%d)" % w.rerolls)
+	var w2 := World.new()
+	_worlds.append(w2)
+	w2.setup(db, "perro_farsez", stage, 1, {"recuento": 2})
+	check(w2.rerolls == 5, "re-roll: con 2 compras, 5 (%d)" % w2.rerolls)
+	var mx := db.meta_max_level("recuento")
+	check(mx >= 3 and mx <= 8 and db.meta_rerolls({"recuento": 99}) == 3 + mx, "re-roll: la tienda da como mucho +%d" % mx)
+	# compra en la tienda (Meta): precio 1, 2, 4... y la partida lo lee
+	var path := "user://progreso_reroll_test.cfg"
+	DirAccess.remove_absolute(path)
+	var m: Node = load("res://scripts/core/meta.gd").new()
+	m.db = db
+	m.achievements_on = false
+	m.path = path
+	m.load_file()
+	m.add_commissions(3)
+	check(m.price("recuento") == 1 and m.buy("recuento") and m.price("recuento") == 2 and m.buy("recuento") and m.commissions == 0,
+		"re-roll: «Recuento de votos» cuesta 1 y luego 2")
+	var w3 := World.new()
+	_worlds.append(w3)
+	w3.setup(db, "perro_farsez", stage, 1, m.levels)
+	check(w3.rerolls == 5, "re-roll: la partida empieza con 3 + 2 compradas (%d)" % w3.rerolls)
+	m.free()
+	DirAccess.remove_absolute(path)
+	# gastar: cada re-roll resta uno, sortea de nuevo y a 0 ya no hace nada
+	quiet(w)
+	w.add_xp(w.xp_next)
+	var first := w.build_choices()
+	var keys0: Array = first.map(func(c): return World.choice_key(c))
+	check(w.can_reroll(first), "re-roll: con re-rolls y opciones normales se puede")
+	var again := w.reroll_choices(first)
+	check(w.rerolls == 2 and w.rerolls_used == 1, "re-roll: gasta uno (%d quedan)" % w.rerolls)
+	check(again.size() == first.size(), "re-roll: mismas opciones en número (%d)" % again.size())
+	var fresh := again.filter(func(c): return not World.choice_key(c) in keys0).size()
+	check(fresh >= mini(again.size(), 1), "re-roll: sale algo distinto (%d nuevas de %d)" % [fresh, again.size()])
+	w.reroll_choices(again)
+	var last := w.reroll_choices(again)
+	check(w.rerolls == 0 and w.rerolls_used == 3, "re-roll: tres y se acaban")
+	check(not w.can_reroll(last) and w.reroll_choices(last) == last and w.rerolls == 0, "re-roll: a 0 no sortea ni baja de 0")
+	check(w.result()["rerolls_used"] == 3, "re-roll: el resultado cuenta los gastados")
+	# solo consolación (nada que sortear): no se gasta
+	var w4 := new_world()
+	var cons: Array = [{"type": "heal", "id": "x", "amount": 30}]
+	check(not w4.can_reroll(cons) and w4.reroll_choices(cons) == cons and w4.rerolls == 3, "re-roll: la consolación no se re-sortea")
+	# arma inicial: también vuelve a sortear (2 propias + 1 común, otras si hay)
+	var ws := World.new()
+	_worlds.append(ws)
+	ws.choose_start = true
+	ws.setup(db, "perro_farsez", stage, 3)
+	var ids0: Array = ws.start_options.map(func(c): return str(c["id"]))
+	var opts: Array = ws.reroll_start()
+	var ids1: Array = opts.map(func(c): return str(c["id"]))
+	var own := db.own_weapons("perro_farsez")
+	check(ws.rerolls == 2 and opts.size() == 3 and ids1.filter(func(i): return i in own).size() == 2
+		and ids1.filter(func(i): return i in db.common_weapons()).size() == 1, "re-roll inicial: 2 propias y 1 común, gasta uno %s" % [ids1])
+	check(ids1.filter(func(i): return not i in ids0).size() >= 1, "re-roll inicial: cambia alguna arma %s → %s" % [ids0, ids1])
+	ws.pick_start(str(ids1[0]))
+	check(ws.weapons.size() == 1 and ws.weapons[0].id == str(ids1[0]), "re-roll inicial: se juega con la nueva elegida")
+	check(ws.reroll_start().is_empty() and ws.rerolls == 2, "re-roll inicial: ya elegida, no gasta")
+	# opciones siempre válidas: huecos restringidos, limit break con logro,
+	# armas al máximo y fusiones, con muchos re-rolls seguidos y subiendo niveles
+	for cid in db.characters:
+		for modes in [{"slots": db.max_slots_removed(), "limit_break": true}, {"slots": 2, "limit_break": true}, {}]:
+			var v := World.new()
+			_worlds.append(v)
+			v.setup(db, cid, stage, 11, {"recuento": mx}, modes)
+			quiet(v)
+			if modes.has("limit_break"):
+				v.restrict_limit([str(v.weapons[0].id)])
+			v.rerolls = 1000
+			var bad := ""
+			for lvl in 120:
+				v.add_xp(v.xp_next)
+				var ch := v.build_choices()
+				for r in 4:
+					for c in ch:
+						var why := _choice_valid(v, c)
+						if why != "" and bad == "":
+							bad = "%s nivel %d: %s" % [cid, v.level, why]
+					var ks := {}
+					for c in ch:
+						ks[World.choice_key(c)] = true
+					if ks.size() != ch.size() and bad == "":
+						bad = "%s nivel %d: opciones repetidas" % [cid, v.level]
+					if not v.can_reroll(ch):
+						break
+					ch = v.reroll_choices(ch)
+				v.apply_choice(ch[0])
+				while v.pending_levels > 0:
+					v.apply_choice(v.build_choices()[0])
+			check(bad == "", "re-roll: opciones siempre válidas (%s, modos %s) %s" % [cid, str(modes), bad])
+			check(v.slots_used() <= v.weapon_slots(), "re-roll: no pasa de los huecos (%s, %d/%d)" % [cid, v.slots_used(), v.weapon_slots()])
+			if modes.has("limit_break"):
+				var lb_ok := v.weapons.all(func(x): return x.lb_total() == 0 or v.limit_allowed(x.id))
+				check(lb_ok, "re-roll: el limit break solo sale en armas con su logro (%s)" % cid)
+
+
 func test_start_choices() -> void:
 	for ch in db.character_list():
 		var cid := str(ch["id"])
@@ -1795,6 +2063,30 @@ func test_pickup_data() -> void:
 	for eff in GameData.PICKUP_EFFECTS:
 		check(effects.has(eff), "hay un objeto con efecto '%s'" % eff)
 	check(not db.progression.has("heal_pickup"), "el café ya no va en progression.heal_pickup")
+	# las de "add" suman una cantidad fija por compra (estadísticas que no son %)
+	var st2 := db.base_stats("perro_farsez")
+	var armor0 := float(st2["armor"])
+	var regen0 := float(st2["regen"])
+	var amount0 := float(st2["amount"])
+	var rev0 := float(st2["revival"])
+	var fury0 := float(st2["fury"])
+	var dur0 := float(st2["duration"])
+	db.apply_meta(st2, {"blindaje": 2, "dietas": 3, "cantidad": 1, "resurreccion": 1, "indignacion": 2, "duracion": 2})
+	check(is_equal_approx(st2["armor"], armor0 + 2) and is_equal_approx(st2["regen"], regen0 + 0.3) and is_equal_approx(st2["amount"], amount0 + 1)
+		and is_equal_approx(st2["revival"], rev0 + 1) and is_equal_approx(st2["fury"], fury0 + 0.1) and is_equal_approx(st2["duration"], dur0 * 1.1),
+		"meta: blindaje +1, regeneración +0,1, proyectiles +1, resurrección +1 e indignación +5 % por compra; duración x1,05 (%s)" % str(st2))
+	check(is_equal_approx(db.meta_factor("armor", {"blindaje": 2}), 1.0) and is_equal_approx(db.meta_factor("max_hp", {"vida": 2}), 1.1),
+		"meta: las mejoras de suma no multiplican (meta_factor)")
+	# compras por encima del tope (guardado viejo o de la nube manipulado) no cuentan
+	var st3 := {"max_hp": 100.0, "armor": 0.0}
+	db.apply_meta(st3, {"vida": 1000000, "blindaje": 50})
+	check(is_equal_approx(st3["max_hp"], 100.0 * db.meta_mult(db.meta_max_level("vida"))) and is_equal_approx(st3["armor"], db.meta_max_level("blindaje")),
+		"meta: las compras se cuentan hasta el tope (%s)" % str(st3))
+	check(db.meta_spent({"vida": 1000000, "no_existe": 1.0e9, "dano": "x"}) == db.meta_spent({"vida": db.meta_max_level("vida"), "no_existe": db.meta_max_level("no_existe")}),
+		"meta: lo gastado se cuenta hasta el tope, sin bucles enormes (%d)" % db.meta_spent({"vida": 1000000}))
+	check(db.meta_effect_text(db.meta_upgrade("blindaje"), 2) == "+2" and db.meta_effect_text(db.meta_upgrade("vida"), 2) == "+10 %"
+		and db.meta_effect_text(db.meta_upgrade("recuento"), 1) == "+1 re-roll" and db.meta_effect_text(db.meta_upgrade("recuento"), 3) == "+3 re-rolls",
+		"meta: textos de efecto de la tienda")
 	var bad := GameData.new()
 	bad.stats = db.stats
 	bad.characters = db.characters
@@ -2220,9 +2512,20 @@ func test_ground_item_at() -> void:
 
 func test_meta_data() -> void:
 	var ups: Array = db.meta_upgrades()
-	check(ups.size() >= 8 and ups.size() <= 12, "meta: entre 8 y 12 mejoras permanentes (%d)" % ups.size())
+	check(ups.size() >= 8 and ups.size() <= 24, "meta: entre 8 y 24 mejoras permanentes (%d)" % ups.size())
 	for u in ups:
-		check(db.stats.has(str(u["stat"])), "meta: la mejora %s sube una estadística que existe" % u["id"])
+		check(db.stats.has(str(u.get("stat", ""))) or str(u.get("effect", "")) in GameData.META_EFFECTS,
+			"meta: la mejora %s sube una estadística que existe (o es un efecto conocido)" % u["id"])
+		check(db.meta_groups().any(func(g): return str(g["id"]) == str(u.get("group", ""))), "meta: la mejora %s está en un grupo de la tienda" % u["id"])
+		check(db.meta_icon(u) != "" and ResourceLoader.exists(db.meta_icon(u)), "meta: la mejora %s tiene icono" % u["id"])
+	# una mejora por cada estadística del personaje (salvo las que no tienen sentido)
+	for k in db.stats:
+		check(ups.any(func(u): return str(u.get("stat", "")) == k), "meta: la estadística %s tiene mejora en la tienda" % k)
+	check(ups.filter(func(u): return str(u.get("effect", "")) == "rerolls").size() == 1, "meta: hay una mejora de re-rolls")
+	var grouped := 0
+	for g in db.meta_groups():
+		grouped += db.meta_upgrades_in(str(g["id"])).size()
+	check(grouped == ups.size(), "meta: los grupos de la tienda cubren todas las mejoras (%d de %d)" % [grouped, ups.size()])
 	check(db.meta_price(0) == 1 and db.meta_price(1) == 2 and db.meta_price(2) == 4 and db.meta_price(3) == 8 and db.meta_price(6) == 64,
 		"meta: el precio empieza en 1 y se duplica (1, 2, 4, 8... 64)")
 	check(is_equal_approx(db.meta_mult(0), 1.0) and is_equal_approx(db.meta_mult(1), 1.05) and is_equal_approx(db.meta_mult(4), 1.2),
@@ -2231,15 +2534,40 @@ func test_meta_data() -> void:
 	db.apply_meta(st, {"vida": 2, "cadencia": 1})
 	check(is_equal_approx(st["max_hp"], 110.0) and is_equal_approx(st["cooldown"], 1.0 / 1.05) and is_equal_approx(st["might"], 1.0),
 		"meta: apply_meta multiplica la vida (x1,1) y divide la recarga (/1,05) (%s)" % str(st))
+	# las de "add" suman una cantidad fija por compra (estadísticas que no son %)
+	var st2 := db.base_stats("perro_farsez")
+	var armor0 := float(st2["armor"])
+	var regen0 := float(st2["regen"])
+	var amount0 := float(st2["amount"])
+	var rev0 := float(st2["revival"])
+	var fury0 := float(st2["fury"])
+	var dur0 := float(st2["duration"])
+	db.apply_meta(st2, {"blindaje": 2, "dietas": 3, "cantidad": 1, "resurreccion": 1, "indignacion": 2, "duracion": 2})
+	check(is_equal_approx(st2["armor"], armor0 + 2) and is_equal_approx(st2["regen"], regen0 + 0.3) and is_equal_approx(st2["amount"], amount0 + 1)
+		and is_equal_approx(st2["revival"], rev0 + 1) and is_equal_approx(st2["fury"], fury0 + 0.1) and is_equal_approx(st2["duration"], dur0 * 1.1),
+		"meta: blindaje +1, regeneración +0,1, proyectiles +1, resurrección +1 e indignación +5 % por compra; duración x1,05 (%s)" % str(st2))
+	check(is_equal_approx(db.meta_factor("armor", {"blindaje": 2}), 1.0) and is_equal_approx(db.meta_factor("max_hp", {"vida": 2}), 1.1),
+		"meta: las mejoras de suma no multiplican (meta_factor)")
+	# compras por encima del tope (guardado viejo o de la nube manipulado) no cuentan
+	var st3 := {"max_hp": 100.0, "armor": 0.0}
+	db.apply_meta(st3, {"vida": 1000000, "blindaje": 50})
+	check(is_equal_approx(st3["max_hp"], 100.0 * db.meta_mult(db.meta_max_level("vida"))) and is_equal_approx(st3["armor"], db.meta_max_level("blindaje")),
+		"meta: las compras se cuentan hasta el tope (%s)" % str(st3))
+	check(db.meta_spent({"vida": 1000000, "no_existe": 1.0e9, "dano": "x"}) == db.meta_spent({"vida": db.meta_max_level("vida"), "no_existe": db.meta_max_level("no_existe")}),
+		"meta: lo gastado se cuenta hasta el tope, sin bucles enormes (%d)" % db.meta_spent({"vida": 1000000}))
+	check(db.meta_effect_text(db.meta_upgrade("blindaje"), 2) == "+2" and db.meta_effect_text(db.meta_upgrade("vida"), 2) == "+10 %"
+		and db.meta_effect_text(db.meta_upgrade("recuento"), 1) == "+1 re-roll" and db.meta_effect_text(db.meta_upgrade("recuento"), 3) == "+3 re-rolls",
+		"meta: textos de efecto de la tienda")
 	var bad := GameData.new()
 	bad.stats = db.stats
 	bad.stages = db.stages
 	bad.pickups = db.pickups
 	bad.meta = {"price_base": 0, "price_factor": 2, "bonus": 0.25,
-		"upgrades": [{"id": "a", "stat": "nada", "name": "A", "description": ""}, {"id": "a", "stat": "might", "name": "A", "description": ""}],
+		"upgrades": [{"id": "a", "stat": "nada", "name": "A", "description": ""}, {"id": "a", "stat": "might", "name": "A", "description": ""},
+			{"id": "b", "effect": "magia", "name": "B", "description": ""}, {"id": "c", "stat": "armor", "add": -1, "name": "C", "description": ""}],
 		"boss_spike": {"vida": 2}}
 	bad._validate_meta()
-	check(bad.errors.size() >= 4, "meta: la validación detecta precio, estadística, id repetido y clave de subida erróneos (%d)" % bad.errors.size())
+	check(bad.errors.size() >= 6, "meta: la validación detecta precio, estadística, id repetido, efecto, suma negativa y clave de subida erróneos (%d)" % bad.errors.size())
 
 
 func test_meta_store() -> void:
@@ -2729,6 +3057,30 @@ func test_character_stats_differ() -> void:
 
 
 func test_affinity_validation() -> void:
+	# las de "add" suman una cantidad fija por compra (estadísticas que no son %)
+	var st2 := db.base_stats("perro_farsez")
+	var armor0 := float(st2["armor"])
+	var regen0 := float(st2["regen"])
+	var amount0 := float(st2["amount"])
+	var rev0 := float(st2["revival"])
+	var fury0 := float(st2["fury"])
+	var dur0 := float(st2["duration"])
+	db.apply_meta(st2, {"blindaje": 2, "dietas": 3, "cantidad": 1, "resurreccion": 1, "indignacion": 2, "duracion": 2})
+	check(is_equal_approx(st2["armor"], armor0 + 2) and is_equal_approx(st2["regen"], regen0 + 0.3) and is_equal_approx(st2["amount"], amount0 + 1)
+		and is_equal_approx(st2["revival"], rev0 + 1) and is_equal_approx(st2["fury"], fury0 + 0.1) and is_equal_approx(st2["duration"], dur0 * 1.1),
+		"meta: blindaje +1, regeneración +0,1, proyectiles +1, resurrección +1 e indignación +5 % por compra; duración x1,05 (%s)" % str(st2))
+	check(is_equal_approx(db.meta_factor("armor", {"blindaje": 2}), 1.0) and is_equal_approx(db.meta_factor("max_hp", {"vida": 2}), 1.1),
+		"meta: las mejoras de suma no multiplican (meta_factor)")
+	# compras por encima del tope (guardado viejo o de la nube manipulado) no cuentan
+	var st3 := {"max_hp": 100.0, "armor": 0.0}
+	db.apply_meta(st3, {"vida": 1000000, "blindaje": 50})
+	check(is_equal_approx(st3["max_hp"], 100.0 * db.meta_mult(db.meta_max_level("vida"))) and is_equal_approx(st3["armor"], db.meta_max_level("blindaje")),
+		"meta: las compras se cuentan hasta el tope (%s)" % str(st3))
+	check(db.meta_spent({"vida": 1000000, "no_existe": 1.0e9, "dano": "x"}) == db.meta_spent({"vida": db.meta_max_level("vida"), "no_existe": db.meta_max_level("no_existe")}),
+		"meta: lo gastado se cuenta hasta el tope, sin bucles enormes (%d)" % db.meta_spent({"vida": 1000000}))
+	check(db.meta_effect_text(db.meta_upgrade("blindaje"), 2) == "+2" and db.meta_effect_text(db.meta_upgrade("vida"), 2) == "+10 %"
+		and db.meta_effect_text(db.meta_upgrade("recuento"), 1) == "+1 re-roll" and db.meta_effect_text(db.meta_upgrade("recuento"), 3) == "+3 re-rolls",
+		"meta: textos de efecto de la tienda")
 	var bad := GameData.new()
 	bad.stats = db.stats
 	bad.weapons = db.weapons
@@ -3029,6 +3381,30 @@ func test_modes_data_and_unlock() -> void:
 		and str(db.mode("endless").get("unlock", "")) == str(list[2]["id"]), "modos: mapa 1 → limit break, 2 → huecos, 3 → ilimitado")
 	check(db.max_slots_removed() == int(db.progression.get("max_weapons", 6)) - 1 and db.weapon_slots(99) == 1,
 		"modos: se pueden quitar todos los huecos menos uno (el del arma inicial)")
+	# las de "add" suman una cantidad fija por compra (estadísticas que no son %)
+	var st2 := db.base_stats("perro_farsez")
+	var armor0 := float(st2["armor"])
+	var regen0 := float(st2["regen"])
+	var amount0 := float(st2["amount"])
+	var rev0 := float(st2["revival"])
+	var fury0 := float(st2["fury"])
+	var dur0 := float(st2["duration"])
+	db.apply_meta(st2, {"blindaje": 2, "dietas": 3, "cantidad": 1, "resurreccion": 1, "indignacion": 2, "duracion": 2})
+	check(is_equal_approx(st2["armor"], armor0 + 2) and is_equal_approx(st2["regen"], regen0 + 0.3) and is_equal_approx(st2["amount"], amount0 + 1)
+		and is_equal_approx(st2["revival"], rev0 + 1) and is_equal_approx(st2["fury"], fury0 + 0.1) and is_equal_approx(st2["duration"], dur0 * 1.1),
+		"meta: blindaje +1, regeneración +0,1, proyectiles +1, resurrección +1 e indignación +5 % por compra; duración x1,05 (%s)" % str(st2))
+	check(is_equal_approx(db.meta_factor("armor", {"blindaje": 2}), 1.0) and is_equal_approx(db.meta_factor("max_hp", {"vida": 2}), 1.1),
+		"meta: las mejoras de suma no multiplican (meta_factor)")
+	# compras por encima del tope (guardado viejo o de la nube manipulado) no cuentan
+	var st3 := {"max_hp": 100.0, "armor": 0.0}
+	db.apply_meta(st3, {"vida": 1000000, "blindaje": 50})
+	check(is_equal_approx(st3["max_hp"], 100.0 * db.meta_mult(db.meta_max_level("vida"))) and is_equal_approx(st3["armor"], db.meta_max_level("blindaje")),
+		"meta: las compras se cuentan hasta el tope (%s)" % str(st3))
+	check(db.meta_spent({"vida": 1000000, "no_existe": 1.0e9, "dano": "x"}) == db.meta_spent({"vida": db.meta_max_level("vida"), "no_existe": db.meta_max_level("no_existe")}),
+		"meta: lo gastado se cuenta hasta el tope, sin bucles enormes (%d)" % db.meta_spent({"vida": 1000000}))
+	check(db.meta_effect_text(db.meta_upgrade("blindaje"), 2) == "+2" and db.meta_effect_text(db.meta_upgrade("vida"), 2) == "+10 %"
+		and db.meta_effect_text(db.meta_upgrade("recuento"), 1) == "+1 re-roll" and db.meta_effect_text(db.meta_upgrade("recuento"), 3) == "+3 re-rolls",
+		"meta: textos de efecto de la tienda")
 	var bad := GameData.new()
 	bad.stats = db.stats
 	bad.stages = db.stages
@@ -3396,6 +3772,62 @@ func test_changelog() -> void:
 
 ## El recuadro del menú: enseña la versión actual, no tapa los botones, cabe en
 ## pantalla y se desplaza con teclado o mando hasta el final y de vuelta.
+## Tienda: una ficha por mejora, agrupadas, con scroll; arrastrar la lista
+## sobre una ficha no compra y pulsarla sí.
+func test_shop_ui(shop: Node) -> void:
+	var meta: Node = get_root().get_node("Meta")
+	var cards: Array = shop.get("cards")
+	check(cards.size() == db.meta_upgrades().size(), "tienda: una ficha por mejora (%d)" % cards.size())
+	var sc: ScrollContainer = shop.get("scroll")
+	check(sc.get_v_scroll_bar().max_value > sc.size.y, "tienda: la lista tiene scroll (%d > %d)" % [sc.get_v_scroll_bar().max_value, sc.size.y])
+	check(sc.follow_focus, "tienda: el foco (teclado/mando) lleva el scroll")
+	var frame := Rect2((shop as Control).get_global_rect().position, Vector2(640, 360))
+	check(frame.encloses(sc.get_global_rect()), "tienda: la lista cabe en el diseño de 640x360")
+	var last: Button = cards[cards.size() - 1]
+	check(last.focus_neighbor_bottom != NodePath() and cards[0].focus_neighbor_bottom != NodePath(), "tienda: abajo pasa de fila y de grupo")
+	var ids: Array = shop.get("card_ids")
+	var i := ids.find("recuento")
+	var b: Button = cards[i]
+	var c0: int = meta.commissions
+	b.button_down.emit()
+	sc.scroll_vertical += 40
+	b.pressed.emit()
+	check(meta.commissions == c0 and meta.level("recuento") == 0, "tienda: arrastrar la lista sobre una ficha no compra")
+	b.button_down.emit()
+	b.pressed.emit()
+	check(meta.level("recuento") == 1 and meta.commissions == c0 - 1, "tienda: pulsar la ficha compra (Recuento de votos, 1)")
+
+
+## Subida de nivel: botón «Re-roll» con los que quedan; a 0, apagado.
+func test_level_panel_reroll(panel: Node, w: World) -> void:
+	quiet(w)
+	w.add_xp(w.xp_next)
+	var got := [0]
+	panel.reroll_requested.connect(func(): got[0] += 1)
+	panel.open(2, w.build_choices())
+	var btn: Button = panel.get("_reroll")
+	check(btn.visible and not btn.disabled and btn.text.contains("(3)") and btn.text.contains("R"), "subida: botón «%s» con 3 re-rolls y su atajo" % btn.text)
+	panel.set("_ready_t", 0.0)
+	btn.pressed.emit()
+	check(got[0] == 1, "subida: pulsar «Re-roll» lo pide")
+	panel.set("_ready_t", 0.0)
+	var ev := InputEventAction.new()
+	ev.action = "reroll"
+	ev.pressed = true
+	panel._unhandled_input(ev)
+	check(got[0] == 2, "subida: la acción «reroll» (R / Y) también")
+	w.rerolls = 0
+	panel.reroll(w.build_choices())
+	check(btn.disabled and btn.focus_mode == Control.FOCUS_NONE, "subida: sin re-rolls el botón se apaga («%s»)" % btn.text)
+	panel.set("_ready_t", 0.0)
+	btn.pressed.emit()
+	check(got[0] == 2, "subida: apagado no pide nada")
+	var r := (btn as Control).get_global_rect()
+	for c in panel.get("_buttons"):
+		check(not r.intersects((c as Control).get_global_rect()), "subida: «Re-roll» no tapa las opciones")
+	panel.hide()
+
+
 func test_changelog_menu(menu: Node) -> void:
 	# sin nombrar ChangelogPanel: usa el autoload UI, que aún no existe al compilar los tests
 	var panel: Control = null
@@ -3742,11 +4174,7 @@ func test_achievement_texts() -> void:
 # ---------------------------------------------------------------------------
 
 func _cloud_spent(levels: Dictionary) -> int:
-	var n := 0
-	for id in levels:
-		for l in int(levels[id]):
-			n += db.meta_price(l)
-	return n
+	return db.meta_spent(levels)
 
 
 ## Un "dispositivo": su Meta con su archivo y su base de sincronización.
@@ -4057,7 +4485,43 @@ func test_cloud_sanitize() -> void:
 	ma.load_file()
 	check(ma.commissions >= 0 and ma.commissions <= 4 * CloudMerge.MAX_NUM and ma.level("vida") >= 1, "nube/saneado: tras fusionar, Meta carga valores sanos (%d)" % ma.commissions)
 	check(typeof(merged["files"]["progreso"]["mejoras"]["compras"]) == TYPE_DICTIONARY, "nube/saneado: la fusión conserva las mejoras")
+	# compras disparatadas pero numéricas (pasan el saneado): Meta y lo gastado
+	# se quedan en el tope de cada mejora, sin bucles enormes
+	var huge := CloudMerge.sanitize({"files": {"progreso": {"mejoras": {"compras": {"blindaje": 999999999, "recuento": 500000}}}}})
+	check(int(huge["files"]["progreso"]["mejoras"]["compras"]["blindaje"]) == 999999999, "nube/saneado: un número de compras válido pasa (el tope lo pone Meta)")
+	_cloud_sync(a, huge)
+	check(ma.level("blindaje") == db.meta_max_level("blindaje") and ma.level("recuento") == db.meta_max_level("recuento")
+		and ma.spent() == db.meta_spent({"vida": ma.level("vida"), "blindaje": db.meta_max_level("blindaje"), "recuento": db.meta_max_level("recuento")}),
+		"nube/saneado: las compras de más se quedan en el tope (%d, %d)" % [ma.level("blindaje"), ma.level("recuento")])
 	_cloud_free([a])
+
+
+## Las mejoras nuevas de la tienda (0.13: una por estadística y re-rolls) se
+## fusionan como las de siempre: máximo por id, y la cartera no se duplica.
+func test_cloud_merge_new_upgrades() -> void:
+	var a := _cloud_device("nu_a")
+	var b := _cloud_device("nu_b")
+	var ma: Node = a["meta"]
+	var mb: Node = b["meta"]
+	ma.add_commissions(10)
+	var server := _cloud_sync(a, null)
+	server = _cloud_sync(b, server)
+	check(mb.commissions == 10, "nube/mejoras nuevas: el segundo dispositivo ve las 10 (%d)" % mb.commissions)
+	check(ma.buy("blindaje") and ma.buy("recuento") and ma.buy("recuento"), "nube/mejoras nuevas: A compra blindaje y 2 re-rolls (1+1+2)")
+	check(mb.buy("dietas") and mb.buy("cantidad"), "nube/mejoras nuevas: B compra regeneración y proyectil (1+1)")
+	server = _cloud_sync(a, server)
+	server = _cloud_sync(b, server)
+	server = _cloud_sync(a, server)
+	for m: Node in [ma, mb]:
+		check(m.level("blindaje") == 1 and m.level("recuento") == 2 and m.level("dietas") == 1 and m.level("cantidad") == 1,
+			"nube/mejoras nuevas: las cuatro compras en los dos (%s)" % str(m.levels))
+		check(m.commissions == 10 - 4 - 2, "nube/mejoras nuevas: la cartera descuenta lo de los dos, sin duplicar (%d)" % m.commissions)
+	var w := World.new()
+	_worlds.append(w)
+	w.setup(db, "perro_farsez", str(db.stage_list()[0]["id"]), 1, mb.levels)
+	check(w.rerolls == 5 and is_equal_approx(float(w.stats["armor"]), float(db.base_stats("perro_farsez")["armor"]) + 1.0),
+		"nube/mejoras nuevas: la partida del otro dispositivo las aplica (%d re-rolls)" % w.rerolls)
+	_cloud_free([a, b])
 
 
 func _nesting(v: Variant) -> int:

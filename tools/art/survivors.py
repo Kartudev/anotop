@@ -229,6 +229,8 @@ ICONS9 = {
     "duration": ["kkkkkkkk.", ".kwwwwk..", "..kyyk...", "...kk....", "..kwyk...", ".kwyyyk..", "kkkkkkkk.", ".........", "........."],
     "thorns": ["kkkkkk...", "kwwwwkk..", "kwwrwwwk.", "kwwrwwwk.", "kwwrwwwk.", "kwwwwwwk.", "kwwrwwwk.", "kwwwwwwk.", "kkkkkkkk."],
     "fury": ["...k.....", "..kok....", "..korok..", ".korrok..", "korryrok.", "koryyrok.", ".koyyok..", "..kkkk...", "........."],
+    # re-roll (tienda «Recuento de votos»): un dado con tres puntos
+    "reroll": [".kkkkkkk.", "kwwwwwwwk", "kwrwwwwwk", "kwwwwwwwk", "kwwwrwwwk", "kwwwwwwwk", "kwwwwwrwk", "kwwwwwwwk", ".kkkkkkk."],
     "revival": [".kkk.kkk.", "krrrkrrrk", "krrrwrrrk", "krrwwwrrk", ".krrwrrk.", "..krwrk..", "...krk...", "....k....", "........."],
 }
 

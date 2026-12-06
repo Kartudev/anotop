@@ -94,6 +94,7 @@ func _ready() -> void:
 	pause_panel.resume.connect(_toggle_pause)
 	pause_panel.quit.connect(func(): _finish(0.0))
 	level_panel.chosen.connect(_on_chosen)
+	level_panel.reroll_requested.connect(_on_reroll)
 	world.leveled_up.connect(func(): _next_modal.call_deferred())
 	world.chest_opened.connect(func(): _next_modal.call_deferred())
 	chest_panel.closed.connect(_next_modal)
@@ -285,6 +286,19 @@ func _on_chosen(choice: Dictionary) -> void:
 		level_panel.open(world.level - world.pending_levels + 1, world.build_choices())
 	else:
 		_next_modal()
+
+
+## «Re-roll» en la subida de nivel o en el arma inicial: gasta uno y sortea otra vez.
+func _on_reroll() -> void:
+	if not world.start_options.is_empty():
+		if world.rerolls <= 0:
+			return
+		level_panel.reroll(world.reroll_start())
+	else:
+		if not world.can_reroll(level_panel.current_choices()):
+			return
+		level_panel.reroll(world.reroll_choices(level_panel.current_choices()))
+	Audio.sfx("reroll")
 
 
 ## Fin de la partida (muerte, victoria o abandono): guarda el resultado y pasa

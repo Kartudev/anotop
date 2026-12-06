@@ -1,21 +1,29 @@
 extends Control
-## Tienda de mejoras permanentes (data/meta.json, autoload Meta). Una ficha por
-## mejora (rejilla de 3 columnas, navegable con teclado/mando): icono de su
-## estadística, nombre, efecto actual, compras (puntos) y precio. Pulsar la
-## ficha compra (si llega la cartera). Abajo, reembolsar todo (pide confirmar
-## con una segunda pulsación) y volver.
+## Tienda de mejoras permanentes (data/meta.json, autoload Meta). Las mejoras
+## van por grupos (meta.groups: Aguante, Ofensiva, Campaña), cada uno con su
+## título y una rejilla de 3 columnas, todo dentro de una lista con scroll
+## (rueda, arrastrar con el dedo o moviendo el foco con teclado/mando, que la
+## lleva sola). Cada ficha: icono, nombre, efecto actual, compras (puntos) y
+## precio. Pulsar la ficha compra (si llega la cartera). Abajo, reembolsar
+## todo (pide confirmar con una segunda pulsación) y volver.
 
 const COLS := 3
-const CARD_W := 196
+const CARD_W := 192
 const CARD_H := 78
 const TOP := 52
+const LIST_H := 262
 
 var cards: Array[Button] = []
+## Ids de mejora en el orden de `cards`.
+var card_ids: Array = []
+var scroll: ScrollContainer
 var _wallet_l: Label
 var _refund: Button
 var _refund_armed := false
 var _msg: Label
 var _msg_t := 0.0
+var _down_scroll := 0  # scroll al apretar una ficha (arrastrar no compra)
+var _down_pos := Vector2.ZERO  # puntero al apretar una ficha
 
 
 func _ready() -> void:
@@ -23,7 +31,7 @@ func _ready() -> void:
 	Audio.screen("menu")
 	add_child(UI.background("res://assets/backgrounds/menu.png", 0.82))
 	UI.header(self, "Tienda de favores")
-	var sub := UI.styled("Mejoras para siempre. Se pagan con las comisiones que sueltan los jefes.", "DimLabel")
+	var sub := UI.styled("Mejoras para siempre. Se pagan con las comisiones que sueltan los jefes y los logros.", "DimLabel")
 	sub.position = Vector2(UI.S4, 38)
 	add_child(sub)
 	var h := HBoxContainer.new()
@@ -36,28 +44,52 @@ func _ready() -> void:
 	h.add_child(_wallet_l)
 	add_child(h)
 	var db: GameData = Database.data
-	var ups: Array = db.meta_upgrades()
-	for i in ups.size():
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(CARD_W, CARD_H)
-		b.size = b.custom_minimum_size
-		b.position = Vector2(UI.S4 + (i % COLS) * (CARD_W + 8), TOP + (i / COLS) * (CARD_H + 6))
-		b.focus_mode = Control.FOCUS_ALL
-		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var id := str(ups[i]["id"])
-		b.pressed.connect(func(): _buy(id))
-		add_child(b)
-		cards.append(b)
-	for i in cards.size():
-		var b := cards[i]
-		if i % COLS > 0:
-			b.focus_neighbor_left = cards[i - 1].get_path()
-		if i % COLS < COLS - 1 and i + 1 < cards.size():
-			b.focus_neighbor_right = cards[i + 1].get_path()
-		if i >= COLS:
-			b.focus_neighbor_top = cards[i - COLS].get_path()
-		if i + COLS < cards.size():
-			b.focus_neighbor_bottom = cards[i + COLS].get_path()
+	scroll = ScrollContainer.new()
+	scroll.position = Vector2(UI.S4, TOP)
+	scroll.size = Vector2(640 - 2 * UI.S4, LIST_H)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.get_v_scroll_bar().custom_minimum_size.x = 4
+	add_child(scroll)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", UI.S1)
+	list.mouse_filter = Control.MOUSE_FILTER_PASS
+	scroll.add_child(list)
+	var groups: Array = db.meta_groups()
+	if groups.is_empty():
+		groups = [{"id": "", "name": ""}]
+	var sections: Array = []
+	for g in groups:
+		var ups: Array = db.meta_upgrades_in(str(g.get("id", ""))) if str(g.get("id", "")) != "" else db.meta_upgrades()
+		if ups.is_empty():
+			continue
+		if str(g.get("name", "")) != "":
+			list.add_child(_group_title(g))
+		var grid := GridContainer.new()
+		grid.columns = COLS
+		grid.add_theme_constant_override("h_separation", UI.S2)
+		grid.add_theme_constant_override("v_separation", 6)
+		grid.mouse_filter = Control.MOUSE_FILTER_PASS
+		list.add_child(grid)
+		sections.append(grid)
+		for u in ups:
+			var b := Button.new()
+			b.custom_minimum_size = Vector2(CARD_W, CARD_H)
+			b.focus_mode = Control.FOCUS_ALL
+			b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			# PASS: arrastrar con el dedo sobre una ficha también mueve la lista
+			b.mouse_filter = Control.MOUSE_FILTER_PASS
+			var id := str(u["id"])
+			b.button_down.connect(func():
+				_down_scroll = scroll.scroll_vertical
+				_down_pos = get_global_mouse_position())
+			b.pressed.connect(func():
+				if _was_drag():
+					return  # era un arrastre de la lista, no una compra
+				_buy(id))
+			grid.add_child(b)
+			cards.append(b)
+			card_ids.append(id)
 	var back := UI.button("Volver", func(): Session.goto(Session.SCENE_MENU), 80, "GhostButton")
 	back.position = Vector2(UI.S4, 334)
 	add_child(back)
@@ -72,10 +104,59 @@ func _ready() -> void:
 	_msg.size = Vector2(640, 12)
 	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_msg)
+	_link_focus(sections, back)
 	_refresh()
-	UI.enter(cards, 0.025)
+	UI.enter(cards, 0.015)
 	if not cards.is_empty():
 		cards[0].grab_focus.call_deferred()
+
+
+## ¿La pulsación que acaba fue un arrastre? (la lista se ha movido o el
+## puntero se ha ido más de 8 px desde donde se apretó; con teclado o mando, no)
+func _was_drag() -> bool:
+	return absi(scroll.scroll_vertical - _down_scroll) > 4 or get_global_mouse_position().distance_to(_down_pos) > 8.0
+
+
+## Título de un grupo: nombre en dorado y su descripción al lado, con filete.
+func _group_title(g: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UI.S2)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.custom_minimum_size = Vector2(COLS * CARD_W + (COLS - 1) * UI.S2, 14)
+	var nm := UI.shadow_label(str(g.get("name", "")).to_upper(), false, UI.C_GOLD)
+	row.add_child(nm)
+	var d := UI.label(str(g.get("description", "")), false, UI.C_DIM)
+	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	d.clip_text = true
+	row.add_child(d)
+	return row
+
+
+## Teclado/mando: arriba/abajo pasan de un grupo al siguiente por la misma
+## columna (o la última ficha de la fila, si es más corta); abajo del todo, los
+## botones de abajo.
+func _link_focus(sections: Array, below: Control) -> void:
+	var rows: Array = []  # filas de fichas de todos los grupos, en orden
+	for grid in sections:
+		var kids: Array = grid.get_children()
+		for r in range(0, kids.size(), COLS):
+			rows.append(kids.slice(r, mini(r + COLS, kids.size())))
+	for ri in rows.size():
+		var row: Array = rows[ri]
+		for ci in row.size():
+			var b: Button = row[ci]
+			if ci > 0:
+				b.focus_neighbor_left = row[ci - 1].get_path()
+			if ci < row.size() - 1:
+				b.focus_neighbor_right = row[ci + 1].get_path()
+			if ri > 0:
+				var up: Array = rows[ri - 1]
+				b.focus_neighbor_top = up[mini(ci, up.size() - 1)].get_path()
+			if ri < rows.size() - 1:
+				var dn: Array = rows[ri + 1]
+				b.focus_neighbor_bottom = dn[mini(ci, dn.size() - 1)].get_path()
+			else:
+				b.focus_neighbor_bottom = below.get_path()
 
 
 func _process(delta: float) -> void:
@@ -121,12 +202,9 @@ func _on_refund() -> void:
 	_refresh()
 
 
-## "+50 %" (o "-33 % de recarga" en las invertidas): lo que da con `lv` compras.
+## Lo que da con `lv` compras: "+50 %", "x1,25 más rápido", "+2", "+3 re-rolls".
 func _effect(u: Dictionary, lv: int) -> String:
-	var m := Database.data.meta_mult(lv)
-	if u.get("invert", false):
-		return "x%s más rápido" % ("%.2f" % m).rstrip("0").rstrip(".").replace(".", ",")
-	return "+%d %%" % int(round((m - 1.0) * 100.0))
+	return Database.data.meta_effect_text(u, lv)
 
 
 func _refresh() -> void:
@@ -135,9 +213,8 @@ func _refresh() -> void:
 	var spent := Meta.spent()
 	_refund.text = ("¿Seguro? Pulsa otra vez" if _refund_armed else "Reembolsar todo (%d)" % spent)
 	_refund.disabled = spent <= 0
-	var ups: Array = db.meta_upgrades()
 	for i in cards.size():
-		var u: Dictionary = ups[i]
+		var u: Dictionary = db.meta_upgrade(str(card_ids[i]))
 		var b := cards[i]
 		for c in b.get_children():
 			c.queue_free()
@@ -145,17 +222,18 @@ func _refresh() -> void:
 		var lv := Meta.level(id)
 		var mx := db.meta_max_level(id)
 		var price := Meta.price(id)
-		var sd: Dictionary = db.stats.get(str(u["stat"]), {})
+		var sd: Dictionary = db.stats.get(str(u.get("stat", "")), {})
 		var icon_bg := UI.panel(Color(UI.C_BG, 0.9), UI.C_BORDER, 3)
 		icon_bg.position = Vector2(6, 6)
 		icon_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		icon_bg.add_child(UI.image(str(sd.get("icon", "")), 2))
+		icon_bg.add_child(UI.image(db.meta_icon(u), 2))
 		b.add_child(icon_bg)
 		var nm := UI.fit_label(str(u["name"]), CARD_W - 40, 1, UI.C_GOLD if lv > 0 else UI.C_TEXT)
 		nm.position = Vector2(34, 6)
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(nm)
-		var st := UI.label("%s: %s" % [sd.get("name", u["stat"]), _effect(u, lv) if lv > 0 else "sin mejorar"], false, UI.C_BUFF if lv > 0 else UI.C_DIM)
+		var what := "Re-rolls" if str(u.get("effect", "")) == "rerolls" else str(sd.get("name", u.get("stat", "")))
+		var st := UI.label("%s: %s" % [what, _effect(u, lv) if lv > 0 else "sin mejorar"], false, UI.C_BUFF if lv > 0 else UI.C_DIM)
 		st.position = Vector2(34, 18)
 		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(st)

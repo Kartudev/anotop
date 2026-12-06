@@ -118,8 +118,9 @@ func save() -> void:
 	cfg.save(path)
 
 
+## Compras de la mejora `id` (sin pasar de su máximo, ver GameData.meta_level).
 func level(id: String) -> int:
-	return int(levels.get(id, 0))
+	return _db().meta_level(id, levels)
 
 
 ## Precio de la siguiente compra de la mejora `id` (-1 si ya está al máximo).
@@ -151,12 +152,7 @@ func buy(id: String) -> bool:
 
 ## Comisiones gastadas en total (lo que devolvería reembolsar).
 func spent() -> int:
-	var db := _db()
-	var n := 0
-	for id in levels:
-		for l in int(levels[id]):
-			n += db.meta_price(l)
-	return n
+	return _db().meta_spent(levels)
 
 
 ## Devuelve todas las comisiones gastadas y deja las mejoras a cero.
