@@ -21,6 +21,9 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Cuentas de Google (opcionales): secretos GOOGLE_CLIENT_ID y
+  // GOOGLE_CLIENT_SECRET (`wrangler secret put`, docs/cuentas.md). Sin ellos el
+  // juego no muestra el botón. En local van en .dev.vars (ver .dev.vars.example).
   // Cupo diario global de guardados nuevos (tabla counters de D1). Si se
   // agota, POST /api/save/new responde 503 hasta el día siguiente (UTC).
   "vars": { "NEW_SAVES_PER_DAY": "5000" },
@@ -29,9 +32,11 @@
   //   RATE_LIMITER        por IP, todo /api
   //   NEW_LIMITER         por IP, solo POST /api/save/new
   //   NEW_GLOBAL_LIMITER  una sola clave: guardados nuevos por colo y minuto
+  //   RUN_LIMITER         por jugador: partidas empezadas por minuto
   "ratelimits": [
     { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } },
     { "name": "NEW_LIMITER", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } },
-    { "name": "NEW_GLOBAL_LIMITER", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } }
+    { "name": "NEW_GLOBAL_LIMITER", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } },
+    { "name": "RUN_LIMITER", "namespace_id": "1004", "simple": { "limit": 12, "period": 60 } }
   ]
 }

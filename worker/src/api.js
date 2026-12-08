@@ -5,6 +5,11 @@
 //   GET  /api/save/:code   -> 200 {version, updated_at, data} | 404
 //   PUT  /api/save/:code   -> 200 {version, updated_at}        cuerpo {version, data}
 //                             409 {version, updated_at, data} si `version` no es la actual
+//   GET/PUT /api/save/me   -> igual, con la sesión de Google (401 sin ella)
+//
+// Cuentas (auth.js): /api/auth/google/start y /callback, /api/auth/logout.
+// Identidad y clasificación (board.js): /api/account (GET, DELETE), /nickname,
+// /link; /api/run/start y /finish; /api/leaderboard.
 //
 // En D1 solo va el SHA-256 del código. Las IPs solo se usan en memoria, en los
 // limitadores de Workers (bindings *_LIMITER), y nunca se guardan.
@@ -22,92 +27,16 @@
 //     tamaño, profundidad y forma; sentencias preparadas siempre.
 
 import { generateCode, normalizeCode, hashCode } from "./code.js";
+import { MAX_BYTES, json, error, tooMany, readBody, crossSite, isJson, isPlainObject, limited, clientIp, rateLimited } from "./http.js";
+import { dailyQuotaFull, countNew, today } from "./quota.js";
+import { startLogin, finishLogin, sessionPlayer } from "./auth.js";
+import { getAccount, setNickname, linkCode, deleteAccount, logout, startRun, finishRun, getLeaderboard } from "./board.js";
 
-export const MAX_BYTES = 32 * 1024;
-// Cupo diario de guardados nuevos si no viene en vars.NEW_SAVES_PER_DAY.
-export const DEFAULT_NEW_PER_DAY = 5000;
-const DAY_MS = 86_400_000;
+export { MAX_BYTES, error };
+export { DEFAULT_NEW_PER_DAY } from "./quota.js";
 // Escrituras por código y ventana (además del límite por IP del binding).
 export const WRITES_PER_WINDOW = 30;
 export const WINDOW_MS = 60_000;
-
-const JSON_HEADERS = {
-  "content-type": "application/json; charset=utf-8",
-  "cache-control": "no-store",
-  // Sin comprimir: el HTTPRequest de Godot en la web recibe el cuerpo ya
-  // descomprimido por el navegador pero vería "gzip" y lo intentaría otra vez.
-  "content-encoding": "identity",
-  // La API nunca sirve HTML ni se embebe: cabeceras cerradas.
-  "x-content-type-options": "nosniff",
-  "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-  "x-frame-options": "DENY",
-  "referrer-policy": "no-referrer",
-  "strict-transport-security": "max-age=31536000",
-  "cross-origin-resource-policy": "same-origin",
-};
-
-function json(body, status = 200, extra = {}) {
-  return new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, ...extra } });
-}
-
-export function error(status, code, message, extra = {}) {
-  return json({ error: code, message }, status, extra);
-}
-
-// Lee el cuerpo con tope de tamaño, en streaming: no se fía de content-length
-// ni carga en memoria más de lo permitido aunque llegue troceado.
-async function readBody(request) {
-  const cap = MAX_BYTES + 1024;
-  const len = Number(request.headers.get("content-length") || 0);
-  if (len > cap) return { tooLarge: true };
-  const chunks = [];
-  let total = 0;
-  if (request.body) {
-    const reader = request.body.getReader();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > cap) {
-        await reader.cancel().catch(() => {});
-        return { tooLarge: true };
-      }
-      chunks.push(value);
-    }
-  }
-  if (total === 0) return { value: undefined };
-  const buf = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    buf.set(c, off);
-    off += c.byteLength;
-  }
-  try {
-    return { value: JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buf)) };
-  } catch {
-    return { invalid: true };
-  }
-}
-
-// Anti-CSRF: la API es solo para el propio juego (mismo origen). Un navegador
-// manda Origin en POST/PUT y Sec-Fetch-Site en todo; si dicen otro sitio, fuera.
-// Sin esas cabeceras (curl, Godot de escritorio con --nube) se deja pasar: no
-// hay cookies ni sesión que robar, solo se protege del abuso desde otras webs.
-function crossSite(request, url) {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== url.origin) return true;
-  const site = request.headers.get("sec-fetch-site");
-  return site === "cross-site" || site === "same-site";
-}
-
-function isJson(request) {
-  const ct = (request.headers.get("content-type") || "").toLowerCase();
-  return ct.split(";")[0].trim() === "application/json";
-}
-
-function isPlainObject(v) {
-  return v !== null && typeof v === "object" && !Array.isArray(v);
-}
 
 // Validación básica del guardado: objeto JSON con "v" numérico, <= 64 KB
 // serializado y sin anidar demasiado.
@@ -126,42 +55,9 @@ export function validateData(data) {
   return null;
 }
 
-async function limited(limiter, key) {
-  if (!limiter) return false;
-  const { success } = await limiter.limit({ key });
-  return !success;
-}
-
-async function rateLimited(request, env, key) {
-  const ip = request.headers.get("cf-connecting-ip") || "local";
-  return limited(env.RATE_LIMITER, `${key}:${ip}`);
-}
-
-const tooMany = (msg = "Demasiadas peticiones") => error(429, "rate_limited", msg, { "retry-after": "60" });
-
-// Cupo diario de guardados nuevos (global, en D1: una fila en `counters`).
-function newPerDay(env) {
-  const n = Number(env.NEW_SAVES_PER_DAY);
-  return Number.isFinite(n) && n >= 0 ? n : DEFAULT_NEW_PER_DAY;
-}
-
-async function dailyQuotaFull(env, day) {
-  const row = await env.SAVES.prepare("SELECT bucket, n FROM counters WHERE name = ?1").bind("new").first();
-  return !!row && row.bucket === day && row.n >= newPerDay(env);
-}
-
-async function countNew(env, day) {
-  await env.SAVES.prepare(
-    "INSERT INTO counters (name, bucket, n) VALUES (?1, ?2, 1) ON CONFLICT(name) DO UPDATE SET " +
-      "n = CASE WHEN counters.bucket = excluded.bucket THEN counters.n + 1 ELSE 1 END, bucket = excluded.bucket",
-  )
-    .bind("new", day)
-    .run();
-}
-
 async function createSave(request, env) {
   if (await rateLimited(request, env, "new")) return tooMany();
-  const ip = request.headers.get("cf-connecting-ip") || "local";
+  const ip = clientIp(request);
   if (await limited(env.NEW_LIMITER, `new:${ip}`)) return tooMany("Demasiados códigos nuevos; espera un minuto");
   if (await limited(env.NEW_GLOBAL_LIMITER, "new:global"))
     return error(503, "busy", "La nube está saturada; prueba en un rato", { "retry-after": "60" });
@@ -177,7 +73,7 @@ async function createSave(request, env) {
   if (bad) return error(400, "bad_data", bad);
   const text = JSON.stringify(data);
   const now = Date.now();
-  const day = Math.floor(now / DAY_MS);
+  const day = today();
   if (await dailyQuotaFull(env, day))
     return error(503, "quota", "Hoy ya no se pueden crear más códigos; prueba mañana", { "retry-after": "3600" });
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -197,9 +93,9 @@ async function createSave(request, env) {
   return error(500, "collision", "No se pudo generar un código");
 }
 
-async function getSave(request, env, code) {
+// `hash` es la clave de la fila: la del código o la de la cuenta.
+async function getSave(request, env, hash) {
   if (await rateLimited(request, env, "get")) return tooMany();
-  const hash = await hashCode(code);
   const row = await env.SAVES.prepare("SELECT data, version, updated_at FROM saves WHERE code_hash = ?1")
     .bind(hash)
     .first();
@@ -207,7 +103,7 @@ async function getSave(request, env, code) {
   return json({ version: row.version, updated_at: row.updated_at, data: JSON.parse(row.data) });
 }
 
-async function putSave(request, env, code) {
+async function putSave(request, env, hash) {
   if (await rateLimited(request, env, "put")) return tooMany();
   const body = await readBody(request);
   if (body.tooLarge) return error(413, "too_large", "Guardado demasiado grande");
@@ -217,7 +113,6 @@ async function putSave(request, env, code) {
     return error(400, "bad_request", "Falta version (entero) en el cuerpo");
   const bad = validateData(b.data);
   if (bad) return error(400, "bad_data", bad);
-  const hash = await hashCode(code);
   const row = await env.SAVES.prepare(
     "SELECT data, version, updated_at, win_start, win_count FROM saves WHERE code_hash = ?1",
   )
@@ -248,27 +143,53 @@ async function putSave(request, env, code) {
   return json({ version: b.version + 1, updated_at: now });
 }
 
+// Rutas fijas fuera de /api/save: método -> manejador.
+const ROUTES = {
+  "auth/google/start": { GET: startLogin },
+  "auth/google/callback": { GET: finishLogin },
+  "auth/logout": { POST: logout },
+  account: { GET: getAccount, DELETE: deleteAccount },
+  "account/nickname": { PUT: setNickname },
+  "account/link": { POST: linkCode },
+  "run/start": { POST: startRun },
+  "run/finish": { POST: finishRun },
+  leaderboard: { GET: getLeaderboard },
+};
+// Navegaciones de ida y vuelta a Google: llegan de otro sitio por definición.
+const NAVIGATIONS = ["auth/google/start", "auth/google/callback"];
+
+const badMethod = (allowed) => error(405, "method", `Usa ${allowed.join(" o ")}`, { allow: allowed.join(", ") });
+
 export async function handleApi(request, env) {
   const url = new URL(request.url);
-  const parts = url.pathname.split("/").filter(Boolean); // ["api", "save", ...]
-  if (parts[0] !== "api" || parts[1] !== "save" || parts.length !== 3) return error(404, "not_found", "Ruta desconocida");
-  const isNew = parts[2] === "new";
-  const allowed = isNew ? ["POST"] : ["GET", "PUT"];
-  if (!allowed.includes(request.method))
-    return error(405, "method", `Usa ${allowed.join(" o ")}`, { allow: allowed.join(", ") });
-  if (crossSite(request, url)) return error(403, "forbidden", "Solo desde el propio juego");
+  const parts = url.pathname.split("/").filter(Boolean); // ["api", ...]
+  if (parts[0] !== "api") return error(404, "not_found", "Ruta desconocida");
+  const route = parts.slice(1).join("/");
+  const isSave = parts[1] === "save" && parts.length === 3;
+  if (!isSave && !Object.hasOwn(ROUTES, route)) return error(404, "not_found", "Ruta desconocida");
+  const isNew = isSave && parts[2] === "new";
+  const allowed = isSave ? (isNew ? ["POST"] : ["GET", "PUT"]) : Object.keys(ROUTES[route]);
+  if (!allowed.includes(request.method)) return badMethod(allowed);
+  if (!NAVIGATIONS.includes(route) && crossSite(request, url)) return error(403, "forbidden", "Solo desde el propio juego");
   if (request.method !== "GET" && !isJson(request))
     return error(415, "content_type", "Content-Type debe ser application/json");
+  if (!isSave) return ROUTES[route][request.method](request, env);
   if (isNew) return createSave(request, env);
-  let raw;
-  try {
-    raw = decodeURIComponent(parts[2]);
-  } catch {
-    return error(400, "bad_code", "Código no válido");
+  let key;
+  if (parts[2] === "me") {
+    key = await sessionPlayer(request, env);
+    if (!key) return error(401, "no_session", "La sesión ha caducado");
+  } else {
+    let raw;
+    try {
+      raw = decodeURIComponent(parts[2]);
+    } catch {
+      return error(400, "bad_code", "Código no válido");
+    }
+    const code = normalizeCode(raw);
+    if (!code) return error(400, "bad_code", "Código no válido");
+    key = await hashCode(code);
   }
-  const code = normalizeCode(raw);
-  if (!code) return error(400, "bad_code", "Código no válido");
-  if (request.method === "GET") return getSave(request, env, code);
-  return putSave(request, env, code);
+  if (request.method === "GET") return getSave(request, env, key);
+  return putSave(request, env, key);
 }
-

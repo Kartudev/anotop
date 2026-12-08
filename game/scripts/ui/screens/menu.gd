@@ -51,6 +51,7 @@ func _ready() -> void:
 	# método (no lambda): al cerrarse el menú la conexión se suelta sola
 	Meta.changed.connect(_shop_text)
 	col.add_child(_shop)
+	col.add_child(UI.button("Clasificación", func(): Session.goto(Session.SCENE_LEADERBOARD), 180))
 	var guide := FusionGuide.new()
 	var options := OptionsPanel.new()
 	var cloud := CloudPanel.new()
@@ -65,11 +66,13 @@ func _ready() -> void:
 	# opciones y contribuir, también en una fila
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", UI.S1)
-	row2.add_child(UI.button("Opciones", func(): options.open(), 88))
-	row2.add_child(UI.button("Contribuir", func(): contribute.open(), 88))
+	var desktop := OS.get_name() != "Web"
+	row2.add_child(UI.button("Opciones", func(): options.open(), 66 if desktop else 88))
+	row2.add_child(UI.button("Contribuir", func(): contribute.open(), 66 if desktop else 88))
+	# «Salir» (solo escritorio) comparte fila: no cabe otra sobre la ayuda
+	if desktop:
+		row2.add_child(UI.button("Salir", func(): get_tree().quit(), 40, "GhostButton"))
 	col.add_child(row2)
-	if OS.get_name() != "Web":
-		col.add_child(UI.button("Salir", func(): get_tree().quit(), 180, "GhostButton"))
 	first.grab_focus()
 
 	# notas de parche (con la nota de la redacción debajo): flecha derecha
@@ -109,3 +112,10 @@ func _ready() -> void:
 		CloudSave.status_changed.connect(_cloud_text)
 		add_child(_cloud)
 		move_child(_cloud, guide.get_index())  # debajo de las ventanas
+		# al volver de Google, se enseña el resultado en el panel de la nube
+		var show_login := func():
+			if CloudSave.login_result != "":
+				cloud.open()
+		CloudSave.account_changed.connect(show_login)
+		tree_exiting.connect(func(): CloudSave.account_changed.disconnect(show_login))
+		show_login.call_deferred()

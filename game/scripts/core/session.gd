@@ -9,6 +9,7 @@ const SCENE_GAME_OVER := "res://scenes/game_over.tscn"
 const SCENE_MAPS := "res://scenes/map_select.tscn"
 const SCENE_SHOP := "res://scenes/shop.tscn"
 const SCENE_ACHIEVEMENTS := "res://scenes/achievements.tscn"
+const SCENE_LEADERBOARD := "res://scenes/leaderboard.tscn"
 
 var character_id := ""
 var stage_id := ""

@@ -21,23 +21,41 @@ a { color: #8fd3ff; }
 <h1>Privacidad</h1>
 <p class="dim">Anotop · última actualización: diciembre de 2026</p>
 
-<p>Resumen: el juego no tiene cuentas, no pide ni guarda tu nombre, tu correo ni tu IP, no usa cookies ni analítica y no muestra anuncios.</p>
+<p>Resumen: se puede jugar sin cuenta ni registro. No pedimos ni guardamos tu nombre, tu correo, tu foto ni tu IP, no hay analítica ni anuncios, y la única cookie es la de la sesión, si decides entrar con Google.</p>
+
+<h2>Menores de 14 años</h2>
+<p><strong>Si tienes menos de 14 años no te registres:</strong> no entres con Google, no crees un código de sincronización y no publiques en la clasificación. Puedes jugar igualmente: todo se queda en tu navegador.</p>
 
 <h2>Lo que se queda en tu navegador</h2>
-<p>Tu progreso (comisiones, mejoras, logros, ajustes) se guarda en el almacenamiento local de tu navegador. No sale de tu dispositivo salvo que actives el guardado en la nube. Si borras los datos del sitio, se pierde.</p>
+<p>Tu progreso (comisiones, mejoras, logros, ajustes) y, si usas la nube, tu código se guardan en el almacenamiento local de tu navegador. Sin nube, no sale de tu dispositivo. Si borras los datos del sitio, se pierde.</p>
 
 <h2>Guardado en la nube (opcional)</h2>
-<p>Si creas un código de sincronización, se envía a nuestro servidor una copia de tu progreso de juego para que puedas recuperarla en otro dispositivo. En el servidor solo se guarda:</p>
+<p>Sirve para recuperar tu progreso en otro dispositivo, con un código de sincronización o con tu cuenta de Google. En el servidor se guarda:</p>
 <ul>
 <li>un resumen criptográfico (hash SHA-256) del código, nunca el código en sí;</li>
-<li>el progreso del juego tal cual (números, desbloqueos, logros y ajustes de la guía);</li>
+<li>el progreso del juego (números, desbloqueos, logros y ajustes de la guía);</li>
 <li>la fecha de creación y de la última actualización, y un número de versión.</li>
 </ul>
-<p>No se guarda nada que te identifique: ni IP, ni datos del dispositivo, ni nombre. Cualquiera que tenga tu código puede ver y cambiar ese progreso, así que no lo compartas. Para dejar de sincronizar, pulsa «Desvincular» en el juego.</p>
-<p>Los guardados que no se actualicen en 12 meses podrán borrarse.</p>
+<p>Cualquiera que tenga tu código puede ver y cambiar ese progreso, así que no lo compartas.</p>
 
-<h2>Proveedor</h2>
-<p>El juego y el guardado en la nube se alojan en <a href="https://www.cloudflare.com/es-es/privacypolicy/" rel="noopener noreferrer">Cloudflare</a>. Para servir la web y protegerla de abusos, Cloudflare procesa datos técnicos de cada conexión (como la IP) según su propia política. El juego usa la IP solo de forma momentánea para limitar peticiones abusivas, sin guardarla.</p>
+<h2>Entrar con Google (opcional)</h2>
+<p>El inicio de sesión se hace en la página de Google. Solo pedimos el permiso mínimo (<code>openid</code>): Google nos da un identificador de tu cuenta, del que guardamos únicamente un hash, para reconocerte al volver. No recibimos tu contraseña, correo, nombre ni foto, y la web no carga scripts de Google.</p>
+<p>Cookies, solo para quien entra con Google, propias y no accesibles desde scripts: una temporal (10 minutos) durante el inicio de sesión y la de la sesión (60 días como máximo, o hasta que pulses «Cerrar sesión»). En el servidor se guarda un hash de la sesión y su caducidad.</p>
+
+<h2>Clasificación (opcional)</h2>
+<p>Solo apareces si usas la nube (código o Google) <strong>y eliges un apodo</strong>. Es público: cualquiera puede ver tu apodo y, de tu mejor partida, el tiempo, las bajas, el candidato, el mapa y los modos. No pongas tu nombre real ni datos personales en el apodo. Mientras juegas una partida que puede puntuar se guarda además la hora de inicio, para comprobar que la marca es creíble. Si hay trampas o apodos ofensivos podemos borrar la marca o impedir que esa identidad publique.</p>
+
+<h2>Cuánto tiempo se guarda y cómo borrarlo</h2>
+<ul>
+<li>En el juego, abre «Guardado en la nube» y pulsa <strong>«Borrar mis datos»</strong>: se borran al momento la cuenta y el código de ese dispositivo, con su guardado, apodo, marcas y sesiones. La clasificación puede tardar un par de minutos en reflejarlo. Tu progreso local no se toca.</li>
+<li>«Cerrar sesión» o «Desvincular» solo dejan de sincronizar: los datos siguen en la nube.</li>
+<li>Los guardados que no se actualicen en 12 meses podrán borrarse, con su apodo y sus marcas.</li>
+<li>Si has perdido el código y no usaste Google, no podemos saber cuál es el tuyo; para borrar una marca de la clasificación, pídelo en el <a href="https://github.com/Kartudev/anotop/issues" rel="noopener noreferrer">repositorio del juego</a> indicando el apodo (sin datos personales).</li>
+</ul>
+
+<h2>Terceros</h2>
+<p>El juego, la nube y la clasificación se alojan en <a href="https://www.cloudflare.com/es-es/privacypolicy/" rel="noopener noreferrer">Cloudflare</a>. Para servir la web y protegerla de abusos, Cloudflare procesa datos técnicos de cada conexión (como la IP) según su propia política. El juego usa la IP solo de forma momentánea para limitar peticiones abusivas, sin guardarla.</p>
+<p>Si entras con Google, <a href="https://policies.google.com/privacy?hl=es" rel="noopener noreferrer">Google</a> trata los datos de ese inicio de sesión según su política, y sabe que has entrado en Anotop. Puedes quitar el acceso desde tu cuenta de Google.</p>
 
 <h2>Cambios</h2>
 <p>Si el juego incorpora anuncios o cualquier otra cosa que trate datos personales, se actualizará esta página antes.</p>

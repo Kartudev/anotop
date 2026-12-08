@@ -2,6 +2,17 @@
   "_comment": "Notas de parche del menú principal. La primera entrada sin \"pending\" es la versión del juego (única fuente de verdad). Más reciente arriba. Ver README.md, sección «Notas de parche».",
   "entries": [
     {
+      "version": "0.14.0",
+      "date": "2026-12-08",
+      "title": "Recuento oficial",
+      "notes": [
+        "Clasificación global: quién aguanta más, en general y con cada candidato, en Legislatura y en Ilimitado. Entra desde el menú, aunque no estés registrado.",
+        "Para salir en ella necesitas un código o una cuenta de Google y elegir un apodo. Sin apodo no se publica nada.",
+        "Entra con Google para guardar tu progreso (opcional, mayores de 14). Se junta con lo que ya tenías: no se pierde nada ni se duplican comisiones.",
+        "De Google no guardamos ni tu nombre ni tu correo ni tu foto. Y con «Borrar mis datos» te llevas la cuenta, el guardado y las marcas."
+      ]
+    },
+    {
       "version": "0.13.0",
       "date": "2026-12-06",
       "title": "Recuento de votos",

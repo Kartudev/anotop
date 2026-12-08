@@ -13,6 +13,10 @@ Auditoría previa a abrir el juego al público (diciembre de 2026). Resumen de l
 - **Errores**: mensajes cortos sin detalles; un fallo interno da `500 {"error":"internal"}` y el detalle solo va a `console.error` del Worker (sin IP ni código).
 - **Cabeceras de la API**: `nosniff`, CSP `default-src 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, HSTS, `Cross-Origin-Resource-Policy: same-origin`, `Cache-Control: no-store`.
 
+## Cuentas y clasificación
+
+Flujo OAuth, cookies y CSRF en [cuentas.md](cuentas.md); antitrampas y moderación en [clasificacion.md](clasificacion.md). Los secretos de Google van con `wrangler secret put`, nunca en el repo; `.dev.vars.example` solo lleva valores falsos. La CSP del juego no cambia.
+
 ## Limpieza de guardados abandonados (política; no automatizada todavía)
 
 Los guardados sin actualizar en **12 meses** se pueden borrar (el aviso de privacidad lo avisa: «podrán borrarse»). Hoy no se ejecuta nada: cuando haga falta, a mano (comprobar antes con el `SELECT`):
@@ -20,6 +24,12 @@ Los guardados sin actualizar en **12 meses** se pueden borrar (el aviso de priva
 ```powershell
 npx wrangler d1 execute SAVES --remote --command "SELECT COUNT(*) FROM saves WHERE updated_at < (unixepoch() - 365*86400) * 1000"
 npx wrangler d1 execute SAVES --remote --command "DELETE FROM saves WHERE updated_at < (unixepoch() - 365*86400) * 1000"
+```
+
+Después, borrar lo que quede de esas identidades:
+
+```powershell
+npx wrangler d1 execute SAVES --remote --command "DELETE FROM scores WHERE player NOT IN (SELECT code_hash FROM saves); DELETE FROM runs WHERE player NOT IN (SELECT code_hash FROM saves); DELETE FROM sessions WHERE player NOT IN (SELECT code_hash FROM saves); DELETE FROM players WHERE id NOT IN (SELECT code_hash FROM saves)"
 ```
 
 Si se automatiza, un Cron Trigger del Worker que borre por lotes (`… LIMIT 1000`) una vez al día; no hace falta índice en `updated_at` (cada índice cuesta una escritura más por `PUT`).

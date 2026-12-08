@@ -22,6 +22,8 @@ los datos en [`game/data/README.md`](../game/data/README.md).
 Más documentación técnica:
 
 - [Guardado en la nube](guardado-nube.md): API, códigos, reglas de fusión y D1.
+- [Cuentas de Google](cuentas.md): inicio de sesión, credenciales y proveedor falso para pruebas.
+- [Clasificaciones](clasificacion.md): reglas, antitrampas y moderación.
 - [Seguridad](seguridad.md): defensas de la API, CSP, cabeceras y CI.
 
 ## En local

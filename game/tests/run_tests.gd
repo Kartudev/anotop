@@ -98,6 +98,9 @@ func _initialize() -> void:
 	test_cloud_merge_achievements()
 	test_cloud_sanitize()
 	test_cloud_merge_new_upgrades()
+	test_cloud_google_link()
+	test_cloud_identity()
+	test_cloud_throttle()
 	test_achievements_data()
 	test_weapon_kill_count()
 	test_achievement_reward_once()
@@ -133,6 +136,7 @@ func _process(_delta: float) -> bool:
 	if _frame == 4:
 		test_contribute_menu(_menu)
 		test_changelog_menu(_menu)
+		test_leaderboard_ui(_menu)
 		_menu.queue_free()
 		# tienda y subida de nivel con un progreso de prueba (no el del jugador)
 		var meta: Node = get_root().get_node("Meta")
@@ -4531,3 +4535,118 @@ func _nesting(v: Variant) -> int:
 			m = maxi(m, _nesting(x))
 		return m + 1
 	return 0
+
+
+## Entrar con Google teniendo código: se funden el código, la cuenta (con lo de
+## otro dispositivo) y lo de aquí sin duplicar comisiones ni perder nada.
+func test_cloud_google_link() -> void:
+	var a := _cloud_device("g_a", true)
+	var b := _cloud_device("g_b", true)
+	var phone := _cloud_device("g_c", true)
+	var ma: Node = a["meta"]
+	var mb: Node = b["meta"]
+	var mc: Node = phone["meta"]
+	var reward := db.achievement_reward()
+	# A y B comparten código; C ya usaba la cuenta de Google
+	ma.add_commissions(10)
+	ma.buy("vida")
+	var code_save := _cloud_sync(a, null)
+	code_save = _cloud_sync(b, code_save)
+	mb.add_commissions(4)
+	code_save = _cloud_sync(b, code_save)  # A aún no lo ha visto
+	mc.add_commissions(7)
+	var account := _cloud_sync(phone, null)
+	# A entra con Google: primero su código (CloudSave._merge_code) y luego la cuenta
+	_cloud_sync(a, code_save)
+	account = _cloud_sync(a, account)
+	var total := 10 + 4 + 7 - _cloud_spent({"vida": 1})
+	check(ma.commissions == total and ma.level("vida") == 1, "nube/google: código + cuenta + local sin duplicar (%d, esperado %d)" % [ma.commissions, total])
+	# repetir la entrada (reintento) no cambia nada
+	_cloud_sync(a, code_save)
+	var again := _cloud_sync(a, account)
+	check(ma.commissions == total and CloudMerge.to_json(again) == CloudMerge.to_json(account), "nube/google: entrar dos veces no cambia nada (%d)" % ma.commissions)
+	# B entra después con la misma cuenta y el mismo código: tampoco se duplica
+	_cloud_sync(b, code_save)
+	account = _cloud_sync(b, account)
+	_cloud_sync(phone, account)
+	check(mb.commissions == total and mc.commissions == total, "nube/google: el segundo dispositivo tampoco duplica (B %d, C %d)" % [mb.commissions, mc.commissions])
+	# un logro conseguido en dos sitios antes de entrar se cobra una vez
+	var d := _cloud_device("g_d", true)
+	var e := _cloud_device("g_e", true)
+	for dev in [d, e]:
+		dev["meta"].record_run({"stage": str(db.stage_list()[0]["id"]), "character": "perro_farsez", "kills": 5000, "time": 120.0})
+	var one: int = d["meta"].commissions
+	check(one > 0 and one == reward * d["meta"].ach_done.size(), "nube/google: hay logros que cobrar (%d)" % one)
+	var shared := _cloud_sync(d, null)
+	_cloud_sync(e, shared)
+	check(e["meta"].commissions == one, "nube/google: los logros repetidos se cobran una vez (%d, esperado %d)" % [e["meta"].commissions, one])
+	_cloud_free([a, b, phone, d, e])
+
+
+## Qué identidad usa CloudSave: rutas, cabeceras y estado guardado.
+func test_cloud_identity() -> void:
+	var cs: Node = load("res://scripts/core/cloud_save.gd").new()
+	cs.path = "user://nube_identidad_test.cfg"
+	DirAccess.remove_absolute(cs.path)
+	cs.load_state()
+	check(not cs.is_linked() and cs._id_headers().is_empty(), "nube/identidad: sin nada, sin identidad")
+	cs.code = "PERRO-7K2F-9QXM-4HTR"
+	check(cs.is_linked() and cs._save_route() == "/api/save/PERRO-7K2F-9QXM-4HTR", "nube/identidad: ruta del código")
+	check(cs._id_headers() == PackedStringArray(["X-Anotop-Code: PERRO-7K2F-9QXM-4HTR"]), "nube/identidad: cabecera del código")
+	cs.google = true
+	cs.code_merged = true
+	check(cs.is_linked() and cs._save_route() == "/api/save/me" and cs._id_headers().is_empty(), "nube/identidad: con Google, solo la cookie")
+	cs.save_state()
+	cs.google = false
+	cs.code_merged = false
+	cs.load_state()
+	check(cs.google and cs.code_merged and cs.code == "PERRO-7K2F-9QXM-4HTR", "nube/identidad: el modo Google se recuerda")
+	cs._leave_google()
+	check(not cs.google and cs.code == "PERRO-7K2F-9QXM-4HTR", "nube/identidad: al cerrar sesión queda el código")
+	DirAccess.remove_absolute(cs.path)
+	cs.free()
+
+
+## El cliente no pasa de la regla WAF: 10 peticiones cada 10 s.
+func test_cloud_throttle() -> void:
+	var cs: GDScript = load("res://scripts/core/cloud_save.gd")
+	var sent: Array = []
+	var log: Array = []
+	var now := 0
+	for i in 40:
+		now += cs.throttle_wait(sent, now)
+		check(cs.throttle_wait(sent, now) == 0, "nube/límite: tras esperar se puede (%d)" % i)
+		sent.append(now)
+		log.append(now)
+	var worst := 0
+	for t in log:
+		worst = maxi(worst, log.filter(func(x): return x >= t and x < t + 10000).size())
+	check(worst <= 8, "nube/límite: como mucho %d peticiones en 10 s" % worst)
+
+
+## Pantalla de clasificación: pestañas, filas, posición propia y datos raros.
+func test_leaderboard_ui(menu: Node) -> void:
+	check(menu.find_children("*", "Button", true, false).any(func(b): return b.text == "Clasificación"), "clasificación: botón en el menú")
+	var s: Control = load("res://scenes/leaderboard.tscn").instantiate()
+	get_root().add_child(s)
+	check(s._tabs.size() == db.character_list().size() + 1 and s._tabs.has("global"), "clasificación: Global y una pestaña por candidato")
+	for c in db.character_list():
+		check(s.TAB_NAMES.has(str(c["id"])), "clasificación: nombre corto de %s" % c["id"])
+	check("web" in s._msg.text, "clasificación: fuera de la web lo dice (%s)" % s._msg.text)
+	var row := {"nickname": "Ana", "time": 600, "kills": 1234, "character": "perro_farsez", "stage": "la_moncloa", "limit_break": true, "slots": 2}
+	var vals: Array = s._values("1º", row)
+	check(vals[2] == "10:00" and vals[3] == "1234" and vals[4] == "Farsez" and vals[6] == "Limit · -2 huecos", "clasificación: fila (%s)" % str(vals))
+	s._clear()
+	var many: Array = []
+	for i in 130:
+		many.append(row)
+	many.append("basura")
+	var me := row.duplicate()
+	me["rank"] = 142
+	s._fill({"rows": many, "me": me})
+	check(s._rows.get_child_count() == 100, "clasificación: como mucho 100 filas (%d)" % s._rows.get_child_count())
+	check(s._mine.get_child_count() == 1 and s._mine.get_child(0).get_child(0).text == "142º", "clasificación: tu puesto aunque quede fuera")
+	s._clear()
+	s._fill({"rows": [], "me": null})
+	check(s._rows.get_child_count() == 1 and s._mine.get_child_count() == 1, "clasificación: tabla vacía y sin marca propia")
+	s.free()

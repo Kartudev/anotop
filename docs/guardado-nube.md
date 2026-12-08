@@ -1,6 +1,6 @@
 # Guardado en la nube
 
-El progreso (comisiones, mejoras, mapas, modos, logros y fusiones descubiertas) se puede sincronizar entre dispositivos con un **código de sincronización**, sin cuentas ni correos. En el juego: indicador «Nube: …» arriba a la derecha del menú, o *Opciones → Guardado en la nube…*.
+El progreso (comisiones, mejoras, mapas, modos, logros y fusiones descubiertas) se puede sincronizar entre dispositivos con un **código de sincronización**, sin cuentas ni correos, o con una [cuenta de Google](cuentas.md) (opcional). La [clasificación](clasificacion.md) usa la misma identidad. En el juego: indicador «Nube: …» arriba a la derecha del menú, o *Opciones → Guardado en la nube…*.
 
 ## Arquitectura
 
@@ -10,6 +10,8 @@ El progreso (comisiones, mejoras, mapas, modos, logros y fusiones descubiertas) 
   - `POST /api/save/new` (cuerpo opcional `{data}`) → `201 {code, version, updated_at}`
   - `GET /api/save/:code` → `{version, updated_at, data}` o `404`
   - `PUT /api/save/:code` con `{version, data}` → `{version, updated_at}`; si `version` no es la actual, `409` con lo que hay (concurrencia optimista: el cliente fusiona y reintenta).
+  - `GET`/`PUT /api/save/me`: igual, con la sesión de Google.
+  - Cuentas y clasificación: ver [cuentas.md](cuentas.md) y [clasificacion.md](clasificacion.md) (migración `0003`).
 - **Códigos**: `PALABRA-XXXX-XXXX-XXXX` (p. ej. `CONGRESO-V4Q3-7J8T-8C2H`): una de 32 palabras temáticas + 12 caracteres de un alfabeto de 30 sin ambiguos (sin `0 O 1 I L U`) ≈ 64 bits. Se aceptan en minúsculas, con espacios o sin guiones.
 - **Límites**: 32 KB por guardado, JSON objeto con `v` entero y anidación ≤ 16; 30 escrituras por código y minuto (contador en la propia fila); 60 peticiones por IP y minuto en toda la API y 5 códigos nuevos por IP y minuto con el [Rate Limiting de Workers](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) (bindings `RATE_LIMITER` y `NEW_LIMITER`, en memoria: no persisten la IP); 30 códigos nuevos por minuto y colo (`NEW_GLOBAL_LIMITER`) y un cupo diario global de códigos nuevos (`vars.NEW_SAVES_PER_DAY`, 5000; tabla `counters` de D1). Detalles en [Seguridad](seguridad.md).
 - **Cliente** (Godot): autoload `CloudSave` (`game/scripts/core/cloud_save.gd`, red y estado propio en `user://nube.cfg`), fusión en `CloudMerge` (`game/scripts/core/cloud_merge.gd`, estático y testeable) y la ventana `CloudPanel` (`game/scripts/ui/cloud_panel.gd`). El guardado local (`progreso.cfg`, IndexedDB en el navegador) sigue siendo la copia de trabajo y el respaldo sin conexión. Sincroniza al abrir el juego (descarga, fusiona, sube si hay algo nuevo) y tras cada `Meta.changed` (fin de partida, compra, logro...) con 4 s de retardo; sin red reintenta cada 60 s. Solo en el export Web (o con `--nube=<origen>` para probar desde el editor); en el editor y en headless no hace nada.

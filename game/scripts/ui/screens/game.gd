@@ -55,6 +55,7 @@ func _ready() -> void:
 	for i in drops.size():
 		world.drop_pickup(drops[i], world.ppos + Vector2.RIGHT.rotated(TAU * i / drops.size()) * 90.0)
 	add_child(world)
+	_start_ranked()
 	view = WorldView.new()
 	world.add_child(view)
 	view.setup(world)
@@ -120,6 +121,15 @@ func _ready() -> void:
 		_open_start.call_deferred()
 	for i in Session.dev_levels:
 		world.add_xp(world.xp_next)
+
+
+## Partida para la clasificación (si hay identidad y apodo). Con atajos de
+## desarrollo no cuenta.
+func _start_ranked() -> void:
+	var dev := Session.dev_god or Session.dev_autopick or Session.dev_start_time > 0.0 or Session.dev_levels > 0 \
+		or Session.dev_weapons != "" or Session.dev_passives != "" or Session.dev_drops != "" or Meta.dev_unlock_all
+	if not dev:
+		CloudSave.start_run(Session.character_id, Session.stage_id, world.endless, world.limit_break, world.slots_removed)
 
 
 ## Aviso de inicio: mapa y modos activos.
@@ -316,6 +326,7 @@ func _finish(delay: float) -> void:
 	Session.last_result["modes_unlocked"] = Meta.last_modes_opened.duplicate()
 	Session.last_result["achievements"] = Meta.run_achieved.duplicate()
 	Session.last_result["commissions_total"] = Meta.commissions
+	CloudSave.finish_run(world.time, world.kills)
 	print("[meta] fin de partida en %s: victoria=%s, +%d comisiones (cartera %d), desbloqueados %s" % [world.stage["id"],
 		world.victory, world.commissions, Meta.commissions, str(Session.last_result["unlocked"])])
 	get_tree().paused = false

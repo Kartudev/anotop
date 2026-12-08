@@ -33,8 +33,9 @@ Sin instalar nada, sin cuentas. Funciona en ordenador y en móvil.
 - **Más de 150 logros**, uno por arma, y cada uno paga su comisión.
 - **Modos desbloqueables**: *limit break*, huecos de arma restringidos y modo
   ilimitado.
-- **Guardado en la nube con un código**, sin cuentas ni correos: lleva tu
-  progreso a otro dispositivo.
+- **Guardado en la nube** (opcional) con un código o con tu cuenta de Google:
+  lleva tu progreso a otro dispositivo sin dar nombre ni correo.
+- **Clasificaciones globales** y por candidato, con apodo.
 - Objetos por el mapa (mociones de censura, aforamientos, sobres, cafés…),
   hordas, enjambres, élites y urnas doradas.
 - Teclado, mando y pantalla táctil.

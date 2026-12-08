@@ -1,0 +1,9 @@
+# Copia a .dev.vars (no se versiona) para probar las cuentas con `wrangler dev`
+# y el proveedor de mentira (node tools/mock_oidc.mjs). Valores inventados.
+# Sin este archivo el botón de Google no aparece.
+GOOGLE_CLIENT_ID=cliente-local
+GOOGLE_CLIENT_SECRET=secreto-local-de-mentira
+OIDC_AUTH_URL=http://localhost:8788/authorize
+OIDC_TOKEN_URL=http://localhost:8788/token
+OIDC_ISSUER=http://localhost:8788
+PUBLIC_ORIGIN=http://localhost:8787
