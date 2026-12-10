@@ -6,14 +6,15 @@
   "order": 5,
   "icon": "res://assets/sprites/weapons/mayoria.png",
   "sprite": "",
+  "fx": "confeti",
   "kind": "chain",
-  "base": {"damage": 14, "cooldown": 1.6, "jumps": 3, "range": 140, "jump_range": 70, "falloff": 0.1, "knockback": 5},
+  "base": {"amount": 3, "damage": 18, "cooldown": 1.4, "jumps": 3, "range": 140, "jump_range": 70, "falloff": 0.1, "knockback": 5},
   "levels": [
     {"jumps": 1, "desc": "Salta a 1 más"},
     {"damage": 5, "desc": "+5 daño"},
     {"cooldown": -0.3, "desc": "Descarga más a menudo"},
     {"jumps": 2, "desc": "Salta a 2 más"},
-    {"damage": 8, "falloff": -0.1, "desc": "+8 daño y no pierde fuerza al saltar"}
+    {"amount": 1, "damage": 8, "falloff": -0.1, "desc": "+1 descarga, +8 daño y no pierde fuerza al saltar"}
   ],
   "evolution": {"with": "lista_mas_votada", "into": "ganamos_las_elecciones"}
 }

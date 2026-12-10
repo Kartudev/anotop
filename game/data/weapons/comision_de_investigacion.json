@@ -6,8 +6,9 @@
   "evolved": true,
   "icon": "res://assets/sprites/weapons/comision.png",
   "sprite": "",
+  "fx": "papeles",
   "kind": "vortex",
   "colors": ["#4a5a8a", "#f2c230"],
-  "base": {"damage": 9, "cooldown": 3.2, "amount": 1, "duration": 4.0, "radius": 70, "pull": 70, "tick": 0.35, "max_active": 2, "area": 1.0, "knockback": 0},
+  "base": {"burst": 5, "explode": 60, "damage": 13, "cooldown": 3.2, "amount": 1, "duration": 4.0, "radius": 70, "pull": 70, "tick": 0.35, "max_active": 2, "area": 1.0, "knockback": 0},
   "levels": []
 }

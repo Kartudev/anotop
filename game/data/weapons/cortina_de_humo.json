@@ -5,12 +5,13 @@
   "order": 54,
   "icon": "res://assets/sprites/weapons/humo.png",
   "sprite": "res://assets/sprites/weapons/humo.png",
+  "fx": "humo",
   "kind": "decoy",
   "colors": ["#8a8a90", "#d0d0d8"],
-  "base": {"damage": 4, "cooldown": 6.0, "amount": 1, "duration": 4.0, "radius": 16, "range": 110, "tick": 0.5, "max_active": 2, "area": 1.0, "knockback": 10},
+  "base": {"damage": 6, "cooldown": 6.0, "amount": 1, "duration": 4.0, "radius": 16, "range": 110, "tick": 0.5, "max_active": 2, "area": 1.0, "knockback": 10},
   "levels": [
     {"duration": 1, "desc": "La polémica dura 1 s más"},
-    {"damage": 3, "desc": "+3 daño"},
+    {"damage": 4, "desc": "+4 daño"},
     {"range": 30, "desc": "Atrae desde más lejos"},
     {"amount": 1, "max_active": 1, "desc": "+1 cortina"},
     {"cooldown": -1.5, "desc": "Una polémica más a menudo"}

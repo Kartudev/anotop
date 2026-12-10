@@ -8,7 +8,11 @@
   "icon": "res://assets/sprites/weapons/pancarta_oro.png",
   "sprite": "res://assets/sprites/weapons/pancarta_oro.png",
   "zone_sprite": "res://assets/sprites/weapons/local.png",
+  "draw_scale": 1.4,
+  "trail": "#f2c230",
+  "spark": "#ffd0e0",
+  "fx": "refugio",
   "kind": "turret",
-  "base": {"damage": 20, "cooldown": 3.5, "amount": 1, "duration": 9.0, "rate": 0.35, "range": 170, "speed": 240, "pierce": 3, "radius": 46, "heal": 2.5, "max_active": 2, "area": 1.2, "knockback": 30},
+  "base": {"fan": 5, "damage": 55, "cooldown": 3.5, "amount": 1, "duration": 9.0, "rate": 0.35, "range": 170, "speed": 240, "pierce": 6, "radius": 46, "heal": 2.5, "max_active": 2, "area": 1.2, "knockback": 30},
   "levels": []
 }

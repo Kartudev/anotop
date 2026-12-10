@@ -7,8 +7,9 @@
   "evolved": true,
   "icon": "res://assets/sprites/weapons/zbe.png",
   "sprite": "",
+  "fx": "zbe",
   "kind": "aura",
   "colors": ["#3a9a50", "#e05050"],
-  "base": {"damage": 16, "cooldown": 0.45, "radius": 70, "repel": 160, "slow": 0.3, "area": 1.0, "knockback": 10},
+  "base": {"damage": 24, "cooldown": 0.45, "radius": 80, "repel": 160, "slow": 0.3, "area": 1.0, "knockback": 10},
   "levels": []
 }

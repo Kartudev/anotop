@@ -6,8 +6,11 @@
   "order": 1,
   "icon": "res://assets/sprites/weapons/carta.png",
   "sprite": "res://assets/sprites/weapons/carta.png",
+  "draw_scale": 1.5,
+  "trail": "#ffffff",
+  "spark": "#ff8080",
   "kind": "nearest",
-  "base": {"damage": 10, "cooldown": 1.1, "amount": 1, "speed": 190, "pierce": 1, "duration": 1.6, "area": 1.0, "knockback": 40, "spread": 10},
+  "base": {"damage": 13, "cooldown": 0.95, "amount": 1, "speed": 190, "pierce": 1, "duration": 1.6, "area": 1.0, "knockback": 40, "spread": 10},
   "levels": [
     {"amount": 1, "desc": "+1 carta"},
     {"damage": 5, "desc": "+5 daño"},

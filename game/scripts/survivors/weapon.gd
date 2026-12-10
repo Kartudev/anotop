@@ -389,22 +389,30 @@ func _chain(w) -> void:
 			if w.e_hp[e0] > 0.0:
 				_chain_from(w, e0, w.e_pos[e0] - Vector2(0, 140))
 		return
-	var first: PackedInt32Array = w.nearest_enemies(w.ppos, 1, g("range", 140.0) * float(w.stats["area"]))
-	if first.is_empty():
+	var near: PackedInt32Array = w.nearest_enemies(w.ppos, MAX_CHAIN, g("range", 140.0) * float(w.stats["area"]))
+	if near.is_empty():
 		_cd = 0.15
 		return
-	_chain_from(w, first[0], w.ppos)
+	# "amount" descargas a la vez, cada una hacia alguien a quien no ha llegado otra
+	var n := amount(w)
+	var hit := {}
+	for e in near:
+		if n <= 0:
+			break
+		if hit.has(w.e_uid[e]) or w.e_hp[e] <= 0.0:
+			continue
+		_chain_from(w, e, w.ppos, hit)
+		n -= 1
 
 
 ## Cadena que empieza en el enemigo `e0` (el rayo sale de `origin`).
-func _chain_from(w, e0: int, origin: Vector2) -> void:
+func _chain_from(w, e0: int, origin: Vector2, hit := {}) -> void:
 	var max_hits := mini(MAX_CHAIN, 1 + int(g("jumps", 3)))
 	var branch := maxi(1, int(g("branch", 1)))
 	var jump_r := g("jump_range", 70.0) * float(w.stats["area"])
 	var falloff := clampf(g("falloff"), 0.0, 0.9)
 	var dmg := damage(w)
 	var kb := g("knockback")
-	var hit := {}
 	var segs := PackedVector2Array()
 	# cola: [índice, profundidad]
 	var queue: Array = [[e0, 0]]
@@ -439,6 +447,11 @@ func _chain_from(w, e0: int, origin: Vector2) -> void:
 			queue.append([best, depth + 1])
 			count += 1
 	w.add_fx(World.FX_CHAIN, segs, 0.14)
+	if str(def.get("fx", "")) == "confeti":
+		var ends := PackedVector2Array()
+		for i in range(1, segs.size(), 2):
+			ends.append(segs[i])
+		w.add_fx(World.FX_CONFETTI, ends, 0.4)
 
 
 ## Cono instantáneo hacia donde miras (o círculo completo si angle >= 360).
@@ -957,6 +970,7 @@ func block(w, attacker := -1) -> bool:
 		return false
 	charges -= 1
 	pulse = 0.3
+	w.add_debris(self, w.ppos, 22.0)
 	var dmg := damage(w)
 	if g("reflect") > 0.0:
 		# se lo devuelve al que pegaba y a los que están pegados a ti

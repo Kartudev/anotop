@@ -6,6 +6,8 @@
   "order": 7,
   "icon": "res://assets/sprites/weapons/nomina.png",
   "sprite": "res://assets/sprites/weapons/nomina.png",
+  "draw_scale": 1.7,
+  "trail": "#6aa0e0",
   "kind": "orbit",
   "base": {"damage": 8, "cooldown": 2.4, "duration": 3.0, "amount": 2, "radius": 30, "rot_speed": 210, "area": 1.0, "hit_interval": 0.5, "knockback": 25, "kill_bonus": 0.05, "kill_cap": 20},
   "levels": [

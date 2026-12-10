@@ -166,6 +166,8 @@ func _draw_auras() -> void:
 	for wp in w.weapons:
 		if wp.kind == "aura":
 			var r := wp.radius(w)
+			if str(wp.def.get("fx", "")) == "zbe":
+				_draw_zbe(r)
 			# "colors" del arma: relleno y brillo (por defecto, lila)
 			var ac := _colors_of(wp, Color(0.75, 0.7, 0.85), Color(0.9, 0.85, 1.0))
 			draw_circle(w.ppos, r, Color(ac[0], 0.12 + wp.pulse * 1.2))
@@ -190,11 +192,17 @@ func _draw_auras() -> void:
 		elif wp.kind == "orbit":
 			var tex: Texture2D = _shot(wp)
 			if tex:
-				var sc := wp.area(w)
+				var sc := wp.area(w) * _scale_of(wp)
+				var trail := str(wp.def.get("trail", ""))
 				for q in wp.orbit_points(w):
+					if trail != "":
+						var rel: Vector2 = q - w.ppos
+						var tc := Color(trail)
+						draw_arc(w.ppos, rel.length(), rel.angle() - 0.9, rel.angle(), 10, Color(tc, 0.25), 5.0 * sc * 0.6)
+						draw_arc(w.ppos, rel.length(), rel.angle() - 0.45, rel.angle(), 6, Color(tc, 0.55), 2.0)
 					draw_set_transform(q, 0.0, Vector2(sc, sc))
 					draw_texture(tex, -tex.get_size() * 0.5)
-				draw_set_transform(Vector2.ZERO)
+					draw_set_transform(Vector2.ZERO)
 
 
 ## Láser: haz grueso del color del arma con el centro blanco.
@@ -222,12 +230,14 @@ func _draw_barrier(wp: Weapon) -> void:
 	for k in n:
 		var q := w.ppos + Vector2.RIGHT.rotated(w.time * 1.2 + TAU * k / maxf(1.0, n)) * 15.0
 		if tex:
-			draw_set_transform(q, 0.0, Vector2(0.8, 0.8))
+			var bs := 0.8 * _scale_of(wp)
+			draw_set_transform(q, 0.0, Vector2(bs, bs))
 			draw_texture(tex, -tex.get_size() * 0.5)
 			draw_set_transform(Vector2.ZERO)
 		else:
 			# brazos entrelazados: eslabones del color del arma
-			draw_arc(q, 3.5, 0.0, TAU, 10, bc[0], 2.0)
+			draw_arc(q, 5.5, 0.0, TAU, 14, bc[0], 3.0)
+			draw_arc(q, 5.5, -2.4, -0.7, 6, bc[1], 1.0)
 	if n > 0:
 		draw_arc(w.ppos, 15.0, 0.0, TAU, 32, Color(bc[1], 0.25), 1.0)
 	if wp.pulse > 0.0:
@@ -306,8 +316,12 @@ func _draw_zones(view: Rect2) -> void:
 				if z.done:
 					continue
 				var tex := _shot(z.weapon)
-				var sc := clampf(z.radius / 28.0, 0.6, 1.6)
+				var sc := clampf(z.radius / 28.0, 0.6, 1.6) * _scale_of(z.weapon)
 				var armed := z.t <= 0.0
+				if armed:
+					# armada: aro que late
+					var beat := fmod(w.time * 1.6 + z.pos.x * 0.01, 1.0)
+					draw_arc(z.pos, 5.0 + 9.0 * beat, 0.0, TAU, 16, Color(1, 0.85, 0.3, 0.7 * (1.0 - beat)), 1.0)
 				var mod := Color.WHITE if armed else Color(1, 1, 1, 0.6)
 				if tex:
 					draw_set_transform(z.pos, 0.0, Vector2(sc, sc))
@@ -337,7 +351,11 @@ func _draw_zones(view: Rect2) -> void:
 				if z.weapon.g("heal") > 0.0:
 					draw_arc(z.pos, z.radius, 0.0, TAU, 32, Color(0.5, 1, 0.5, 0.35 * fade), 1.0)
 				if tex:
-					draw_texture(tex, (z.pos - tex.get_size() * 0.5).floor(), Color(1, 1, 1, fade))
+					var sc := _scale_of(z.weapon)
+					draw_set_transform(z.pos, 0.0, Vector2(sc, sc))
+					draw_texture(tex, -tex.get_size() * 0.5, Color(1, 1, 1, fade))
+					draw_set_transform(Vector2.ZERO)
+				_draw_turret_fx(z, fade)
 			World.Z_PET:
 				var tex := _shot(z.weapon)
 				if tex:
@@ -363,6 +381,14 @@ func _draw_zones(view: Rect2) -> void:
 						pts.append(z.pos + Vector2.RIGHT.rotated(a0 + f * 2.4) * z.radius * (1.0 - f * 0.85))
 					draw_polyline(pts, Color(vc[k & 1], 0.7 * fade), 2.0)
 				draw_circle(z.pos, 5.0, Color(vc[0], fade))
+				if str(z.weapon.def.get("fx", "")) == "papeles":
+					for k in 14:
+						var f := fmod(w.time * 0.7 + k * 0.071, 1.0)
+						var q: Vector2 = z.pos + Vector2.RIGHT.rotated(-w.time * 3.0 + k * 2.4) * z.radius * (1.0 - f)
+						draw_set_transform(q, w.time * 5.0 + k, Vector2.ONE)
+						draw_rect(Rect2(-3, -4, 6, 8), Color(0.97, 0.95, 0.88, fade))
+						draw_line(Vector2(-2, -1), Vector2(2, -1), Color(0.3, 0.3, 0.4, fade), 1.0)
+						draw_set_transform(Vector2.ZERO)
 				var tex := _shot(z.weapon)
 				if tex:
 					draw_texture(tex, (z.pos - tex.get_size() * 0.5).floor(), Color(1, 1, 1, fade))
@@ -376,10 +402,17 @@ func _draw_zones(view: Rect2) -> void:
 						draw_arc(z.pos, z.trigger, a0, a0 + TAU / segs, 3, Color(UI.C_GOLD, 0.25 * fade), 1.0)
 				var tex := _shot(z.weapon)
 				if tex:
-					var sc := 1.0 + 0.08 * sin(w.time * 8.0)
+					var sc := (1.0 + 0.08 * sin(w.time * 8.0)) * _scale_of(z.weapon)
 					draw_set_transform(z.pos, 0.0, Vector2(sc, sc))
 					draw_texture(tex, -tex.get_size() * 0.5, Color(1, 1, 1, fade))
 					draw_set_transform(Vector2.ZERO)
+				if str(z.weapon.def.get("fx", "")) == "humo":
+					# bocanadas que suben, crecen y se deshacen
+					for k in 9:
+						var f := fmod(w.time * 0.45 + k / 9.0, 1.0)
+						var q: Vector2 = z.pos + Vector2(sin(k * 2.4 + w.time) * (8.0 + 22.0 * f), 6.0 - 26.0 * f + cos(k * 1.9) * 8.0)
+						var g := 0.55 + 0.2 * float(k % 3) * 0.5
+						draw_circle(q, 9.0 + 17.0 * f, Color(g + 0.1, g + 0.1, g + 0.15, 0.7 * (1.0 - f) * fade))
 			World.Z_NOVA:
 				# cinta a rayas (roja y blanca salvo que el arma diga "colors")
 				var r := z.r_now
@@ -391,7 +424,90 @@ func _draw_zones(view: Rect2) -> void:
 					draw_arc(z.pos, r, a0, a0 + TAU / segs, 3, col, 2.0)
 
 
+func _scale_of(wp: Weapon) -> float:
+	return float(wp.def.get("draw_scale", 1.0))
+
+
+## Zona de bajas emisiones: señales girando en el borde y humo que sale despedido.
+func _draw_zbe(r: float) -> void:
+	for k in 8:
+		var q := w.ppos + Vector2.RIGHT.rotated(w.time * 0.6 + TAU * k / 8.0) * r
+		draw_circle(q, 6.0, Color("c8283a"))
+		draw_circle(q, 4.0, Color("f0f0e8"))
+		draw_line(q + Vector2(-3, 3), q + Vector2(3, -3), Color("c8283a"), 1.5)
+	for k in 14:
+		var f := fmod(w.time * 0.9 + k * 0.37, 1.0)
+		var q := w.ppos + Vector2.RIGHT.rotated(k * 2.4) * r * (1.0 + 0.35 * f)
+		draw_circle(q, 2.0 + 3.0 * f, Color(0.45, 0.45, 0.5, 0.5 * (1.0 - f)))
+	var wave := fmod(w.time * 1.3, 1.0)
+	draw_arc(w.ppos, r * wave, 0.0, TAU, 48, Color(0.6, 1.0, 0.6, 0.45 * (1.0 - wave)), 2.0)
+
+
+## Mesas de firmas (hojas girando) y locales de obra social (latido y corazones).
+func _draw_turret_fx(z: World.Zone, fade: float) -> void:
+	match str(z.weapon.def.get("fx", "")):
+		"firmas":
+			for k in 5:
+				var q: Vector2 = z.pos + Vector2.RIGHT.rotated(w.time * 2.5 + TAU * k / 5.0) * Vector2(17, 10).length() * 0.9
+				draw_set_transform(q, w.time * 4.0 + k, Vector2.ONE)
+				draw_rect(Rect2(-2, -3, 5, 6), Color(0.97, 0.95, 0.88, 0.9 * fade))
+				draw_set_transform(Vector2.ZERO)
+		"refugio":
+			var beat := fmod(w.time * 0.9, 1.0)
+			draw_arc(z.pos, z.radius * beat, 0.0, TAU, 40, Color(0.55, 1.0, 0.55, 0.7 * (1.0 - beat) * fade), 2.0)
+			for k in 4:
+				var f := fmod(w.time * 0.7 + k * 0.25, 1.0)
+				var q: Vector2 = z.pos + Vector2(sin(k * 2.7) * 20.0, -6.0 - 26.0 * f)
+				var col := Color(1.0, 0.4, 0.55, (1.0 - f) * fade)
+				draw_circle(q + Vector2(-2, 0), 2.2, col)
+				draw_circle(q + Vector2(2, 0), 2.2, col)
+				draw_colored_polygon(PackedVector2Array([q + Vector2(-4, 0.5), q + Vector2(4, 0.5), q + Vector2(0, 5)]), col)
+
+
+## Explosión propia: onda y trozos que salen despedidos y caen.
+func _draw_debris(f: World.Fx, a: float) -> void:
+	var o := f.pts[0]
+	var r := f.pts[1].x
+	var style := int(f.pts[1].y)
+	var p := 1.0 - a
+	var cols: Array = [
+		[Color("7fd06a"), Color("c8f0b0"), Color("f2c230")],
+		[Color("8a5a30"), Color("3aa050"), Color("c08050")],
+		[Color("b0583a"), Color("e0c090"), Color("808088")],
+		[Color("3aa050"), Color("f0f0e8"), Color("e05a8a")]][style]
+	draw_arc(o, r * (0.35 + 0.75 * p), 0.0, TAU, 28, Color(cols[1], a), 3.0)
+	draw_circle(o, r * 0.7 * a, Color(cols[0], 0.45 * a))
+	var size := Vector2(6, 3) if style == 0 or style == 3 else Vector2(4, 4)
+	for k in 14:
+		var dir := Vector2.RIGHT.rotated(k * 0.449 + o.x)
+		var q := o + dir * r * p * (0.6 + 0.5 * float(k % 3) * 0.5) + Vector2(0, -22.0 * sin(p * PI))
+		draw_set_transform(q, p * 9.0 + k, Vector2.ONE)
+		draw_rect(Rect2(-size * 0.5, size), Color(cols[k % 3], minf(1.0, a * 2.0)))
+		draw_set_transform(Vector2.ZERO)
+
+
+## Confeti y destello donde cae cada descarga (mayoría absoluta).
+func _draw_confetti(f: World.Fx, a: float) -> void:
+	var p := 1.0 - a
+	var cols := [Color("f2c230"), Color("4a8ae0"), Color("e05a8a"), Color("f0f0e8")]
+	for i in f.pts.size():
+		var o := f.pts[i]
+		draw_circle(o, 5.0 * a, Color(1, 1, 0.8, 0.45 * a))
+		for k in 5:
+			var q := o + Vector2.RIGHT.rotated(k * 1.256 + i) * 16.0 * p + Vector2(0, 18.0 * p * p - 6.0 * p)
+			draw_rect(Rect2(q.floor(), Vector2(3, 3)), Color(cols[(i + k) % 4], minf(1.0, a * 2.0)))
+
+
 func _draw_fx() -> void:
+	for k in w.spark_t.size():
+		var t := w.spark_t[k]
+		if t <= 0.0:
+			continue
+		var q := w.spark_pos[k]
+		var len := 3.0 + 6.0 * (1.0 - t / 0.18)
+		var col := Color(w.spark_col[k], t / 0.18)
+		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			draw_line(q + d * len * 0.3, q + d * len * 0.8, col, 1.5)
 	for f in w.fx:
 		var a := clampf(f.t / f.t0, 0.0, 1.0)
 		match f.kind:
@@ -430,6 +546,10 @@ func _draw_fx() -> void:
 				var r := f.pts[1].x * (1.2 - 0.4 * a)
 				draw_circle(f.pts[0], r, Color(1, 0.85, 0.4, 0.35 * a))
 				draw_arc(f.pts[0], r, 0.0, TAU, 24, Color(1, 1, 0.8, a), 2.0)
+			World.FX_DEBRIS:
+				_draw_debris(f, a)
+			World.FX_CONFETTI:
+				_draw_confetti(f, a)
 			World.FX_STAR:
 				_draw_star_burst(f, a)
 			World.FX_HIVE:
@@ -892,15 +1012,24 @@ func _draw_shots() -> void:
 		if tex == null:
 			draw_circle(s.pos, s.radius, UI.C_GOLD)
 			continue
+		var big := _scale_of(s.weapon)
+		var trail := str(s.weapon.def.get("trail", ""))
+		if trail != "" and s.vel.length_squared() > 100.0:
+			var back := s.vel.normalized() * 18.0 * s.area
+			var tc := Color(trail)
+			draw_line(s.pos - back, s.pos, Color(tc, 0.28), 5.0 * s.area)
+			draw_line(s.pos - back * 0.55, s.pos, Color(tc, 0.7), 2.0 * s.area)
 		var spin := s.weapon.kind == "random" or s.returns or s.walls or s.weapon.g("bounces") > 0.0
 		var rot := s.vel.angle() if not spin else w.time * 12.0
 		if s.weapon.kind == "line" and s.vel.x < -0.01:
 			# los que van hacia la izquierda, en espejo (no boca abajo)
 			draw_set_transform(s.pos, rot - PI, Vector2(-s.area, s.area))
 			draw_texture(tex, -tex.get_size() * 0.5)
+			draw_set_transform(Vector2.ZERO)
 			continue
-		draw_set_transform(s.pos, rot, Vector2(s.area, s.area))
+		draw_set_transform(s.pos, rot, Vector2(s.area, s.area) * big)
 		draw_texture(tex, -tex.get_size() * 0.5)
+		draw_set_transform(Vector2.ZERO)
 	draw_set_transform(Vector2.ZERO)
 
 

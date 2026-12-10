@@ -6,6 +6,8 @@
   "order": 7,
   "icon": "res://assets/sprites/weapons/geometria.png",
   "sprite": "res://assets/sprites/weapons/geometria.png",
+  "draw_scale": 1.7,
+  "trail": "#c8283a",
   "kind": "orbit",
   "base": {"damage": 10, "cooldown": 2.4, "duration": 3.5, "amount": 2, "radius": 44, "expand": 2.0, "rot_speed": 200, "hit_interval": 0.5, "area": 1.0, "knockback": 30},
   "levels": [

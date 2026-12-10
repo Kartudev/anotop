@@ -6,6 +6,9 @@
   "order": 5,
   "icon": "res://assets/sprites/weapons/todes.png",
   "sprite": "res://assets/sprites/weapons/todes.png",
+  "draw_scale": 1.6,
+  "trail": "#e05a8a",
+  "spark": "#ffd0e0",
   "kind": "facing",
   "base": {"damage": 10, "cooldown": 1.1, "amount": 1, "speed": 260, "pierce": 1, "duration": 0.9, "fork": 3, "max_active": 24, "area": 1.0, "knockback": 25, "spread": 14},
   "levels": [

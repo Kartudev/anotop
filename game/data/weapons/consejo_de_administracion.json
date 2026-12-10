@@ -6,7 +6,9 @@
   "evolved": true,
   "icon": "res://assets/sprites/weapons/sillon.png",
   "sprite": "res://assets/sprites/weapons/sillon.png",
+  "draw_scale": 1.2,
+  "trail": "#e05a50",
   "kind": "orbit",
-  "base": {"damage": 22, "cooldown": 1.0, "duration": 1.0, "amount": 5, "permanent": 1, "expand": 2.2, "radius": 50, "rot_speed": 200, "hit_interval": 0.35, "area": 1.2, "knockback": 40},
+  "base": {"damage": 32, "cooldown": 1.0, "duration": 1.0, "amount": 5, "permanent": 1, "expand": 2.2, "radius": 50, "rot_speed": 200, "hit_interval": 0.35, "area": 1.7, "knockback": 40},
   "levels": []
 }

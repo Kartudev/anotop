@@ -6,12 +6,14 @@
   "order": 3,
   "icon": "res://assets/sprites/weapons/muro.png",
   "sprite": "res://assets/sprites/weapons/muro.png",
+  "draw_scale": 1.4,
+  "fx": "cascotes",
   "kind": "barrier",
   "colors": ["#a04a2a", "#e0c090"],
-  "base": {"damage": 14, "cooldown": 7.0, "amount": 1, "radius": 50, "area": 1.0, "knockback": 140},
+  "base": {"damage": 28, "cooldown": 7.0, "amount": 1, "radius": 50, "area": 1.0, "knockback": 140},
   "levels": [
     {"amount": 1, "desc": "+1 bloque"},
-    {"damage": 8, "desc": "+8 daño"},
+    {"damage": 14, "desc": "+14 daño"},
     {"radius": 12, "desc": "Empuja más lejos"},
     {"cooldown": -1.5, "desc": "Se rehace antes"},
     {"amount": 1, "desc": "+1 bloque"}

@@ -7,6 +7,8 @@
   "evolved": true,
   "icon": "res://assets/sprites/weapons/yate_oro.png",
   "sprite": "res://assets/sprites/weapons/yate_oro.png",
+  "draw_scale": 1.4,
+  "trail": "#9ee6ff",
   "kind": "orbit",
   "base": {"damage": 28, "cooldown": 1.0, "duration": 1.0, "amount": 6, "rings": 2, "permanent": 1, "radius": 38, "rot_speed": 220, "area": 1.2, "hit_interval": 0.4, "knockback": 40},
   "levels": []

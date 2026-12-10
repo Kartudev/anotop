@@ -6,6 +6,8 @@
   "order": 3,
   "icon": "res://assets/sprites/weapons/sobre.png",
   "sprite": "res://assets/sprites/weapons/sobre.png",
+  "draw_scale": 1.4,
+  "fx": "billetes",
   "kind": "mine",
   "base": {"damage": 12, "cooldown": 2.0, "amount": 1, "radius": 22, "trigger": 10, "duration": 10, "max_active": 4, "knockback": 40},
   "levels": [

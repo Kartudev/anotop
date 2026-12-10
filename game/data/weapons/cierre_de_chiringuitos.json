@@ -6,6 +6,7 @@
   "order": 4,
   "icon": "res://assets/sprites/weapons/chiringuito.png",
   "sprite": "res://assets/sprites/weapons/chiringuito.png",
+  "draw_scale": 1.4,
   "kind": "decoy",
   "base": {"damage": 6, "cooldown": 5.5, "amount": 1, "duration": 3.0, "radius": 16, "range": 120, "tick": 0.5, "explode": 55, "burst": 5, "max_active": 2, "area": 1.0, "knockback": 30},
   "levels": [

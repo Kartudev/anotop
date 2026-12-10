@@ -7,7 +7,8 @@
   "evolved": true,
   "icon": "res://assets/sprites/weapons/mayoria_oro.png",
   "sprite": "",
+  "fx": "confeti",
   "kind": "chain",
-  "base": {"damage": 26, "cooldown": 1.1, "jumps": 14, "branch": 2, "range": 160, "jump_range": 85, "falloff": 0, "knockback": 5},
+  "base": {"amount": 5, "damage": 46, "cooldown": 1.1, "jumps": 14, "branch": 2, "range": 160, "jump_range": 85, "falloff": 0, "knockback": 5},
   "levels": []
 }

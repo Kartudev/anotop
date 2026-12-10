@@ -6,7 +6,10 @@
   "evolved": true,
   "icon": "res://assets/sprites/weapons/maleta_oro.png",
   "sprite": "res://assets/sprites/weapons/maleta_oro.png",
+  "draw_scale": 1.5,
+  "trail": "#f2c230",
+  "spark": "#7fd06a",
   "kind": "random",
-  "base": {"damage": 20, "cooldown": 1.2, "amount": 3, "speed": 230, "pierce": 6, "duration": 6.0, "walls": 1, "max_active": 12, "area": 1.3, "knockback": 15},
+  "base": {"damage": 26, "cooldown": 1.2, "amount": 4, "speed": 230, "pierce": 99, "duration": 6.0, "walls": 1, "max_active": 12, "area": 1.3, "knockback": 15},
   "levels": []
 }

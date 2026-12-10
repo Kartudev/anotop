@@ -17,7 +17,7 @@ const DATA := "res://data"
 const WEAPON_KINDS := ["nearest", "facing", "random", "orbit", "aura", "chain", "cone", "puddle", "mine",
 	"strike", "nova", "line", "screen", "beam", "turret", "pet", "vortex", "mark", "trail", "decoy", "barrier"]
 ## Claves de nivel de arma que se suman a "base" (desc es solo texto). Ver data/README.md.
-const WEAPON_KEYS := ["damage", "cooldown", "amount", "speed", "pierce", "duration", "area", "knockback",
+const WEAPON_KEYS := ["fan", "damage", "cooldown", "amount", "speed", "pierce", "duration", "area", "knockback",
 	"spread", "radius", "rot_speed", "hit_interval",
 	"bounces", "bounce_range", "returns", "heal_on_return", "split", "back", "max_active",
 	"permanent", "rings", "slow", "muffle", "range", "jumps", "jump_range", "falloff", "branch", "angle",

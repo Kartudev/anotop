@@ -7,13 +7,17 @@
   "icon": "res://assets/sprites/weapons/libro.png",
   "sprite": "res://assets/sprites/weapons/libro.png",
   "zone_sprite": "res://assets/sprites/weapons/mesa.png",
+  "draw_scale": 1.4,
+  "trail": "#e0a060",
+  "spark": "#ffffff",
+  "fx": "firmas",
   "kind": "turret",
-  "base": {"damage": 8, "cooldown": 4.5, "amount": 1, "duration": 6.0, "rate": 0.7, "range": 150, "speed": 220, "pierce": 1, "radius": 20, "max_active": 2, "area": 1.0, "knockback": 20},
+  "base": {"fan": 2, "damage": 14, "cooldown": 4.5, "amount": 1, "duration": 6.0, "rate": 0.55, "range": 150, "speed": 220, "pierce": 2, "radius": 20, "max_active": 2, "area": 1.0, "knockback": 20},
   "levels": [
     {"rate": -0.15, "desc": "Firma más deprisa"},
     {"damage": 4, "desc": "+4 daño"},
     {"amount": 1, "max_active": 1, "desc": "+1 mesa"},
     {"duration": 2, "desc": "Más tiempo firmando"},
-    {"pierce": 1, "damage": 4, "desc": "Ejemplares que atraviesan, +4 daño"}
+    {"pierce": 2, "damage": 4, "fan": 1, "desc": "Firma de tres en tres, atraviesa 2 más, +4 daño"}
   ]
 }

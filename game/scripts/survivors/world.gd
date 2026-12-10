@@ -62,7 +62,12 @@ const CAR_STEP := 1.06
 const CAR_LEN := 36.0
 ## Tipos de zona y de efecto visual breve.
 enum { Z_PUDDLE, Z_MINE, Z_STRIKE, Z_NOVA, Z_TRAIL, Z_TURRET, Z_PET, Z_VORTEX, Z_DECOY, Z_HIVE }
-enum { FX_CHAIN, FX_CONE, FX_BOOM, FX_EXPLO, FX_STAR, FX_HIVE }
+enum { FX_CHAIN, FX_CONE, FX_BOOM, FX_EXPLO, FX_STAR, FX_HIVE, FX_DEBRIS, FX_CONFETTI }
+## Chispas de impacto de los disparos ("spark" en el arma): anillo aparte de `fx`
+## para que no echen fuera a rayos y explosiones. Solo visual.
+const MAX_SPARKS := 48
+## Estilos de FX_DEBRIS ("fx" del arma).
+const DEBRIS := ["billetes", "tierra", "cascotes", "pancartas"]
 ## Estelas de agua de las lanchas ("line" + "wake"): tope, un punto cada WAKE_GAP px
 ## y cada cuánto frenan a los que las pisan.
 const MAX_WAKES := 12
@@ -279,6 +284,10 @@ var wakes: Array[Wake] = []
 var _wake_t := 0.0
 var _zone_pool: Array[Zone] = []
 var fx: Array[Fx] = []
+var spark_pos := PackedVector2Array()
+var spark_t := PackedFloat32Array()
+var spark_col := PackedColorArray()
+var _spark_i := 0
 
 # --- Papeletas y objetos del suelo. kind 0 = votos; kind k >= 1 = ptypes[k - 1]
 var ptypes: Array[Dictionary] = []
@@ -1950,6 +1959,8 @@ func _update_shots(dt: float) -> void:
 				s.hits.append(e_uid[e])
 				var hit_at := e_pos[e]
 				damage_enemy(e, s.damage, s.weapon.id, s.vel.normalized() * s.kb)
+				if s.weapon.def.has("spark"):
+					add_spark(hit_at, Color(str(s.weapon.def["spark"])))
 				if s.charm > 0.0 and e_hp[e] > 0.0:
 					charm_enemy(e, s.weapon, s.charm)
 				if s.explode > 0.0:
@@ -2252,7 +2263,8 @@ func _explode(z: Zone) -> void:
 	z.done = true
 	for e in enemies_in_circle(z.pos, z.radius):
 		damage_enemy(e, z.damage, z.weapon.id, (e_pos[e] - z.pos).normalized() * z.kb)
-	add_fx(FX_BOOM, PackedVector2Array([z.pos, Vector2(z.radius, 0)]), 0.25)
+	if not add_debris(z.weapon, z.pos, z.radius):
+		add_fx(FX_BOOM, PackedVector2Array([z.pos, Vector2(z.radius, 0)]), 0.25)
 
 
 func _update_zones(dt: float) -> void:
@@ -2518,7 +2530,11 @@ func _update_turret(z: Zone, dt: float) -> void:
 	var t := nearest_in(z.pos, wp.g("range", 160.0) * float(stats["area"]))
 	if t >= 0:
 		z.vel = (e_pos[t] - z.pos).normalized()
-		wp.shoot(self, z.pos, z.vel)
+		# "fan": ejemplares extra abiertos en abanico
+		var fan := maxi(1, int(wp.g("fan", 1)))
+		for k in fan:
+			# el primero va recto al objetivo; los demás, alternando a cada lado
+			wp.shoot(self, z.pos, z.vel.rotated(float((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0) * 0.22))
 	else:
 		z.t = 0.2
 
@@ -2565,6 +2581,27 @@ func _update_pet(z: Zone, dt: float) -> void:
 
 
 ## Efecto visual breve (no afecta a la simulación).
+## Explosión propia del arma (billetes, tierra...). false si el arma no tiene.
+func add_debris(wp: Weapon, pos: Vector2, radius: float) -> bool:
+	var style := DEBRIS.find(str(wp.def.get("fx", "")))
+	if style < 0:
+		return false
+	add_fx(FX_DEBRIS, PackedVector2Array([pos, Vector2(radius, style)]), 0.45)
+	return true
+
+
+func add_spark(pos: Vector2, col: Color) -> void:
+	if spark_pos.size() < MAX_SPARKS:
+		spark_pos.append(pos)
+		spark_t.append(0.18)
+		spark_col.append(col)
+		return
+	_spark_i = (_spark_i + 1) % MAX_SPARKS
+	spark_pos[_spark_i] = pos
+	spark_t[_spark_i] = 0.18
+	spark_col[_spark_i] = col
+
+
 func add_fx(kind: int, pts: PackedVector2Array, secs: float) -> void:
 	if fx.size() >= 64:
 		fx.remove_at(0)
@@ -2577,6 +2614,8 @@ func add_fx(kind: int, pts: PackedVector2Array, secs: float) -> void:
 
 
 func _update_fx(dt: float) -> void:
+	for k in spark_t.size():
+		spark_t[k] -= dt
 	var i := 0
 	while i < fx.size():
 		fx[i].t -= dt
