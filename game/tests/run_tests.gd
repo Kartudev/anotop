@@ -3859,10 +3859,11 @@ func test_changelog_menu(menu: Node) -> void:
 	sc.grab_focus()
 	get_root().push_input(_action("ui_down"))
 	check(sc.scroll_vertical > 0, "menú: abajo desplaza las notas (%d)" % sc.scroll_vertical)
-	for i in 40:
+	# el historial crece con cada versión: pulsaciones de sobra
+	for i in 200:
 		get_root().push_input(_action("ui_page_down"))
 	check(sc.scroll_vertical >= int(bar.max_value - sc.size.y) - 1, "menú: se llega al final del historial (%d)" % sc.scroll_vertical)
-	for i in 40:
+	for i in 200:
 		get_root().push_input(_action("ui_page_up"))
 	check(sc.scroll_vertical == 0, "menú: y se vuelve arriba")
 	# rueda del ratón sobre el recuadro (en coordenadas de la ventana)

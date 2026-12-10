@@ -193,16 +193,22 @@ func _draw_auras() -> void:
 			var tex: Texture2D = _shot(wp)
 			if tex:
 				var sc := wp.area(w) * _scale_of(wp)
-				var trail := str(wp.def.get("trail", ""))
-				for q in wp.orbit_points(w):
-					if trail != "":
+				var points := wp.orbit_points(w)
+				if wp.def.has("trail"):
+					var tc := Color(str(wp.def["trail"]))
+					var wide := PackedVector2Array()
+					var thin := PackedVector2Array()
+					for q in points:
 						var rel: Vector2 = q - w.ppos
-						var tc := Color(trail)
-						draw_arc(w.ppos, rel.length(), rel.angle() - 0.9, rel.angle(), 10, Color(tc, 0.25), 5.0 * sc * 0.6)
-						draw_arc(w.ppos, rel.length(), rel.angle() - 0.45, rel.angle(), 6, Color(tc, 0.55), 2.0)
+						_add_arc(wide, w.ppos, rel.length(), rel.angle() - 0.9, rel.angle(), 6)
+						_add_arc(thin, w.ppos, rel.length(), rel.angle() - 0.45, rel.angle(), 4)
+					if not wide.is_empty():
+						draw_multiline(wide, Color(tc, 0.25), 3.0 * sc)
+						draw_multiline(thin, Color(tc, 0.55), 2.0)
+				for q in points:
 					draw_set_transform(q, 0.0, Vector2(sc, sc))
 					draw_texture(tex, -tex.get_size() * 0.5)
-					draw_set_transform(Vector2.ZERO)
+				draw_set_transform(Vector2.ZERO)
 
 
 ## Láser: haz grueso del color del arma con el centro blanco.
@@ -288,12 +294,14 @@ func _colors_of(wp: Weapon, a: Color, b: Color) -> Array:
 	return _colors[wp.id]
 
 
+const SPARK_DIRS: Array[Vector2] = [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]
 const C_TAR := Color(0.05, 0.04, 0.07, 0.38)
 const C_TAR_HI := Color(0.35, 0.35, 0.45, 0.7)
 
 
 func _draw_zones(view: Rect2) -> void:
 	var grow := view.grow(64)
+	var rings: Array[PackedVector2Array] = [PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
 	for z in w.zones:
 		if not grow.has_point(z.pos):
 			continue
@@ -319,9 +327,9 @@ func _draw_zones(view: Rect2) -> void:
 				var sc := clampf(z.radius / 28.0, 0.6, 1.6) * _scale_of(z.weapon)
 				var armed := z.t <= 0.0
 				if armed:
-					# armada: aro que late
+					# armada: aro que late (se pintan juntos al final, por intensidad)
 					var beat := fmod(w.time * 1.6 + z.pos.x * 0.01, 1.0)
-					draw_arc(z.pos, 5.0 + 9.0 * beat, 0.0, TAU, 16, Color(1, 0.85, 0.3, 0.7 * (1.0 - beat)), 1.0)
+					_add_arc(rings[int(beat * 3.0)], z.pos, 5.0 + 9.0 * beat, 0.0, TAU, 12)
 				var mod := Color.WHITE if armed else Color(1, 1, 1, 0.6)
 				if tex:
 					draw_set_transform(z.pos, 0.0, Vector2(sc, sc))
@@ -422,6 +430,9 @@ func _draw_zones(view: Rect2) -> void:
 					var a0 := TAU * k / segs + w.time
 					var col: Color = nc[0] if k % 2 == 0 else nc[1]
 					draw_arc(z.pos, r, a0, a0 + TAU / segs, 3, col, 2.0)
+	for k in 3:
+		if not rings[k].is_empty():
+			draw_multiline(rings[k], Color(1, 0.85, 0.3, 0.6 - 0.2 * k), 1.0)
 
 
 func _scale_of(wp: Weapon) -> float:
@@ -497,8 +508,19 @@ func _draw_confetti(f: World.Fx, a: float) -> void:
 			var q := o + Vector2.RIGHT.rotated(k * 1.256 + i) * 16.0 * p + Vector2(0, 18.0 * p * p - 6.0 * p)
 			draw_rect(Rect2(q.floor(), Vector2(3, 3)), Color(cols[(i + k) % 4], minf(1.0, a * 2.0)))
 
+## Añade a `out` los segmentos de un arco (para pintar muchos con un solo draw_multiline).
+func _add_arc(out: PackedVector2Array, c: Vector2, r: float, a0: float, a1: float, n: int) -> void:
+	var prev := c + Vector2.from_angle(a0) * r
+	for k in range(1, n + 1):
+		var q := c + Vector2.from_angle(a0 + (a1 - a0) * k / n) * r
+		out.append(prev)
+		out.append(q)
+		prev = q
+
 
 func _draw_fx() -> void:
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
 	for k in w.spark_t.size():
 		var t := w.spark_t[k]
 		if t <= 0.0:
@@ -506,8 +528,12 @@ func _draw_fx() -> void:
 		var q := w.spark_pos[k]
 		var len := 3.0 + 6.0 * (1.0 - t / 0.18)
 		var col := Color(w.spark_col[k], t / 0.18)
-		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			draw_line(q + d * len * 0.3, q + d * len * 0.8, col, 1.5)
+		for d in SPARK_DIRS:
+			pts.append(q + d * len * 0.3)
+			pts.append(q + d * len * 0.8)
+			cols.append(col)
+	if not pts.is_empty():
+		draw_multiline_colors(pts, cols, 1.5)
 	for f in w.fx:
 		var a := clampf(f.t / f.t0, 0.0, 1.0)
 		match f.kind:
@@ -1005,6 +1031,7 @@ func _ztex(wp: Weapon) -> Texture2D:
 func _draw_shots() -> void:
 	var vh := _view_half()
 	var view := Rect2(w.ppos - vh, vh * 2.0).grow(48)
+	_draw_shot_trails(view)
 	for s in w.shots:
 		if not view.has_point(s.pos):
 			continue
@@ -1013,12 +1040,6 @@ func _draw_shots() -> void:
 			draw_circle(s.pos, s.radius, UI.C_GOLD)
 			continue
 		var big := _scale_of(s.weapon)
-		var trail := str(s.weapon.def.get("trail", ""))
-		if trail != "" and s.vel.length_squared() > 100.0:
-			var back := s.vel.normalized() * 18.0 * s.area
-			var tc := Color(trail)
-			draw_line(s.pos - back, s.pos, Color(tc, 0.28), 5.0 * s.area)
-			draw_line(s.pos - back * 0.55, s.pos, Color(tc, 0.7), 2.0 * s.area)
 		var spin := s.weapon.kind == "random" or s.returns or s.walls or s.weapon.g("bounces") > 0.0
 		var rot := s.vel.angle() if not spin else w.time * 12.0
 		if s.weapon.kind == "line" and s.vel.x < -0.01:
@@ -1031,6 +1052,25 @@ func _draw_shots() -> void:
 		draw_texture(tex, -tex.get_size() * 0.5)
 		draw_set_transform(Vector2.ZERO)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Estelas de los disparos ("trail"): todas seguidas y antes que los sprites, para
+## que las líneas no partan el lote de texturas disparo a disparo.
+func _draw_shot_trails(view: Rect2) -> void:
+	var lines := {}
+	for s in w.shots:
+		if not s.weapon.def.has("trail") or s.vel.length_squared() <= 100.0 or not view.has_point(s.pos):
+			continue
+		if not lines.has(s.weapon):
+			lines[s.weapon] = [PackedVector2Array(), PackedVector2Array(), s.area]
+		var back := s.vel.normalized() * 18.0 * s.area
+		lines[s.weapon][0].append_array(PackedVector2Array([s.pos - back, s.pos]))
+		lines[s.weapon][1].append_array(PackedVector2Array([s.pos - back * 0.55, s.pos]))
+	for wp in lines:
+		var tc := Color(str(wp.def["trail"]))
+		var area: float = lines[wp][2]
+		draw_multiline(lines[wp][0], Color(tc, 0.28), 5.0 * area)
+		draw_multiline(lines[wp][1], Color(tc, 0.7), 2.0 * area)
 
 
 ## Locomotora ("sprite") o vagón ("car_sprite") de un arma de trenes.

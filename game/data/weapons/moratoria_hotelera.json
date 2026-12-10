@@ -6,7 +6,7 @@
   "evolved": true,
   "icon": "res://assets/sprites/weapons/maleta_oro.png",
   "sprite": "res://assets/sprites/weapons/maleta_oro.png",
-  "draw_scale": 1.5,
+  "draw_scale": 1.15,
   "trail": "#f2c230",
   "spark": "#7fd06a",
   "kind": "random",

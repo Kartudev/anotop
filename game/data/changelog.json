@@ -2,6 +2,18 @@
   "_comment": "Notas de parche del menú principal. La primera entrada sin \"pending\" es la versión del juego (única fuente de verdad). Más reciente arriba. Ver README.md, sección «Notas de parche».",
   "entries": [
     {
+      "version": "0.15.0",
+      "date": "2026-12-10",
+      "title": "Reparto de carteras",
+      "notes": [
+        "Las armas que se quedaban cortas pegan mucho más: Moratoria hotelera, Obra social, Manual de resistencia, Levantar un muro y la Cortina de humo.",
+        "Mayoría absoluta y Ganamos las elecciones lanzan ahora varias descargas a la vez (y les sirven las mejoras de «disparos»), con confeti donde caen.",
+        "Fusionar merece la pena: Zona de bajas emisiones, Consejo de administración y Comisión de investigación suben de daño, y la Comisión acaba con un estallido.",
+        "Carta a la ciudadanía y ¡Stop desahucios! pegan más desde el principio.",
+        "Más espectáculo: proyectiles más grandes con estela y chispas, órbitas que dejan rastro, minas y barreras con explosión propia (billetes, tierra, cascotes y pancartas), humo de verdad en la cortina y efectos nuevos en las mesas, los locales y las zonas."
+      ]
+    },
+    {
       "version": "0.14.0",
       "date": "2026-12-08",
       "title": "Recuento oficial",
